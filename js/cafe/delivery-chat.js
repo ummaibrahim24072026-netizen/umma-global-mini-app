@@ -60,21 +60,47 @@
   ar:['استلم المندوب الطلب','تم تسليم الطلب','عرض الصورة','إغلاق','الصورة غير متاحة'],
   pt:['O estafeta recolheu o pedido','Pedido entregue','Ver foto','Fechar','Foto indisponível']
  };
- function openPhoto(v,photo,button,title,closeLabel,unavailable){
-  closePhoto(v);
+ function showPhoto(lang,title,closeLabel,unavailable,source,restoreFocus){
   const dialog=el('dialog',undefined,'chat-photo-viewer');
-  dialog.setAttribute('aria-label',title);dialog.dir=v.language==='ar'?'rtl':'ltr';
+  dialog.setAttribute('aria-label',title);dialog.dir=lang==='ar'?'rtl':'ltr';
   const header=el('header'),heading=el('strong'),dismiss=el('button');
   heading.textContent=title;dismiss.textContent=closeLabel;dismiss.type='button';
-  const image=el('img'),error=el('p');image.alt=title;image.referrerPolicy='no-referrer';
-  error.textContent=unavailable;error.hidden=true;
-  image.onerror=()=>{image.hidden=true;error.hidden=false;};
+  const image=el('img'),error=el('p');image.alt=title;image.referrerPolicy='no-referrer';image.hidden=true;
+  error.textContent=unavailable;error.hidden=true;error.setAttribute('role','status');
+  const failed=()=>{image.hidden=true;error.hidden=false;dialog.removeAttribute('aria-busy');};
+  image.onload=()=>{image.hidden=false;dialog.removeAttribute('aria-busy');};
+  image.onerror=failed;
   header.append(heading,dismiss);dialog.append(header,image,error);document.body.append(dialog);
-  v.photoViewer=dialog;
   dismiss.onclick=()=>dialog.close();
-  dialog.addEventListener('close',()=>{dialog.remove();if(v.photoViewer===dialog)v.photoViewer=null;if(view===v&&button.isConnected)button.focus();});
-  image.src=photo.mediaUrl;dialog.showModal();dismiss.focus();
+  dialog.addEventListener('close',()=>{dialog.remove();restoreFocus();});
+  dialog.setAttribute('aria-busy','true');
+  dialog.showModal();dismiss.focus();
+  if(typeof source==='string')image.src=source;
+  else Promise.resolve().then(source).then(url=>{
+   if(!dialog.open)return;
+   if(url)image.src=url;
+   else failed();
+  }).catch(()=>{if(dialog.open)failed();});
+  return dialog;
  }
+ function openPhoto(v,photo,button,title,closeLabel,unavailable){
+  closePhoto(v);
+  const dialog=showPhoto(v.language,title,closeLabel,unavailable,photo.mediaUrl,()=>{
+   if(v.photoViewer===dialog)v.photoViewer=null;
+   if(view===v&&button.isConnected)button.focus();
+  });
+  v.photoViewer=dialog;
+ }
+ const receiptPhotos=(receipt,args)=>api({id:receipt.id,requestKey:receipt.requestKey},'receiptPhotos',args);
+ window.ummaReceiptPhotos={
+  async kinds(receipt){return (await receiptPhotos(receipt)).kinds;},
+  label(lang){return (photoCopy[lang]||photoCopy.en)[2];},
+  open(receipt,kind,lang,restoreFocus){
+   const [pickup,handover,,close,unavailable]=photoCopy[lang]||photoCopy.en;
+   return showPhoto(lang,kind==='pickup'?pickup:handover,close,unavailable,
+    async()=>(await receiptPhotos(receipt,{kind})).mediaUrl,restoreFocus);
+  }
+ };
  function renderPhoto(v,photo){
   const [pickup,handover,viewLabel,closeLabel,unavailable]=photoCopy[v.language]||photoCopy.en;
   const title=photo.kind==='pickup'?pickup:handover;

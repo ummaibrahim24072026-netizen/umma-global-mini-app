@@ -134,12 +134,18 @@ try{
  const env={get:key=>({TELEGRAM_BOT_TOKEN:bot,SUPABASE_URL:'https://isolated.invalid',SUPABASE_SERVICE_ROLE_KEY:'fake',OPENAI_API_KEY:serverKey})[key]};
  const client={from:name=>{
   if(name==='cafe_delivery_proofs'){
-   let orderId;
+   let orderId,kind;
    const proofQuery={select(columns){assert.equal(columns,'id,kind,verified_at,object_path');return proofQuery;},
-    eq(key,value){assert.equal(key,'order_id');orderId=value;return proofQuery;},
+    eq(key,value){
+     if(key==='order_id')orderId=value;
+     else{assert.equal(key,'kind');kind=value;}
+     return proofQuery;
+    },
     not(...args){assert.deepEqual(args,['verified_at','is',null]);return proofQuery;},
     in(key,values){assert.equal(key,'kind');assert.equal(Array.from(values).join(','),'pickup,handover');return proofQuery;},
-    async order(key){assert.equal(key,'verified_at');return {data:(await q("select * from cafe_delivery_proofs where order_id=$1 and verified_at is not null and kind in ('pickup','handover') order by verified_at",[orderId])).rows};}};
+    async order(key,{ascending}){assert.equal(key,'verified_at');return {data:(await q(
+     "select * from cafe_delivery_proofs where order_id=$1 and verified_at is not null and kind in ('pickup','handover') and ($2::text is null or kind=$2) order by verified_at "+(ascending?'asc':'desc'),
+     [orderId,kind??null])).rows};}};
    return proofQuery;
   }
   assert.equal(name,'cafe_orders');const filters={};
@@ -149,7 +155,7 @@ try{
   }};
   return chain;
  },rpc:async(name,args)=>{
-  if(name==='cafe_delivery_guest_identity')return {data:await guestActor(args.p_request_key)};
+  if(name==='cafe_delivery_guest_identity')return {data:args.p_order===guestOrder?await guestActor(args.p_request_key):null};
   if(name==='cafe_delivery_contact'){
    try{return {data:await contact(args.p_actor)};}catch(error){return {error};}
   }
@@ -177,6 +183,16 @@ try{
  assert.equal(guestListing.status,200);assert.equal(guestListing.data.context.role,'customer');
  assert.equal(guestListing.data.context.canSend,false);
  assert.deepEqual(guestListing.data.deliveryPhotos.map(p=>p.id),[guestPickup,guestHandover]);
+ const photoRequest={initData:undefined,orderId:guestOrder,requestKey:guestKey,action:'receiptPhotos'};
+ const callsBeforePhotos=dbCalls;
+ assert.deepEqual((await post(10,photoRequest)).data,{ok:true,kinds:['pickup','handover']});
+ assert.equal((await post(10,{...photoRequest,kind:'pickup'})).data.mediaUrl,guestListing.data.deliveryPhotos[0].mediaUrl);
+ assert.equal((await post(10,{...photoRequest,kind:'handover'})).data.mediaUrl,guestListing.data.deliveryPhotos[1].mediaUrl);
+ assert.equal((await post(10,{...photoRequest,orderId:order})).status,403);
+ assert.equal((await post(10,{...photoRequest,requestKey:randomUUID()})).status,403);
+ assert.equal((await post(20,{action:'receiptPhotos'})).status,403);
+ assert.equal(dbCalls,callsBeforePhotos,'viewing the order stages does not read the courier chat');
+
  assert.ok(guestListing.data.deliveryPhotos.every(p=>p.mediaUrl&&p.object_path===undefined&&p.order_id===undefined));
  assert.equal((await post(10,{initData:undefined,orderId:guestOrder,requestKey:randomUUID(),action:'list'})).status,403);
  assert.equal((await post(10,{initData:undefined,orderId:order,requestKey:guestKey,action:'list'})).status,403);

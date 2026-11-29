@@ -29,8 +29,19 @@ const profileClient={name:'Тест',promotions:true,pushEnabled:true};
 const senderNames=[];
 w.ummaMenuI18n={t:key=>key};
 w.eval(readFileSync('js/cafe/public-menu-profile-name.js','utf8'));
+const receipt={id:'10000000-0000-4000-8000-000000000053',requestKey:'20000000-0000-4000-8000-000000000053'};
+let photoKinds=['pickup'];
+const photoRequests=[];
 w.fetch=async(_url, options)=>{
- const {action,name,promotions,subscription}=JSON.parse(options.body);
+ const request=JSON.parse(options.body);
+ const {action,name,promotions,subscription}=request;
+ if(action==='receiptPhotos'){
+  assert.equal(request.orderId,receipt.id);
+  assert.equal(request.requestKey,receipt.requestKey);
+  photoRequests.push(request.kind??'list');
+  return new Response(JSON.stringify(request.kind?
+   {ok:true,mediaUrl:'https://storage.qa.invalid/'+request.kind+'.jpg'}:{ok:true,kinds:photoKinds}));
+ }
  if(action==='preferences'&&typeof name==='string')profileClient.name=name;
  if(action==='preferences'&&typeof promotions==='boolean')profileClient.promotions=promotions;
  if(action==='preferences'&&subscription===null)profileClient.pushEnabled=false;
@@ -38,9 +49,10 @@ w.fetch=async(_url, options)=>{
  if(action==='read')for(const message of staffReplies)message.read_at='2026-11-07T12:02:00Z';
  return new Response(JSON.stringify({ok:true,client:profileClient,messages:staffReplies}));
 };
-for(const script of ['order-inbox','connect-media','connect-composer','customer-connect','customer-messages']){
+for(const script of ['delivery-chat','order-inbox','connect-media','connect-composer','customer-connect','customer-messages']){
  w.eval(readFileSync('js/cafe/'+script+'.js','utf8'));
 }
+w.ummaOrderInbox.photoReceipt(number=>number==='53'?receipt:undefined);
 const button=d.querySelector('#orderInboxHost button');
 const chat=d.querySelector('#customerConnectHost button');
 const badge=element=>element.querySelector('.messages-unread');
@@ -105,10 +117,32 @@ w.ummaOrderInbox.publish({orderNumber:53,status:'ready',deliveryStatus:'picked_u
 assert.match(orderCard(53).textContent,/Курьер забрал заказ/);
 assert.equal(stages(53).querySelector('[aria-current=step]').dataset.stage,'picked_up');
 assert.equal(stages(53).querySelector('[data-stage=delivered]').dataset.state,'upcoming');
+await flush();
+const stagePhoto=(stage)=>stages(53).querySelector('[data-stage='+stage+'] .umma-order-stage-photo');
+assert.equal(stagePhoto('picked_up').textContent,'Открыть фото');
+assert.equal(stagePhoto('delivered'),null);
+stagePhoto('picked_up').click();
+await flush();
+const viewer=()=>d.querySelector('.chat-photo-viewer');
+assert.equal(viewer().querySelector('img').src,'https://storage.qa.invalid/pickup.jpg');
+assert.equal(viewer().getAttribute('aria-label'),'Курьер забрал заказ');
+viewer().querySelector('button').click();
+assert.equal(d.activeElement,stagePhoto('picked_up'));
+photoKinds=['pickup','handover'];
 assert.equal(stages(52).hidden,false,'a user-expanded card stays open through background updates');
 w.ummaOrderInbox.publish({orderNumber:53,status:'ready',deliveryStatus:'delivered'});
 assert.ok(orderCard(53).classList.contains('umma-chat-order-card--finished'));
 assert.match(orderCard(53).textContent,/Заказ доставлен/);
+await flush();
+assert.equal(stages(53).hidden,false,'delivery leaves the active card expanded');
+assert.ok(stagePhoto('picked_up'));
+stagePhoto('delivered').click();
+await flush();
+assert.equal(viewer().querySelector('img').src,'https://storage.qa.invalid/handover.jpg');
+assert.equal(viewer().getAttribute('aria-label'),'Заказ доставлен');
+viewer().querySelector('button').click();
+assert.deepEqual(photoRequests,['list','pickup','list','handover']);
+assert.doesNotMatch(w.localStorage.getItem(inboxStorageKey),/storage\.qa\.invalid/);
 w.ummaOrderInbox.publish({orderNumber:54,status:'confirmed',paymentStatus:'paid'});
 w.ummaOrderInbox.publish({orderNumber:54,status:'cancelled'});
 w.ummaOrderInbox.publish({orderNumber:54,status:'cancelled',paymentStatus:'refunded',eventAt:new Date(Date.now()+1000).toISOString()});

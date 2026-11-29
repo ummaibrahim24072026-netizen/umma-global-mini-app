@@ -134,6 +134,64 @@ function orderTimeline(messages,state,copy,greenCopy,clock,id){
 }
 // The chat refreshes its DOM when messages arrive, so keep disclosure state on the thread.
 let stagePreferences=new WeakMap();
+let findPhotoReceipt;
+let photoCache=new Map();
+let orderPhotoViewer;
+const photoStages={picked_up:'pickup',delivered:'handover'};
+function showStagePhotos(timeline,receipt,language){
+ const rows=[...timeline.children].filter(row=>photoStages[row.dataset.stage]&&row.dataset.state!=='upcoming');
+ const photos=window.ummaReceiptPhotos;
+ if(!receipt||!rows.length||!photos)return;
+ const phase=rows.at(-1).dataset.stage;
+ const addButtons=kinds=>{
+  if(!timeline.isConnected||timeline.hidden)return;
+  for(const row of rows){
+   const stage=row.dataset.stage;
+   const kind=photoStages[stage];
+   if(!kinds.has(kind)||row.querySelector('.umma-order-stage-photo'))continue;
+   const button=document.createElement('button');
+   button.type='button';
+   button.className='umma-order-stage-photo';
+   button.textContent=photos.label(language);
+   button.setAttribute('aria-label',button.textContent+' · '+row.querySelector('.umma-order-stage-name').textContent);
+   const card=timeline.parentElement;
+   const list=card.parentElement;
+   const orderId=card.dataset.orderId;
+   button.onclick=()=>{
+    orderPhotoViewer?.close();
+    const viewer=photos.open(receipt,kind,language,()=>{
+     if(orderPhotoViewer===viewer)orderPhotoViewer=null;
+     if(!list.closest('#customerChatDialog[open]'))return;
+     const current=[...list.children].find(item=>item.dataset.orderId===orderId);
+     (current?.querySelector('[data-stage="'+stage+'"] .umma-order-stage-photo')||
+      current?.querySelector('.umma-chat-order-toggle'))?.focus({preventScroll:true});
+    });
+    orderPhotoViewer=viewer;
+   };
+   row.append(button);
+  }
+ };
+
+ let cached=photoCache.get(receipt.id);
+ if(cached?.phase!==phase){
+  cached={phase,kinds:cached?.kinds??new Set(),retryAt:0};
+  photoCache.set(receipt.id,cached);
+ }
+ addButtons(cached.kinds);
+ if(rows.every(row=>cached.kinds.has(photoStages[row.dataset.stage])))return;
+ if(!cached.pending&&Date.now()>=cached.retryAt){
+  cached.pending=photos.kinds(receipt).then(kinds=>{
+   cached.kinds=new Set(kinds);
+  }).catch(()=>{}).finally(()=>{
+   cached.pending=null;
+   cached.retryAt=Date.now()+15000;
+  });
+ }
+ void cached.pending?.then(()=>addButtons(cached.kinds));
+}
+window.addEventListener('umma:chat-visibility',()=>{
+ if(!document.getElementById('customerChatDialog')?.open)orderPhotoViewer?.close();
+});
 function renderChatFeed(list,openOrderId){
  if(!list)return;
  let preferences=stagePreferences.get(list);
@@ -160,6 +218,7 @@ function renderChatFeed(list,openOrderId){
  }).sort((a,b)=>a.at-b.at);
  for(const {id,messages,placedAt,at} of orders){
   const state=data.states[id]||{};
+  const receipt=findPhotoReceipt?.(id);
   const {timeline,status,finished,cancelled}=orderTimeline(messages,state,copy,greenCopy,clock,id);
   const card=document.createElement('li');
   card.className='umma-chat-order-card';
@@ -204,7 +263,9 @@ function renderChatFeed(list,openOrderId){
    toggle.textContent=expanded?copy.collapse:copy.expand;
    timeline.hidden=!expanded;
    for(const action of actions)action.hidden=!expanded;
+   if(expanded&&card.isConnected)showStagePhotos(timeline,receipt,language);
   };
+  if(!finished&&receipt&&!preferences.has(id))preferences.set(id,true);
   showStages(preferences.get(id)??(selected||!finished));
   toggle.onclick=()=>{
    const expanded=timeline.hidden;
@@ -216,6 +277,7 @@ function renderChatFeed(list,openOrderId){
   if(Number.isFinite(placedAt))card.dataset.timelineAt=String(placedAt);
   const nextMessage=chatMessages.find(message=>message.at>at);
   list.insertBefore(card,nextMessage?.row??null);
+  if(!timeline.hidden)showStagePhotos(timeline,receipt,language);
  }
  renderChatDays(list,language);
  if(inHub&&list.closest('#customerChatDialog[open]'))markChatRead();
@@ -478,5 +540,5 @@ function open(){
 }
 button.onclick=()=>{if(window.ummaCustomerConnect?.open)window.ummaCustomerConnect.open();else open();};
 if(inHub){button.hidden=true;button.setAttribute('aria-hidden','true');}
-window.addEventListener('umma-menu:languagechange',render);window.ummaOrderInbox={publish,open,renderChatFeed,reset(){stagePreferences=new WeakMap();data={states:{},messages:[],readAt:0};save();document.querySelector('dialog[data-umma-inbox]')?.close();}};render();
+window.addEventListener('umma-menu:languagechange',render);window.ummaOrderInbox={publish,open,renderChatFeed,photoReceipt(find){findPhotoReceipt=find;},reset(){orderPhotoViewer?.close();photoCache=new Map();stagePreferences=new WeakMap();data={states:{},messages:[],readAt:0};save();document.querySelector('dialog[data-umma-inbox]')?.close();}};render();
 })();

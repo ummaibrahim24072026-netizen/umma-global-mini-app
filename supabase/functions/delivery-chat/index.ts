@@ -7,11 +7,14 @@ const reply=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status
 const uuid=(s:unknown)=>typeof s==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(s);
 const errors:Record<string,string>={CHAT_ACCESS:'Чат доступен только клиенту и назначенному курьеру.',CHAT_SELF:'Клиент и курьер в этом заказе используют один Telegram-аккаунт. Для переписки нужны два разных аккаунта.',CHAT_CLOSED:'Отправка недоступна: курьер ещё не назначен или доставка завершена.',CHAT_INPUT:'Проверьте сообщение, размер и формат файла.',CHAT_UPLOAD:'Файл ещё не загружен полностью. Повторите отправку.',CHAT_KEY_REUSED:'Повтор запроса отличается от исходного сообщения.',CHAT_RATE:'Слишком много сообщений. Попробуйте немного позже.',CHAT_LEASE:'Перевод уже обрабатывается.'};
 
-async function customerDeliveryPhotos(db:any,orderId:string){
- const proofs=await db.from('cafe_delivery_proofs').select('id,kind,verified_at,object_path')
-  .eq('order_id',orderId).not('verified_at','is',null).in('kind',['pickup','handover']).order('verified_at');
+async function customerDeliveryPhotos(db:any,orderId:string,kind?:string,includeUrls=true){
+ let query=db.from('cafe_delivery_proofs').select('id,kind,verified_at,object_path')
+  .eq('order_id',orderId).not('verified_at','is',null).in('kind',['pickup','handover']);
+ if(kind)query=query.eq('kind',kind);
+ const proofs=await query.order('verified_at',{ascending:!kind});
  if(proofs.error)throw Error('Delivery photo lookup failed');
  if(!proofs.data?.length)return [];
+ if(!includeUrls)return [...new Set(proofs.data.map((proof:any)=>proof.kind))];
  const signed=await db.storage.from('cafe-delivery-evidence').createSignedUrls(
   proofs.data.map((proof:any)=>proof.object_path),900
  );
@@ -29,10 +32,19 @@ Deno.serve(async req=>{
   const raw=await req.text();if(raw.length>16000)return reply({ok:false,error:errors.CHAT_INPUT},413);const body=JSON.parse(raw);
   const token=Deno.env.get('TELEGRAM_BOT_TOKEN'),url=Deno.env.get('SUPABASE_URL'),service=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   if(!token||!url||!service)return reply({ok:false,error:'Server configuration error'},503);
-  if(!body||!uuid(body.orderId)||!['contact','list','send','prepare','finish','translate'].includes(body.action)||
-    (body.action!=='contact'&&!Object.hasOwn(languageNames,body.language)))return reply({ok:false,error:errors.CHAT_INPUT},400);
+  if(!body||!uuid(body.orderId)||!['contact','receiptPhotos','list','send','prepare','finish','translate'].includes(body.action)||
+    (!['contact','receiptPhotos'].includes(body.action)&&!Object.hasOwn(languageNames,body.language)))return reply({ok:false,error:errors.CHAT_INPUT},400);
   const db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
   const actor=await verifyDeliveryContactActor(db,body);
+  if(body.action==='receiptPhotos'){
+   // A negative actor is issued only after validating this order's private guest receipt.
+   if(actor>=0)throw Error('CHAT_ACCESS');
+   if(body.kind!==undefined&&!['pickup','handover'].includes(body.kind))return reply({ok:false,error:errors.CHAT_INPUT},400);
+   if(!body.kind)return reply({ok:true,kinds:await customerDeliveryPhotos(db,body.orderId,undefined,false)});
+   const photos=await customerDeliveryPhotos(db,body.orderId,body.kind);
+   const photo=photos.find((item:any)=>item.mediaUrl);
+   return reply({ok:true,mediaUrl:photo?.mediaUrl||null});
+  }
   if(body.action==='contact'){
    const {data,error}=await db.rpc('cafe_delivery_contact',{p_order:body.orderId,p_actor:actor});
    if(error)throw Error(error.message);

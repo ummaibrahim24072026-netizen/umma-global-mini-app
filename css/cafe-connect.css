@@ -1239,6 +1239,20 @@ body.public-cafe-menu #customerChatDialog .connect-compose{flex-shrink:0!importa
   font-variant-numeric:tabular-nums;
   white-space:nowrap;
 }
+.umma-connect .umma-chat-order-card .umma-order-stage-photo {
+  grid-column:2 / -1;
+  justify-self:start;
+  min-block-size:44px;
+  max-inline-size:100%;
+  padding:6px 12px;
+  border:1px solid var(--umma-brand-line);
+  border-radius:10px;
+  background:#fff;
+  color:var(--umma-brand-deep);
+  font:inherit;
+  font-weight:700;
+  white-space:normal;
+}
 .umma-connect .umma-chat-order-card .umma-chat-order-action {
   display:grid;
   place-items:center;
