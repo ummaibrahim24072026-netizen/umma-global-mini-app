@@ -119,7 +119,7 @@
    stop();
   }
  }
- window.ummaConnectComposer=({lang,el,form,body,send,status,onChange,kinds=['photo','video'],compact=false,onInstantVideo=null,albums=false})=>{
+ window.ummaConnectComposer=({lang,el,form,body,send,status,onChange,kinds=['photo','video'],compact=false,onInstantVideo=null,albums=false,multiple=albums})=>{
   const labels=copy[lang]||copy.en, compactLabels=compactCopy[lang]||compactCopy.en;
   const actionsCopy=voiceActions[lang]||voiceActions.en;
   const bar=el('div',null,'connect-media-tools'),preview=el('div',null,'connect-media-preview');
@@ -209,7 +209,7 @@
    drafts=[];
   }
   function addDrafts(items,voiceDetails){
-   const batch=albums&&items[0].kind!=='voice'&&drafts[0]?.kind!=='voice';
+   const batch=multiple&&items[0].kind!=='voice'&&drafts[0]?.kind!=='voice';
    const existing=batch?drafts:[];
    const combined=[...existing,...items];
    if(combined.length>10||combined.length>1&&combined.reduce((size,item)=>size+item.file.size,0)>albumLimit-2048){
@@ -235,7 +235,7 @@
    const input=el('input');
    input.type='file';
    input.hidden=true;
-   input.multiple=albums;
+   input.multiple=multiple;
    const accepted=kind==='album'?[...formats.photo,...formats.video]:formats[kind];
    input.accept=accepted.join(',');
    input.onchange=()=>{
@@ -243,7 +243,7 @@
     input.value='';
     if(!files.length||working||recording||starting||cameraSession||circleSession)return;
     const items=[];
-    for(const file of files){
+    for(const file of (multiple?files:files.slice(0,1))){
      if(!accepted.includes(file.type)){status.textContent=labels[10];return;}
      const itemKind=file.type.startsWith('image/')?'photo':'video';
      if(!file.size||file.size>limits[itemKind]*1024*1024){status.textContent=sizeError(itemKind);return;}

@@ -25,9 +25,15 @@ w.fetch=async(url,options)=>{
  return {ok:true,json:async()=>({ok:true,state:'ready'})};
 };
 try{
- w.eval(readFileSync('js/cafe/delivery-chat.js','utf8'));w.eval(readFileSync('js/core/navigation.js','utf8'));
+ for(const script of ['connect-media','connect-composer','delivery-chat'])w.eval(readFileSync('js/cafe/'+script+'.js','utf8'));
+ w.eval(readFileSync('js/core/navigation.js','utf8'));
  const opener=d.createElement('button');d.body.append(opener);w.ummaDeliveryChat.open(order,opener);await tick();
  const dialog=d.querySelector('.delivery-chat-dialog'),input=dialog.querySelector('textarea'),form=dialog.querySelector('form');
+ assert.ok(dialog.matches('.umma-connect.umma-connect-chat[open]'));
+ assert.ok(dialog.querySelector('.connect-hero .connect-close svg'));
+ assert.ok(dialog.querySelector('.connect-chat-wallpaper > .connect-thread'));
+ assert.ok(form.matches('.connect-compose-compact'));
+ assert.equal(dialog.querySelector('.chat-note').textContent,'','translation guidance stays in the chat menu');
  assert.match(dialog.querySelector('h2').textContent,/№7/);assert.equal(dialog.querySelectorAll('.chat-message').length,2);assert.equal(dialog.querySelector('.chat-message img'),null,'untrusted message is rendered as text, never HTML');
  assert.match(dialog.textContent,/Я у входа/);assert.match(dialog.querySelector('.chat-message details p').textContent,/<img/);assert.equal(dialog.querySelectorAll('.chat-message audio').length,2,'original voice and translated audio are both available');
  const playing=dialog.querySelector('.chat-message audio');
@@ -35,21 +41,25 @@ try{
  input.value='Тест';form.dispatchEvent(new w.Event('submit',{cancelable:true}));form.dispatchEvent(new w.Event('submit',{cancelable:true}));await tick();
  assert.equal(sent.filter(b=>b.action==='send').length,1,'double tap suppressed');assert.equal(input.value,'Тест','failed send preserves draft');
  form.dispatchEvent(new w.Event('submit',{cancelable:true}));await tick();const textSends=sent.filter(b=>b.action==='send');assert.equal(textSends[0].requestKey,textSends[1].requestKey,'lost response reuses message key');assert.equal(input.value,'');
- const fileInput=dialog.querySelector('[type=file]');Object.defineProperty(fileInput,'files',{configurable:true,value:[new w.File(['photo'],'photo.png',{type:'image/png'})]});fileInput.dispatchEvent(new w.Event('change'));
+ const attach=dialog.querySelector('.connect-attach');
+ attach.click();assert.equal(attach.getAttribute('aria-expanded'),'true');
+ const fileInput=dialog.querySelector('[type=file][accept*="image/png"][accept*="video/mp4"]');
+ assert.equal(fileInput.multiple,false,'the delivery transport accepts one attachment per message');Object.defineProperty(fileInput,'files',{configurable:true,value:[new w.File(['photo'],'photo.png',{type:'image/png'})]});fileInput.dispatchEvent(new w.Event('change'));
  form.dispatchEvent(new w.Event('submit',{cancelable:true}));await tick();await tick();assert.equal(uploaded,true);assert.equal(sent.find(b=>b.action==='prepare').kind,'photo');
- const record=dialog.querySelector('[data-chat-record]');record.click();assert.ok(requestMicrophone,'mic requested only by record button');
- requestMicrophone({getTracks:()=>[{stop(){stops++;}}]});await tick();assert.match(record.textContent,/Остановить/);record.click();await tick();assert.ok(stops>0);assert.ok(dialog.querySelector('.chat-preview audio'),'recording is reviewed before sending');
+ const record=dialog.querySelector('.connect-mic');record.click();assert.ok(requestMicrophone,'mic requested only by record button');
+ requestMicrophone({getTracks:()=>[{stop(){stops++;}}]});await tick();assert.equal(dialog.querySelector('.connect-record-panel').hidden,false);
+ assert.equal(input.disabled,true);record.click();await tick();assert.ok(stops>0);assert.ok(dialog.querySelector('.connect-record-preview audio'),'recording is reviewed before sending');
  assert.equal(sent.filter(b=>b.action==='prepare'&&b.kind==='voice').length,0,'recording is not sent automatically');
  form.dispatchEvent(new w.Event('submit',{cancelable:true}));await tick();await tick();assert.ok(sent.some(b=>b.action==='prepare'&&b.kind==='voice'));
  assert.equal(w.ummaNavigation.back(),true);assert.equal(w.ummaDeliveryChat.isOpen(),false);assert.equal(d.activeElement,opener);
  // Closing during microphone permission acquisition must release a late stream.
- w.ummaDeliveryChat.open(order,opener);await tick();d.querySelector('[data-chat-record]').click();w.ummaDeliveryChat.close();const before=stops;requestMicrophone({getTracks:()=>[{stop(){stops++;}}]});await tick();assert.equal(stops,before+1);
+ w.ummaDeliveryChat.open(order,opener);await tick();d.querySelector('.connect-mic').click();w.ummaDeliveryChat.close();const before=stops;requestMicrophone({getTracks:()=>[{stop(){stops++;}}]});await tick();assert.equal(stops,before+1);
  // Free mode: truthful voice guidance, device TTS and provider disclosure.
  let spoken,cancelled=0;w.SpeechSynthesisUtterance=class{constructor(text){this.text=text;}};
  w.speechSynthesis={getVoices:()=>[{lang:'ru-RU'}],cancel(){cancelled++;},speak(value){spoken=value;}};
  const oldFetch=w.fetch;w.fetch=async(url,options)=>{const body=JSON.parse(options.body);if(body.action==='list'){const r=await oldFetch(url,options),data=await r.json();return {ok:true,json:async()=>({...data,translationProvider:'mymemory',voiceTranslationConfigured:false})};}return oldFetch(url,options);};
  w.ummaDeliveryChat.open(order,opener);await tick();
- assert.match(d.querySelector('.chat-note').textContent,/микрофон на клавиатуре/);
+ assert.match(d.querySelector('.chat-translation-note').textContent,/микрофон на клавиатуре/);
  d.querySelector('[data-chat-speak]').click();assert.equal(spoken.text,'Я у входа.');assert.equal(spoken.lang,'ru-RU');
  assert.equal(d.querySelector('.chat-privacy').hidden,false);
  w.ummaDeliveryChat.close();assert.ok(cancelled>0);

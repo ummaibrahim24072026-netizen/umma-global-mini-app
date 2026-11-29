@@ -223,7 +223,8 @@ try{
  if(web)w.ummaStaffAuth={credential:()=> 'web:courier'};
  else w.Telegram={WebApp:{initData:signed(actor)}};
  w.ummaI18n={language:lang,t:s=>s,locale:()=>lang};w.fetch=async(url,options)=>handler(new Request('https://isolated.invalid',{method:options.method,body:options.body,headers:options.headers}));
- w.eval(readFileSync('js/cafe/delivery-chat.js','utf8'));const b=w.document.createElement('button');b.dataset.deliveryChat=linkOrder;w.document.body.append(b);b.click();return w;};
+ for(const script of ['connect-media','connect-composer','delivery-chat'])w.eval(readFileSync('js/cafe/'+script+'.js','utf8'));
+ const b=w.document.createElement('button');b.dataset.deliveryChat=linkOrder;w.document.body.append(b);b.click();return w;};
  try{
  const customer=makeWindow(101,'ru'),courier=makeWindow(202,'vi',true);
  for(const [token,status] of [['web:customer',403],['web:invalid',401]]){

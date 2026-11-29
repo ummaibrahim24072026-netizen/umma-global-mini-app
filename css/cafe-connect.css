@@ -161,22 +161,22 @@ audio.connect-media{width:min(100%,300px)}
   background:var(--umma-brand-canvas);
 }
 .umma-connect-chat[open] > * {margin:0}
-.public-cafe-menu .umma-connect-chat .connect-hero {
+:is(.public-cafe-menu .umma-connect-chat, .delivery-chat-dialog) .connect-hero {
   flex:none;
   gap:8px;
   padding:10px 12px;
   border-radius:0;
   background:var(--umma-brand-primary);
 }
-.public-cafe-menu .umma-connect-chat .connect-hero h2 {
+:is(.public-cafe-menu .umma-connect-chat, .delivery-chat-dialog) .connect-hero h2 {
   color:#fff0cd;
   font-size:18px;
 }
-.public-cafe-menu .umma-connect-chat .connect-hero p {
+:is(.public-cafe-menu .umma-connect-chat, .delivery-chat-dialog) .connect-hero p {
   color:white;
   font-size:12px;
 }
-.public-cafe-menu .umma-connect-chat .connect-hero button {
+:is(.public-cafe-menu .umma-connect-chat, .delivery-chat-dialog) .connect-hero button {
   flex:none;
   width:44px;
   padding:0;
@@ -205,7 +205,7 @@ audio.connect-media{width:min(100%,300px)}
   overscroll-behavior:contain;
   gap:6px;
 }
-.public-cafe-menu .umma-connect-chat .connect-thread > li {
+:is(.public-cafe-menu .umma-connect-chat, .delivery-chat-dialog) .connect-thread > li {
   flex:none;
   margin-block:0;
   padding:5px 2px;
@@ -225,7 +225,7 @@ audio.connect-media{width:min(100%,300px)}
   flex-wrap:wrap;
   gap:3px 8px;
 }
-.public-cafe-menu .umma-connect-chat .connect-thread :is(.connect-message-meta small,.connect-original-text,.connect-translated-text > button,.connect-message-actions:not([open]) > summary) {
+:is(.public-cafe-menu .umma-connect-chat, .delivery-chat-dialog) .connect-thread :is(.connect-message-meta small,.connect-original-text,.connect-translated-text > button,.connect-message-actions:not([open]) > summary) {
   color:var(--chat-muted,#315858);
 }
 .umma-connect-chat [role=status] {
@@ -584,7 +584,7 @@ audio.connect-media{width:min(100%,300px)}
 .umma-connect-chat .connect-camera-panel button:disabled {opacity:.45;cursor:default}
 .umma-connect-chat .connect-camera-panel button:focus-visible {outline:2px solid #94ede6;outline-offset:3px}
 
-.public-cafe-menu .umma-connect-chat .connect-camera-panel:not([hidden]) {
+:is(.public-cafe-menu .umma-connect-chat, .delivery-chat-dialog) .connect-camera-panel:not([hidden]) {
   position:fixed;
   inset:env(safe-area-inset-top) 0 var(--chat-bottom-inset, 80px);
   z-index:20;
@@ -660,7 +660,7 @@ audio.connect-media{width:min(100%,300px)}
   white-space:nowrap;
 }
 .umma-connect-chat .connect-camera-modes button[aria-pressed=true] {background:#222}
-.public-cafe-menu .umma-connect-chat :has(> .connect-compose .connect-camera-panel:not([hidden])) > [role=status]:not(:empty) {
+:is(.public-cafe-menu .umma-connect-chat, .delivery-chat-dialog) :has(> .connect-compose .connect-camera-panel:not([hidden])) > [role=status]:not(:empty) {
   position:fixed;
   inset:max(68px,calc(env(safe-area-inset-top) + 60px)) 12px auto;
   z-index:21;
@@ -725,12 +725,12 @@ audio.connect-media{width:min(100%,300px)}
 
 /* Keep the full message composer visible above the persistent bottom dock. */
 .public-cafe-menu dialog.umma-connect-chat[open]{box-sizing:border-box!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;min-height:0!important;max-height:none!important;padding:0!important;inset:env(safe-area-inset-top) 0 calc(var(--customer-dock-height,80px) + var(--customer-keyboard-inset,0px))!important}
-.public-cafe-menu .umma-connect-chat .connect-chat-content{display:flex!important;flex-direction:column!important;flex:1 1 0!important;min-height:0!important;overflow:hidden!important}
-.public-cafe-menu .umma-connect-chat .connect-chat-wallpaper{flex:1 1 0!important;min-height:0!important;overflow:hidden!important}
-.public-cafe-menu .umma-connect-chat .connect-thread{flex:1 1 0!important;min-height:0!important;overflow-y:auto!important;overscroll-behavior:contain}
-.public-cafe-menu .umma-connect-chat .connect-compose{position:relative;z-index:3;flex:0 0 auto!important;min-height:62px!important;max-height:min(48dvh,340px);overflow-y:auto;box-sizing:border-box;width:100%;background:#fafffe!important;border-top:1px solid #b7dfd9!important;box-shadow:0 -5px 20px #063d3d14}
-.public-cafe-menu .umma-connect-chat .connect-compose-compact .connect-entry{border-radius:999px!important;background:#f0faf8!important}
-.public-cafe-menu .umma-connect-chat .connect-compose-compact .connect-attach,.public-cafe-menu .umma-connect-chat .connect-compose-compact .connect-mic{border-radius:50%!important}
+:is(.public-cafe-menu .umma-connect-chat, .delivery-chat-dialog) .connect-chat-content{display:flex!important;flex-direction:column!important;flex:1 1 0!important;min-height:0!important;overflow:hidden!important}
+:is(.public-cafe-menu .umma-connect-chat, .delivery-chat-dialog) .connect-chat-wallpaper{flex:1 1 0!important;min-height:0!important;overflow:hidden!important}
+:is(.public-cafe-menu .umma-connect-chat, .delivery-chat-dialog) .connect-thread{flex:1 1 0!important;min-height:0!important;overflow-y:auto!important;overscroll-behavior:contain}
+:is(.public-cafe-menu .umma-connect-chat, .delivery-chat-dialog) .connect-compose{position:relative;z-index:3;flex:0 0 auto!important;min-height:62px!important;max-height:min(48dvh,340px);overflow-y:auto;box-sizing:border-box;width:100%;background:#fafffe!important;border-top:1px solid #b7dfd9!important;box-shadow:0 -5px 20px #063d3d14}
+:is(.public-cafe-menu .umma-connect-chat, .delivery-chat-dialog) .connect-compose-compact .connect-entry{border-radius:999px!important;background:#f0faf8!important}
+:is(.public-cafe-menu .umma-connect-chat, .delivery-chat-dialog) .connect-compose-compact .connect-attach,:is(.public-cafe-menu .umma-connect-chat, .delivery-chat-dialog) .connect-compose-compact .connect-mic{border-radius:50%!important}
 
 
 /* Full-screen chat: the customer dock belongs to the main app, not to conversation. */
@@ -747,7 +747,7 @@ body.public-cafe-menu dialog#customerChatDialog.umma-connect-chat[open]{
   padding:0!important;
   z-index:1000!important;
 }
-body.public-cafe-menu #customerChatDialog .connect-hero{
+:is(body.public-cafe-menu #customerChatDialog, .delivery-chat-dialog) .connect-hero{
   position:relative;
   z-index:5;
   flex-shrink:0;
@@ -775,28 +775,28 @@ body.public-cafe-menu #customerChatDialog .connect-hero .connect-close{
 body.public-cafe-menu #customerChatDialog .connect-hero .connect-close:focus-visible{
   outline:2px solid white;outline-offset:2px;
 }
-body.public-cafe-menu #customerChatDialog .connect-hero-icon{
+:is(body.public-cafe-menu #customerChatDialog, .delivery-chat-dialog) .connect-hero-icon{
   flex:0 0 36px;
   width:36px!important;
   height:36px!important;
 }
-body.public-cafe-menu #customerChatDialog .connect-hero-copy h2{
+:is(body.public-cafe-menu #customerChatDialog, .delivery-chat-dialog) .connect-hero-copy h2{
   font-size:clamp(13px,4vw,18px)!important;
   white-space:nowrap;
   overflow:hidden;
   text-overflow:ellipsis;
 }
-body.public-cafe-menu #customerChatDialog .connect-chat-content{min-height:0!important}
-body.public-cafe-menu #customerChatDialog .connect-compose{
+:is(body.public-cafe-menu #customerChatDialog, .delivery-chat-dialog) .connect-chat-content{min-height:0!important}
+:is(body.public-cafe-menu #customerChatDialog, .delivery-chat-dialog) .connect-compose{
   padding-bottom:max(8px,env(safe-area-inset-bottom))!important;
 }
 @media(max-width:370px){
  body.public-cafe-menu #customerChatDialog .connect-hero .connect-close{min-width:69px;padding-inline:8px!important}
- body.public-cafe-menu #customerChatDialog .connect-hero-icon{flex-basis:30px;width:30px!important;height:30px!important}
+ :is(body.public-cafe-menu #customerChatDialog, .delivery-chat-dialog) .connect-hero-icon{flex-basis:30px;width:30px!important;height:30px!important}
 }
 
 /* Public chat messages and voice composer. */
-.public-cafe-menu .umma-connect-chat .connect-thread > .connect-chat-bubble {
+:is(.public-cafe-menu .umma-connect-chat, .delivery-chat-dialog) .connect-thread > .connect-chat-bubble {
   box-sizing:border-box;
   padding:7px 10px 4px;
   border:1px solid #dceae6;
@@ -805,7 +805,7 @@ body.public-cafe-menu #customerChatDialog .connect-compose{
   box-shadow:0 1px 3px #0b333022;
   color:#173b3b;
 }
-.public-cafe-menu .umma-connect-chat .connect-thread > .connect-chat-bubble[data-direction=customer] {
+:is(.public-cafe-menu .umma-connect-chat, .delivery-chat-dialog) .connect-thread > .connect-chat-bubble[data-direction=customer] {
   border-color:#b5ded5;
   border-radius:17px 5px 17px 17px;
   background:#dcf3ed;
@@ -840,29 +840,29 @@ body.public-cafe-menu #customerChatDialog .connect-compose{
   border-radius:inherit;
   object-fit:cover;
 }
-.public-cafe-menu .umma-connect-chat .connect-chat-bubble .connect-message-meta {
+:is(.public-cafe-menu .umma-connect-chat, .delivery-chat-dialog) .connect-chat-bubble .connect-message-meta {
   align-items:center;
   flex-wrap:nowrap;
   gap:4px;
   color:#45676d;
 }
-.public-cafe-menu .umma-connect-chat .connect-chat-bubble .connect-message-meta small {
+:is(.public-cafe-menu .umma-connect-chat, .delivery-chat-dialog) .connect-chat-bubble .connect-message-meta small {
   margin:0;
   color:inherit;
   white-space:nowrap;
   font-size:11px;
 }
-.public-cafe-menu .umma-connect-chat .connect-chat-bubble :is(.connect-original-text,.connect-translated-text > button,.connect-message-actions:not([open]) > summary) {
+:is(.public-cafe-menu .umma-connect-chat, .delivery-chat-dialog) .connect-chat-bubble :is(.connect-original-text,.connect-translated-text > button,.connect-message-actions:not([open]) > summary) {
   color:#486765;
 }
-.public-cafe-menu .umma-connect-chat .connect-chat-bubble .connect-receipt[data-read=true] {
+:is(.public-cafe-menu .umma-connect-chat, .delivery-chat-dialog) .connect-chat-bubble .connect-receipt[data-read=true] {
   color:#007578;
 }
-.public-cafe-menu .umma-connect-chat .connect-chat-bubble .connect-message-actions {
+:is(.public-cafe-menu .umma-connect-chat, .delivery-chat-dialog) .connect-chat-bubble .connect-message-actions {
   margin:0;
   align-self:center;
 }
-.public-cafe-menu .umma-connect-chat .connect-chat-bubble .connect-message-action-list {
+:is(.public-cafe-menu .umma-connect-chat, .delivery-chat-dialog) .connect-chat-bubble .connect-message-action-list {
   position:absolute;
   z-index:1;
   inset-inline-end:0;
@@ -872,15 +872,15 @@ body.public-cafe-menu #customerChatDialog .connect-compose{
   box-shadow:0 6px 20px #123e3e25;
   background:#fff;
 }
-.public-cafe-menu .umma-connect-chat .connect-chat-bubble:not([data-direction=customer]) .connect-message-action-list {
+:is(.public-cafe-menu .umma-connect-chat, .delivery-chat-dialog) .connect-chat-bubble:not([data-direction=customer]) .connect-message-action-list {
   inset-inline:0 auto;
 }
-.public-cafe-menu .umma-connect-chat .connect-chat-bubble:not([data-direction=customer]) .connect-message-actions[open] {
+:is(.public-cafe-menu .umma-connect-chat, .delivery-chat-dialog) .connect-chat-bubble:not([data-direction=customer]) .connect-message-actions[open] {
   position:static;
   z-index:auto;
 }
-.public-cafe-menu .umma-connect-chat .connect-chat-bubble:has(.connect-message-actions[open]) {z-index:5}
-.public-cafe-menu .umma-connect-chat .connect-thread > .connect-chat-voice {
+:is(.public-cafe-menu .umma-connect-chat, .delivery-chat-dialog) .connect-chat-bubble:has(.connect-message-actions[open]) {z-index:5}
+:is(.public-cafe-menu .umma-connect-chat, .delivery-chat-dialog) .connect-thread > .connect-chat-voice {
   width:min(100%,338px);
 }
 .connect-public-voice {
@@ -1003,7 +1003,7 @@ body.public-cafe-menu #customerChatDialog .connect-compose{
   color:#972f3b;
   background:transparent;
 }
-.public-cafe-menu .umma-connect-chat .connect-compose-voice .connect-entry {
+:is(.public-cafe-menu .umma-connect-chat, .delivery-chat-dialog) .connect-compose-voice .connect-entry {
   display:none;
 }
 .umma-connect-chat .connect-record-panel:not([hidden]) {
@@ -1065,12 +1065,12 @@ body.public-cafe-menu #customerChatDialog .connect-compose{
 }
 
 /* Keep the latest card clear of the composer and let follow mode control scroll anchoring. */
-body.public-cafe-menu #customerChatDialog .connect-chat-wallpaper{min-height:0!important;overflow:hidden!important}
-body.public-cafe-menu #customerChatDialog .connect-thread{box-sizing:border-box!important;min-height:0!important;max-height:none!important;overflow-y:auto!important;overflow-x:hidden!important;padding-bottom:12px!important;overscroll-behavior-y:contain!important}
+:is(body.public-cafe-menu #customerChatDialog, .delivery-chat-dialog) .connect-chat-wallpaper{min-height:0!important;overflow:hidden!important}
+:is(body.public-cafe-menu #customerChatDialog, .delivery-chat-dialog) .connect-thread{box-sizing:border-box!important;min-height:0!important;max-height:none!important;overflow-y:auto!important;overflow-x:hidden!important;padding-bottom:12px!important;overscroll-behavior-y:contain!important}
 body.public-cafe-menu #customerChatDialog .connect-thread[data-follow-bottom="1"]{overflow-anchor:none}
-body.public-cafe-menu #customerChatDialog .connect-compose{flex-shrink:0!important}
+:is(body.public-cafe-menu #customerChatDialog, .delivery-chat-dialog) .connect-compose{flex-shrink:0!important}
 
-.public-cafe-menu .umma-connect-chat .connect-thread > .umma-chat-day {
+:is(.public-cafe-menu .umma-connect-chat, .delivery-chat-dialog) .connect-thread > .umma-chat-day {
   align-self:center;
   max-inline-size:100%;
   padding:4px 12px;
@@ -1085,7 +1085,7 @@ body.public-cafe-menu #customerChatDialog .connect-compose{flex-shrink:0!importa
 }
 
 /* Order stages in the customer chat. */
-.public-cafe-menu .umma-connect-chat .connect-thread > .umma-chat-order-card {
+:is(.public-cafe-menu .umma-connect-chat, .delivery-chat-dialog) .connect-thread > .umma-chat-order-card {
   display:grid;
   gap:8px;
   box-sizing:border-box;
