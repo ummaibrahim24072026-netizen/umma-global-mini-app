@@ -177,6 +177,19 @@
   border-color: #86cdca;
   color: #124f4c;
 }
+.courier-pickup-hint {
+  margin: 8px 0;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.web-work-app .courier-work-card .kitchen-order-actions > .courier-pickup-wait {
+  flex-basis: 100%;
+  border: 1px solid #d5e7e4;
+  background: #f1f7f6;
+  color: #365f5c;
+  opacity: 1;
+  cursor: default;
+}
 .web-work-app .courier-work-card .kitchen-order-actions > [data-payment-status] {
   background: #fcf2dc;
   border: 1px solid #caa65d;

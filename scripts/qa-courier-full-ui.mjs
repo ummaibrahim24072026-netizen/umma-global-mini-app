@@ -35,7 +35,24 @@ async function send(){
 }
 const card=()=>d.getElementById('cafeKitchenOrders');const btn=kind=>card().querySelector('[data-delivery-photo="'+kind+'"]');
 try {
- w.eval(readFileSync('js/maps/delivery-location.js','utf8'));w.eval(readFileSync('js/maps/courier-route.js','utf8'));w.eval(readFileSync('js/cafe/kitchen.js','utf8'));w.eval(readFileSync('js/cafe/courier-workflow.js','utf8'));w.ummaKitchen.open(true);await until(()=>btn('pickup'));
+ if(web)order.status='confirmed';
+ w.eval(readFileSync('js/maps/delivery-location.js','utf8'));w.eval(readFileSync('js/maps/courier-route.js','utf8'));w.eval(readFileSync('js/cafe/kitchen.js','utf8'));w.eval(readFileSync('js/cafe/courier-workflow.js','utf8'));w.ummaKitchen.open(true);
+ if(web){
+  const waitingButton=()=>card().querySelector('.courier-pickup-wait');
+  await until(waitingButton);
+  assert.match(card().textContent,/Ожидает сборки/);
+  assert.equal(waitingButton().disabled,true);
+  assert.equal(btn('pickup'),null);
+  order.status='preparing';
+  await w.ummaKitchen.refresh({silent:true});
+  assert.match(card().textContent,/Заказ готовится/);
+  assert.equal(waitingButton().disabled,true);
+  order.status='ready';
+  await w.ummaKitchen.refresh({silent:true});
+  assert.equal(waitingButton(),null);
+  assert.match(card().textContent,/Готов к выдаче/);
+ }
+ await until(()=>btn('pickup'));
  if(web)assert.match(card().querySelector('.courier-work-payment').textContent,/Подготовьте сдачу 80\D000.*200\D000/);
  btn('pickup').click();assert.ok(camera.isConnected);order.customer_note='Polling changed this card while camera was open';await w.ummaKitchen.refresh({silent:true});assert.ok(camera.isConnected);select();
  if(web){

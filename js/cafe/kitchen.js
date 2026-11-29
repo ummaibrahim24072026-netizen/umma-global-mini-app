@@ -238,7 +238,7 @@
       const requiredKind=order.delivery_status==="courier_assigned"?"pickup":order.delivery_status==="picked_up"?"handover":null;
       const proofs=Array.isArray(order.deliveryProofs)?order.deliveryProofs:[];
       if(deliveryAction&&requiredKind&&!proofs.some(p=>p.kind===requiredKind&&Number(p.courier_telegram_id)===Number(order.courier_telegram_id))){
-        deliveryAction=orderStaffRole==="courier"?'<button type="button" class="kitchen-action" data-order-id="'+esc(order.id)+'" data-delivery-photo="'+requiredKind+'">'+(requiredKind==="pickup"?(webCourier?'Сфотографировать заказ':'Забрать · фото и GPS'):(webCourier?'Сфотографировать вручение':'Товар передал · фото'))+'</button>':'<span>Ожидается фото от курьера</span>';
+        deliveryAction=orderStaffRole==="courier"?'<button type="button" class="kitchen-action" data-order-id="'+esc(order.id)+'" data-delivery-photo="'+requiredKind+'">'+(requiredKind==="pickup"?(webCourier?'Забрать заказ · сделать фото':'Забрать · фото и GPS'):(webCourier?'Вручить заказ · сделать фото':'Товар передал · фото'))+'</button>':'<span>Ожидается фото от курьера</span>';
       }
       if(orderStaffRole==="courier"&&deliveryAction&&!deliveryAction.includes("data-delivery-photo")){deliveryAction=deliveryAction.replace("Курьер забрал","Забрать").replace("Подтвердить доставку","Вручить");}
       const evidenceActions=["manager","courier"].includes(orderStaffRole)&&proofs.length?'<details class="courier-evidence"><summary>Фото доставки</summary>'+proofs.map(p=>'<button type="button" class="kitchen-action" data-view-proof="'+esc(p.id)+'">Фото '+(p.kind==="pickup"?'получения':'вручения')+'</button>').join("")+'</details>':"";
@@ -268,9 +268,17 @@
       if (webCourier && orderStaffRole === "courier") {
         const closed=finished(order);
         const complete=order.delivery_status==="delivered";
-        const ready=order.status==="ready";
+        const waitingForPickup=!closed&&goingToCafe&&(order.status!=="ready"||waitingBatch(order));
+        const pickupStage=waitingBatch(order)?"Ожидает готовности партии":
+          order.status==="preparing"?"Заказ готовится":"Ожидает сборки";
         const stage=closed?(order.status==="cancelled"?"Отменён":"Доставлен")
-          :complete?"Подтвердите оплату":goingToCafe?(ready?"Заберите из кафе":"Кафе готовит заказ"):"Доставьте клиенту";
+          :complete?"Подтвердите оплату":goingToCafe?(waitingForPickup?pickupStage:"Готов к выдаче"):"Доставьте клиенту";
+        const pickupHint=closed||!goingToCafe?"":
+          waitingForPickup?"Когда кухня или стойка отметит заказ готовым, кнопка получения станет доступна.":
+            "Сверьте состав заказа и сфотографируйте его при получении.";
+        const primaryAction=waitingForPickup
+          ? '<button type="button" class="kitchen-action courier-pickup-wait" disabled>Забрать заказ · сделать фото</button>'
+          : deliveryAction||courierPayment;
         const address=goingToCafe?pickup?.address||pickup?.name||"Кафе UMMA":
           order.delivery_address?.replace(/\s*Точка доставки:\s*-?[\d.]+,\s*-?[\d.]+\s*$/i,"").trim()||"Точка клиента на карте";
         const collectCash=order.payment_status==="pending"&&cashOnDelivery(order);
@@ -287,11 +295,12 @@
           : "";
         const list=items.length?'<details class="courier-order-content"><summary>Состав заказа</summary><ul class="kitchen-order-items">'+itemHtml+'</ul></details>':"";
         return '<article data-kitchen-order="'+esc(order.id)+'" data-payment-state="'+esc(order.payment_status)+'" class="kitchen-order-card courier-work-card">'+
-          '<div class="courier-work-heading"><h2>Заказ №'+esc(order.order_number)+'</h2><span class="courier-ready '+(ready||closed?'is-ready':'')+'">'+esc(stage)+'</span></div>'+
+          '<div class="courier-work-heading"><h2>Заказ №'+esc(order.order_number)+'</h2><span class="courier-ready '+(!waitingForPickup&&(order.status==="ready"||closed)?'is-ready':'')+'">'+esc(stage)+'</span></div>'+
           '<div class="courier-work-destination"><small>'+ (goingToCafe?"Адрес кафе":"Адрес клиента")+'</small><strong>'+esc(address)+'</strong>'+
           (!goingToCafe&&order.customer_note?.replace(/(?:^|\n)Web ·[^\n]*$/,"").trim()?'<p>'+esc(order.customer_note.replace(/(?:^|\n)Web ·[^\n]*$/,"").trim())+'</p>':"")+'</div>'+
           '<p class="courier-work-payment" data-cash="'+collectCash+'">'+esc(payment)+(changeNote?'<br><strong>'+esc(changeNote)+'</strong>':'')+'</p>'+
-          '<div class="kitchen-order-actions">'+(takeCashFirst?courierPayment:deliveryAction||courierPayment)+courierRoute+
+          (pickupHint?'<p class="courier-pickup-hint">'+esc(pickupHint)+'</p>':'')+
+          '<div class="kitchen-order-actions">'+(takeCashFirst?courierPayment:primaryAction)+courierRoute+
           '<small class="courier-step-feedback" role="status" aria-live="polite" data-courier-step-status="'+esc(order.id)+'"></small>'+
           contact+'</div>'+tracking+list+evidenceActions+'</article>';
       }
