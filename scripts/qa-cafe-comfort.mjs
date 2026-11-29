@@ -24,7 +24,9 @@ try{
  mode('delivery');assert.equal($('cafeOrderType').value,'delivery');assert.equal($('cafeDeliveryLocation').hidden,false);assert.equal($('cafeDeliveryAddress').required,false);
  assert.equal($('cafeOrderModes').querySelector('[data-order-mode="delivery"]').getAttribute('aria-pressed'),'true');
  confirmed=true;d.dispatchEvent(new w.Event('umma:delivery-location-change'));assert.equal($('cafeDeliveryAddress').required,false);assert.match($('cafeAddressTitle').textContent,/необязательно/);
+ assert.equal($('cafeContactDetails').open,true,'delivery opens the required phone field');
  mode('pickup');assert.equal($('cafeDeliveryLocation').hidden,true);assert.equal($('cafeAddressLabel').hidden,true);assert.equal($('cafeDeliveryAddress').required,false);
+ $('cafeContactDetails').open=false;
  $('cafeContactDetails').querySelector('summary').click();assert.equal($('cafeContactDetails').open,true);
  $('cafeCustomerName').value='Гость';$('cafeCustomerName').dispatchEvent(new w.Event('input'));
  $('cafeCustomerPhone').value='12345';$('cafeCustomerPhone').dispatchEvent(new w.Event('input'));
