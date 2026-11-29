@@ -6,7 +6,7 @@
 <link rel="manifest" href="umma-menu.webmanifest"><link rel="icon" href="logo/assets/umma-logo.png">
 <link rel="apple-touch-icon" sizes="180x180" href="logo/assets/umma-apple-touch-icon.png">
 <script src="js/cafe/menu-install.js?v=2"></script>
-<script src="js/cafe/public-menu-i18n.js?v=combo-selection-1"></script>
+<script src="js/cafe/public-menu-i18n.js?v=delivery-contact-1"></script>
 <link rel="stylesheet" href="css/voice-order.css?v=palette-1"><link rel="stylesheet" href="css/brand.css?v=palette-2"><link rel="stylesheet" href="css/cafe-cards.css?v=2">
 <style>
 :root{font-family:Inter,system-ui,-apple-system,sans-serif;--gold:#c4a356;--umma-surface:linear-gradient(155deg,#fff 40%,var(--umma-brand-pale));--umma-shadow-card:0 8px 28px #163d3e0b;--umma-action:var(--umma-brand-primary);color:var(--umma-brand-ink);background:var(--umma-brand-canvas)}
@@ -503,7 +503,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   .public-cafe-menu #checkout #success[data-cash-pending="true"] #paymentState:before{flex-basis:36px;width:36px;height:36px}
   .public-cafe-menu #checkout #success[data-cash-pending="true"] #receiptHint{margin-left:45px!important}
 }
-</style><script defer src="js/core/screen-awake.js?v=profile-screen-1"></script><link rel="stylesheet" href="css/interface-polish.css?v=palette-1"><link rel="stylesheet" href="css/cafe-connect.css?v=offers-setup-1"><link rel="stylesheet" href="css/connect-video-circles.css?v=palette-1"><script defer src="js/core/pwa-registration.js?v=1"></script><link rel="stylesheet" href="css/customer-cafe.css?v=install-2"><link rel="stylesheet" href="css/connect-calls.css?v=call-stability-1">
+</style><script defer src="js/core/screen-awake.js?v=profile-screen-1"></script><link rel="stylesheet" href="css/interface-polish.css?v=palette-1"><link rel="stylesheet" href="css/cafe-connect.css?v=offers-setup-1"><link rel="stylesheet" href="css/connect-video-circles.css?v=palette-1"><script defer src="js/core/pwa-registration.js?v=1"></script><link rel="stylesheet" href="css/customer-cafe.css?v=install-2"><link rel="stylesheet" href="css/connect-calls.css?v=call-stability-1"><link rel="stylesheet" href="css/delivery-chat.css?v=palette-1">
 <style id="umma-receipt-status-v49">
 /* Critical payment status styling: last in head to beat stale theme rules. */
 #checkout[data-stage="receipt"] .checkout-header {
@@ -555,7 +555,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 .public-cafe-menu :is(#menuHeading, .customer-heading h2[tabindex="-1"]):focus {
   outline: none;
 }
-</style><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/public-storefront.css?v=combo-selection-1"></head><body class="public-cafe-menu">
+</style><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/public-storefront.css?v=combo-selection-1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"></head><body class="public-cafe-menu">
 <main id="cafePage">
 <header class="cafe-pinned-header" id="cafePinnedHeader">
 <div class="topbar">
@@ -843,7 +843,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   <div class="checkout-note" id="pickupInfo">
     <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 10c0 5-7 10-7 10s-7-5-7-10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.2"/></svg>
     <span id="pickupAddress">HALAL UMMA</span>
-  </div><p class="guest-hint" id="checkoutDeliveryHint" hidden data-i18n="Бесплатная доставка от 100 000 ₫. При меньшей сумме доставка стоит 30 000 ₫.">Бесплатная доставка от 100 000 ₫. При меньшей сумме доставка стоит 30 000 ₫.</p><section id="deliveryFields" hidden><p id="deliveryPointState" class="guest-hint" role="status" data-i18n="Выберите точку доставки на карте.">Выберите точку доставки на карте.</p><div class="delivery-map-actions"><button type="button" id="deliveryLocate" class="plain-btn" data-i18n="Моё местоположение">Моё местоположение</button><button type="button" id="deliveryMapOpen" hidden class="plain-btn" data-i18n="Указать на карте">Указать на карте</button></div><div id="deliveryMap" hidden></div><label class="field"><span data-i18n="Адрес доставки">Адрес доставки</span><input id="deliveryAddress" autocomplete="street-address" minlength="8" maxlength="250"></label><label class="field"><span data-i18n="Телефон для доставки">Телефон для доставки</span><input id="deliveryPhone" type="tel" autocomplete="tel" maxlength="32" pattern="[+0-9 \(\)\-]{8,32}" disabled></label></section><fieldset class="payment-choice"><legend data-i18n="Способ оплаты">Способ оплаты</legend>
+  </div><p class="guest-hint" id="checkoutDeliveryHint" hidden data-i18n="Бесплатная доставка от 100 000 ₫. При меньшей сумме доставка стоит 30 000 ₫.">Бесплатная доставка от 100 000 ₫. При меньшей сумме доставка стоит 30 000 ₫.</p><section id="deliveryFields" hidden><p id="deliveryPointState" class="guest-hint" role="status" data-i18n="Выберите точку доставки на карте.">Выберите точку доставки на карте.</p><div class="delivery-map-actions"><button type="button" id="deliveryLocate" class="plain-btn" data-i18n="Моё местоположение">Моё местоположение</button><button type="button" id="deliveryMapOpen" hidden class="plain-btn" data-i18n="Указать на карте">Указать на карте</button></div><div id="deliveryMap" hidden></div><label class="field"><span data-i18n="Адрес доставки">Адрес доставки</span><input id="deliveryAddress" autocomplete="street-address" minlength="8" maxlength="250"></label><label class="field"><span data-i18n="Телефон для доставки">Телефон для доставки</span><input id="deliveryPhone" type="tel" autocomplete="tel" maxlength="32" disabled></label></section><fieldset class="payment-choice"><legend data-i18n="Способ оплаты">Способ оплаты</legend>
 <div class="checkout-payment-options">
 <label id="cashPaymentChoice"><input type="radio" name="paymentMethod" value="cash" checked><span data-i18n="Наличные">Наличные</span></label>
 <label><input type="radio" name="paymentMethod" value="usd"><span data-i18n="Наличные USD">Наличные USD</span></label>
@@ -878,6 +878,11 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   <div id="receiptCash" class="receipt-lines" hidden><div><span data-i18n="Получено наличными">Получено наличными</span><strong id="receiptTendered"></strong></div><div><span data-i18n="Сдача">Сдача</span><strong id="receiptChange"></strong></div></div><div class="receipt-instructions">
   <p id="paymentState" role="status"></p>
   <p id="receiptHint"></p>
+  <div id="receiptCourierContact" hidden>
+    <button id="receiptCourierChat" type="button" data-i18n="Чат с курьером">Чат с курьером</button>
+    <button id="receiptCourierCall" type="button" data-i18n="Позвонить курьеру" hidden>Позвонить курьеру</button>
+    <small data-i18n="Держите меню открытым, чтобы принять звонок курьера.">Держите меню открытым, чтобы принять звонок курьера.</small>
+  </div>
   <a id="receiptTracking" class="plain-btn bank-link" role="link" aria-disabled="true" data-i18n="Отследить доставку" hidden>Отследить доставку</a>
   <button id="confirmDeliveryReceipt" type="button" class="plain-btn bank-link" data-i18n="Заказ получил" hidden>Заказ получил</button>
 </div><section id="guestForeignPayment" class="receipt-lines" hidden>
@@ -914,7 +919,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 </section><p id="syncState" class="guest-hint" role="status"></p><button type="button" id="newOrder" class="primary" data-i18n="Вернуться в меню">Вернуться к меню</button></section>
 </div></dialog>
 <script src="js/vendor/qrcode-generator.js?v=1"></script>
-<script src="js/maps/delivery-zone.js"></script><script src="js/maps/umma-maps.js?v=5"></script><script src="js/cafe/public-menu-delivery.js?v=11"></script><script src="js/cafe/public-menu-nearby.js?v=6"></script><script src="js/cafe/data-epoch.js?v=2"></script><script src="js/cafe/order-alerts.js?v=8"></script><script src="js/cafe/order-inbox.js?v=35"></script><script src="js/cafe/public-menu-extras.js?v=combo-configurator-1"></script>
+<script src="js/maps/delivery-zone.js"></script><script src="js/maps/umma-maps.js?v=5"></script><script src="js/vendor/libphonenumber-1.13.17.min.js"></script><script src="js/cafe/delivery-phone.js?v=1"></script><script src="js/cafe/public-menu-delivery.js?v=12"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/delivery-chat.js?v=delivery-contact-1"></script><script src="js/cafe/delivery-contact.js?v=1"></script><script src="js/cafe/public-menu-nearby.js?v=6"></script><script src="js/cafe/data-epoch.js?v=2"></script><script src="js/cafe/order-alerts.js?v=8"></script><script src="js/cafe/order-inbox.js?v=35"></script><script src="js/cafe/public-menu-extras.js?v=combo-configurator-1"></script>
 <script src="js/cafe/product-photo.js?v=1"></script>
 <script src="js/cafe/public-menu-carousel.js?v=spotlight-compact-1"></script>
 <script src="js/cafe/combo-configurator.js?v=customer-selection-1"></script>
@@ -2237,6 +2242,17 @@ function receiptHint(order){
   if(order.tableNumber)return t('Для столика: {table}. Сохраните номер заказа.',{table:t('Стол №{number}',{number:order.tableNumber})});
   return t('Покажите номер заказа у стойки выдачи.');
 }
+function canContactCourier(order){
+  return Boolean(order?.id&&order.requestKey&&(order.orderType||order.order_type)==='delivery'&&
+    !terminal(order)&&order.deliveryStatus!=='delivered'&&!order.greenSmStage&&!order.isGreenSm);
+}
+$('receiptCourierChat').onclick=event=>{
+  if(canContactCourier(lastOrder))window.ummaDeliveryChat?.open(lastOrder.id,event.currentTarget,lastOrder.requestKey);
+};
+$('receiptCourierCall').onclick=()=>{
+  if(canContactCourier(lastOrder))window.ummaDeliveryContact?.callCourier(lastOrder.id);
+};
+window.ummaDeliveryContact?.guestIdentity(()=>canContactCourier(lastOrder)?lastOrder:activeReceipts().find(canContactCourier));
 function renderSuccess(){
   renderReceiptLinks();
   if(!lastOrder)return;
@@ -2249,6 +2265,10 @@ function renderSuccess(){
   $('success').toggleAttribute('data-kaspi-pending', lastOrder.payment?.currency==='KZT'&&!$('numberTransfer').hidden);
   $('successNumber').textContent=t('Заказ №{number}',{number:String(lastOrder.orderNumber)});
   $('successTotal').textContent=money(lastOrder.totalVnd);
+  const courierContact=$('receiptCourierContact');
+  courierContact.hidden=!canContactCourier(lastOrder);
+  $('receiptCourierCall').hidden=!window.ummaDeliveryContact?.callAvailable||
+    !['courier_assigned','picked_up'].includes(lastOrder.deliveryStatus);
   const tracking=$('receiptTracking');
   tracking.hidden=(lastOrder.orderType||lastOrder.order_type)!=='delivery'||terminal(lastOrder)||lastOrder.deliveryStatus==='delivered'||
     !(/^[a-f0-9]{64}$/.test(lastOrder.trackingToken||'')||(lastOrder.id&&lastOrder.requestKey))||Boolean(lastOrder.greenSmStage);
@@ -2532,4 +2552,4 @@ marketStorefront?.start();
 syncMenuHeaderHeight();
 if (location.hash === '#orders') $('receiptButton').click();
 load();
-</script><script src="js/cafe/connect-local-translation.js?v=6"></script><script src="js/cafe/connect-media.js?v=23"></script><script src="js/cafe/connect-composer.js?v=19"></script><script src="js/cafe/connect-calls.js?v=ice-recovery-1"></script><script src="js/cafe/connect-realtime.js?v=fulfillment-1" data-fulfillment-realtime></script><script src="js/cafe/customer-connect.js?v=storefront-order-1"></script><script src="js/cafe/customer-messages.js?v=5"></script><script src="js/cafe/menu-news.js?v=2"></script></body></html>
+</script><script src="js/cafe/connect-local-translation.js?v=6"></script><script src="js/cafe/connect-media.js?v=23"></script><script src="js/cafe/connect-composer.js?v=19"></script><script src="js/cafe/connect-realtime.js?v=fulfillment-1" data-fulfillment-realtime></script><script src="js/cafe/customer-connect.js?v=storefront-order-1"></script><script src="js/cafe/customer-messages.js?v=5"></script><script src="js/cafe/menu-news.js?v=2"></script></body></html>

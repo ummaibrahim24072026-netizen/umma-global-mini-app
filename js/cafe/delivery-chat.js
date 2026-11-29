@@ -2,12 +2,14 @@
 (() => {
  'use strict';
  const endpoint='https://zwzojugspldexyyljwpr.supabase.co/functions/v1/delivery-chat';
- const language=()=>window.ummaI18n?.language||window.Telegram?.WebApp?.initDataUnsafe?.user?.language_code?.split('-')[0]||(window.ummaStaffAuth?'ru':'en');
- const t=s=>window.ummaI18n?.t(s)||s;
+ const language=()=>window.ummaMenuI18n?.language||window.ummaI18n?.language||window.Telegram?.WebApp?.initDataUnsafe?.user?.language_code?.split('-')[0]||(window.ummaStaffAuth?'ru':'en');
+ const t=s=>window.ummaMenuI18n?.t(s)||window.ummaI18n?.t(s)||s;
  let view=null,recording=null,recordGeneration=0;
  async function api(v,action,args={}){
-  const initData=window.ummaStaffAuth?.credential()||window.Telegram?.WebApp?.initData;if(!initData)throw Error(t('Войдите в приложение снова.'));
-  const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,orderId:v.id,language:language(),...args,initData}),signal:AbortSignal.timeout(action==='translate'?100000:20000)});
+  const initData=window.ummaStaffAuth?.credential()||window.Telegram?.WebApp?.initData;
+  const credentials=v.requestKey?{requestKey:v.requestKey}:{initData};
+  if(!v.requestKey&&!initData)throw Error(t('Войдите в приложение снова.'));
+  const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,orderId:v.id,language:language(),...args,...credentials}),signal:AbortSignal.timeout(action==='translate'?100000:20000)});
   const data=await r.json();if(!r.ok||!data.ok){const e=Error(t(data.error||'Не удалось открыть чат.'));e.code=data.code;throw e;}return data;
  }
  function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=t(text);if(cls)e.className=cls;return e;}
@@ -71,7 +73,7 @@
     };row.bodyContent.append(retry);
    }
   }
-  for(const node of row.content.querySelectorAll('[data-chat-media]'))if(Date.now()-Number(node.dataset.urlCreated)>720000&&node.paused!==false){const url=node.dataset.chatMedia==='translated'?tr?.audioUrl:m.mediaUrl;if(url){node.src=url;node.dataset.urlCreated=String(Date.now());}}
+  for(const node of row.content.querySelectorAll('[data-chat-media]'))if(Date.now()-Number(node.dataset.urlCreated)>(v.context.role==='courier'?55000:720000)&&node.paused!==false){const url=node.dataset.chatMedia==='translated'?tr?.audioUrl:m.mediaUrl;if(url){node.src=url;node.dataset.urlCreated=String(Date.now());}}
   row.read.textContent=m.own?t(m.readAt?'Прочитано':'Отправлено'):'';row.read.setAttribute('translate','yes');return row;
  }
  async function translateNext(v,messages){
@@ -96,7 +98,10 @@
    if(data.messages.length<50)v.historyComplete=true;v.older.hidden=!!v.historyComplete;v.older.disabled=false;
    if(wasBottom&&!before)v.list.scrollTop=v.list.scrollHeight;
    if(!v.sending)status(v,'');void translateNext(v,sorted);
-  }catch(e){status(v,e.message);v.note.textContent=e.message;v.retry.hidden=['CHAT_ACCESS','CHAT_SELF','CHAT_CLOSED'].includes(e.code);if(['CHAT_ACCESS','CHAT_SELF'].includes(e.code)){v.canSend=false;busy(v,false);v.messages.clear();v.rows.clear();v.list.replaceChildren();}}
+  }catch(e){status(v,e.message);v.note.textContent=e.message;v.retry.hidden=['CHAT_ACCESS','CHAT_SELF','CHAT_CLOSED'].includes(e.code);if(['CHAT_ACCESS','CHAT_SELF'].includes(e.code)){
+    if(v.context?.role==='courier'){close();return;}
+    v.canSend=false;busy(v,false);v.messages.clear();v.rows.clear();v.list.replaceChildren();
+   }}
   finally{v.polling=false;if(view===v&&schedule)schedulePoll(v);}
  }
  async function send(v){
@@ -118,9 +123,16 @@
   }catch(e){status(v,e.message);}
   finally{if(view===v)busy(v,false);}
  }
- function open(id,opener){close();const dialog=el('dialog',undefined,'delivery-chat-dialog');dialog.setAttribute('aria-label',t('Чат доставки'));
+ function open(id,opener,requestKey){close();const dialog=el('dialog',undefined,'delivery-chat-dialog');dialog.setAttribute('aria-label',t('Чат доставки'));
   dialog.innerHTML='<header><h2></h2><button type="button" data-chat-close aria-label="Закрыть">✕</button></header><p class="chat-note">Загружаем чат…</p><button type="button" data-chat-refresh hidden>Повторить подключение</button><details class="chat-privacy" hidden><summary>О переводе</summary><p>MyMemory получает текст сообщения и может хранить его по своим условиям.</p><a href="https://mymemory.translated.net/terms-and-conditions" target="_blank" rel="noopener noreferrer">Условия MyMemory</a></details><button type="button" class="chat-older" hidden>Ранее</button><div class="chat-messages" role="log" aria-live="polite" aria-label="Сообщения"></div><p class="chat-status" role="status"></p><div class="chat-preview"></div><form class="chat-compose"><label>Сообщение<textarea maxlength="2000" rows="2" placeholder="Напишите сообщение" dir="auto"></textarea></label><div><button type="button" data-chat-attach>Фото / видео</button><button type="button" data-chat-record>Записать голосовое</button><button type="button" data-chat-cancel hidden>Убрать вложение</button><button type="submit">Отправить</button></div><input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" hidden><small>Фото до 8 МБ, видео до 20 МБ. Голосовая запись — до 60 секунд.</small></form>';
-  document.body.append(dialog);const q=s=>dialog.querySelector(s),v={id,opener,dialog,title:q('h2'),retry:q('[data-chat-refresh]'),note:q('.chat-note'),privacy:q('.chat-privacy'),status:q('.chat-status'),list:q('.chat-messages'),preview:q('.chat-preview'),older:q('.chat-older'),input:q('textarea'),attach:q('[data-chat-attach]'),record:q('[data-chat-record]'),cancel:q('[data-chat-cancel]'),send:q('[type="submit"]'),fileInput:q('[type="file"]'),rows:new Map(),messages:new Map(),nextTry:new Map(),language:language(),canSend:false,configured:false,sending:false,translating:false};view=v;
+  for(const node of dialog.querySelectorAll('button,small,summary,.chat-note')){
+   if(node.textContent.trim()&&node.children.length===0)node.textContent=t(node.textContent.trim());
+  }
+  const composeLabel=dialog.querySelector('.chat-compose label').firstChild;
+  composeLabel.textContent=t(composeLabel.textContent);
+  const input=dialog.querySelector('textarea');
+  input.placeholder=t(input.placeholder);
+  document.body.append(dialog);const q=s=>dialog.querySelector(s),v={id,opener,requestKey,dialog,title:q('h2'),retry:q('[data-chat-refresh]'),note:q('.chat-note'),privacy:q('.chat-privacy'),status:q('.chat-status'),list:q('.chat-messages'),preview:q('.chat-preview'),older:q('.chat-older'),input:q('textarea'),attach:q('[data-chat-attach]'),record:q('[data-chat-record]'),cancel:q('[data-chat-cancel]'),send:q('[type="submit"]'),fileInput:q('[type="file"]'),rows:new Map(),messages:new Map(),nextTry:new Map(),language:language(),canSend:false,configured:false,sending:false,translating:false};view=v;
   v.title.textContent=t('Чат доставки');v.retry.onclick=()=>{v.retry.disabled=true;void poll(v,false).finally(()=>{v.retry.disabled=false;});};q('[data-chat-close]').onclick=close;dialog.addEventListener('cancel',e=>{e.preventDefault();close();});dialog.addEventListener('close',()=>{if(view===v)close();});
   q('form').onsubmit=e=>{e.preventDefault();void send(v);};v.attach.onclick=()=>v.fileInput.click();v.record.onclick=()=>record(v);v.cancel.onclick=()=>{selected(v,null,null);status(v,'');};
   v.input.addEventListener('input',()=>{v.pending=null;});v.fileInput.onchange=()=>{const file=v.fileInput.files?.[0];v.fileInput.value='';if(!file)return;const type=file.type.split(';')[0],kind=type.startsWith('image/')?'photo':type.startsWith('video/')?'video':null;if(!kind||!['image/jpeg','image/png','image/webp','video/mp4','video/webm','video/quicktime'].includes(type)||file.size>(kind==='photo'?8388608:20971520)){status(v,'Файл слишком большой или имеет неподдерживаемый формат.');return;}selected(v,file,kind);};
@@ -130,5 +142,7 @@
  window.addEventListener('umma:languagechange',()=>{if(view){view.language='';view.messages.clear();view.rows.clear();view.list.querySelectorAll('audio,video').forEach(m=>m.pause?.());view.list.replaceChildren();view.historyComplete=false;void poll(view,false);}});
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopRecording();else if(view)void poll(view,false);});
  window.addEventListener('pagehide',()=>stopRecording(true));
- window.ummaDeliveryChat={open,close,isOpen:()=>!!view};
+ window.ummaDeliveryChat={open,close,isOpen:()=>!!view,
+  syncCourierOrders(ids){if(view?.context?.role==='courier'&&!ids.includes(view.id))close();},
+  contact:orderId=>api({id:orderId},'contact')};
 })();

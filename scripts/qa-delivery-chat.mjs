@@ -1,5 +1,5 @@
 import {PGlite} from '@electric-sql/pglite';
-import {readFileSync} from 'node:fs';
+import {readFileSync,readdirSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {randomUUID,createHmac} from 'node:crypto';
 import {stripTypeScriptTypes} from 'node:module';
@@ -14,6 +14,16 @@ try{
  await db.exec('create role anon;create role authenticated;create role service_role;create schema storage;create table storage.objects(bucket_id text,name text,metadata jsonb);');
  await db.exec("create schema umma_private; create table umma_private.cafe_notifications(id uuid default gen_random_uuid(),order_id uuid,recipient bigint,workspace text,kind text,title text,send_to_bot boolean);");
  await db.exec(readFileSync('supabase/proposals/delivery-chat.sql','utf8'));
+ await db.exec(`
+   create schema cron;
+   create function cron.schedule(text,text,text) returns bigint language sql as 'select 1::bigint';
+   create function public.cafe_web_rate_allow(text) returns boolean language sql as 'select true';
+   create table umma_private.public_guest_requests(request_key uuid primary key, order_id uuid not null);
+   alter table public.cafe_orders add column green_sm_stage text;
+ `);
+ await db.exec(readFileSync('supabase/migrations/20261122135000_verify_guest_delivery_request.sql','utf8'));
+ const contactMigration=readdirSync('supabase/migrations').find(file=>file.endsWith('_cafe_delivery_contact.sql'));
+ await db.exec(readFileSync('supabase/migrations/'+contactMigration,'utf8'));
  await q("insert into telegram_users(telegram_id,role,language_code) values(10,'user','ru'),(20,'employee','vi'),(30,'user','en'),(40,'employee','en')");
  await q("insert into locations(id,name,location_type) values($1,'Isolated test cafe','cafe')",[cafe]);
  await q("insert into cafe_orders(id,location_id,customer_telegram_id,courier_telegram_id,order_type,delivery_status,delivery_address) values($1,$2,10,20,'delivery','courier_assigned','Isolated test address')",[order,cafe]);
@@ -57,12 +67,43 @@ try{
  await q('update cafe_orders set courier_telegram_id=40 where id=$1',[order]);await assert.rejects(action(20,'list'),/CHAT_ACCESS/);assert.equal((await action(40,'list')).messages.length,0,'replacement courier does not inherit private previous conversation');
  await assert.rejects(action(40,'media',{messageId:prepare.message.id}),/CHAT_ACCESS/);
  await q('update cafe_orders set courier_telegram_id=20,status=\'completed\' where id=$1',[order]);
+ await assert.rejects(action(20,'list'),/CHAT_ACCESS/);
  assert.equal((await action(10,'list')).context.canSend,false);await assert.rejects(action(10,'send',{...payload,requestKey:randomUUID()}),/CHAT_CLOSED/);assert.equal((await action(10,'send',payload)).replayed,true,'acknowledgement replay remains safe after closure');
  for(const role of ['anon','authenticated'])assert.equal((await q("select has_function_privilege($1,'delivery_chat_action(bigint,text,uuid,jsonb)','execute') v",[role])).rows[0].v,false);
  await q("update cafe_orders set status='pending' where id=$1",[order]);
  for(let i=0;i<18;i++)await action(10,'send',{kind:'text',text:'rate test',requestKey:randomUUID()});
  await assert.rejects(action(10,'send',{kind:'text',text:'rate test',requestKey:randomUUID()}),/CHAT_RATE/);
  assert.equal(validMedia(new Uint8Array([137,80,78,71,13,10,26,10]),'image/png'),true);assert.equal(validMedia(new TextEncoder().encode('<script>'),'image/png'),false);
+ const guestOrder=randomUUID(), guestKey=randomUUID(), callId=randomUUID(), courierDevice=randomUUID(), guestDevice=randomUUID();
+ await q("insert into cafe_orders(id,location_id,courier_telegram_id,order_type,delivery_status,customer_phone,delivery_address) values($1,$2,20,'delivery','courier_assigned','+84912345678','Synthetic guest address')",[guestOrder,cafe]);
+ await q('insert into umma_private.public_guest_requests values($1,$2)',[guestKey,guestOrder]);
+ const guestActor=async(key)=>(await q('select cafe_delivery_guest_identity($1,$2) v',[guestOrder,key])).rows[0].v;
+ assert.equal(await guestActor(randomUUID()),null);
+ const guest=Number(await guestActor(guestKey));assert.ok(guest<0);assert.equal(Number(await guestActor(guestKey)),guest);
+ const contact=async actor=>(await q('select cafe_delivery_contact($1,$2) v',[guestOrder,actor])).rows[0].v;
+ assert.deepEqual(await contact(20),{phone:'+84912345678',chat:true});
+ await assert.rejects(contact(30),/CHAT_ACCESS/);
+ await assert.rejects(contact(guest),/CHAT_ACCESS/);
+ const signal=async(act,device,actor,id=callId,sdp=null,order=guestOrder)=>
+   (await q('select cafe_delivery_call($1,$2,$3,$4,$5,$6) v',[act,device,actor,order,id,sdp])).rows[0].v;
+ assert.equal((await signal('start',courierDevice,20,callId,'v=0 synthetic offer')).call.id,callId);
+ assert.equal((await signal('poll',guestDevice,guest,null)).call.offer,'v=0 synthetic offer');
+ assert.equal((await signal('poll',guestDevice,30,null)).call,null);
+ assert.equal((await signal('answer',guestDevice,guest,callId,'v=0 synthetic answer')).call.incoming,true);
+ assert.equal((await signal('poll',courierDevice,20)).call.answer,'v=0 synthetic answer');
+ assert.equal((await signal('poll',randomUUID(),20)).call,null);
+ const fromGuest=await action(guest,'send',{kind:'text',text:'Guest text',requestKey:randomUUID()},guestOrder);
+ assert.equal((await action(20,'list',{},guestOrder)).messages[0].id,fromGuest.message.id);
+ const guestVoice=await action(20,'prepare',{kind:'voice',mime:'audio/webm',size:8,text:'',requestKey:randomUUID()},guestOrder);
+ await q("insert into storage.objects values('delivery-chat',$1,$2)",[guestVoice.message.object_path,JSON.stringify({size:8,mimetype:'audio/webm'})]);
+ await action(20,'finish',{messageId:guestVoice.message.id},guestOrder);
+ assert.equal((await action(guest,'list',{},guestOrder)).messages.at(-1).kind,'voice');
+ await q("update cafe_orders set delivery_status='delivered' where id=$1",[guestOrder]);
+ await assert.rejects(contact(20),/CHAT_ACCESS/);
+ await assert.rejects(action(20,'list',{},guestOrder),/CHAT_ACCESS/);
+ assert.equal((await signal('poll',courierDevice,20)).call,null,'handover ends access even before payment closes the order');
+ assert.equal((await action(guest,'list',{},guestOrder)).context.canSend,false);
+ console.log('PASS guest order authorization, courier-only phone, two-way chat and voice, call signaling and access removal on handover');
  const calls=[];const provider=async(url,options)=>{calls.push({url,options});if(url.endsWith('/responses'))return new Response(JSON.stringify({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify({translatedText:'Tôi đang ở lối vào.'})}]}]}));if(url.endsWith('/transcriptions'))return new Response(JSON.stringify({text:'Я у входа.'}));return new Response(new Uint8Array([255,251,1]));};
  const original=await transcribeMessage('fake-local-test',new Blob(['synthetic voice']),'voice.webm',provider);assert.equal(await translateMessage('fake-local-test',original,'vi',provider),'Tôi đang ở lối vào.');assert.equal((await speakMessage('fake-local-test','Tôi đang ở lối vào.','vi',provider)).size,3);
  assert.equal(JSON.parse(calls[1].options.body).store,false);assert.equal(JSON.parse(calls[2].options.body).response_format,'mp3');
@@ -79,6 +120,7 @@ try{
  await assert.rejects(freeTranslation('text','xx','vi',freeProvider),/input/);
  // Execute the deployed entrypoint against the isolated SQL engine and provider double.
  let handler,notificationRuns=0,dbCalls=0,serverKey='fake';
+ const env={get:key=>({TELEGRAM_BOT_TOKEN:bot,SUPABASE_URL:'https://isolated.invalid',SUPABASE_SERVICE_ROLE_KEY:'fake',OPENAI_API_KEY:serverKey})[key]};
  const client={from:name=>{
   assert.equal(name,'cafe_orders');const filters={};
   const chain={select(){return chain;},eq(key,value){filters[key]=value;return chain;},async maybeSingle(){
@@ -86,22 +128,34 @@ try{
    return {data:(await q('select id from cafe_orders where '+where,Object.values(filters))).rows[0]||null};
   }};
   return chain;
- },rpc:async(name,args)=>{assert.equal(name,'delivery_chat_action');dbCalls++;try{return {data:await action(args.p_actor,args.p_action,args.p_body,args.p_order),error:null};}catch(e){return {data:null,error:{message:e.message}};}},storage:{from:name=>{assert.equal(name,'delivery-chat');return {
+ },rpc:async(name,args)=>{
+  if(name==='cafe_delivery_guest_identity')return {data:await guestActor(args.p_request_key)};
+  if(name==='cafe_delivery_contact'){
+   try{return {data:await contact(args.p_actor)};}catch(error){return {error};}
+  }
+  assert.equal(name,'delivery_chat_action');dbCalls++;try{return {data:await action(args.p_actor,args.p_action,args.p_body,args.p_order),error:null};}catch(e){return {data:null,error:{message:e.message}};}},storage:{from:name=>{assert.equal(name,'delivery-chat');return {
   createSignedUrls:async paths=>({data:paths.map(path=>({path,signedUrl:'https://isolated.invalid/'+path}))}),
   createSignedUploadUrl:async path=>({data:{signedUrl:'https://isolated.invalid/upload/'+path}}),
   createSignedUrl:async path=>({data:{signedUrl:'https://isolated.invalid/'+path}}),download:async()=>({data:new Blob([new Uint8Array([26,69,223,163,0,0,0,0])])}),upload:async()=>({error:null})
  };}}};
  const bot='fake-test-bot-token';
  const signed=id=>{const p=new URLSearchParams({auth_date:String(Math.floor(Date.now()/1000)),user:JSON.stringify({id})});const c=[...p].sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>k+'='+v).join('\n');p.set('hash',createHmac('sha256',createHmac('sha256','WebAppData').update(bot).digest()).update(c).digest('hex'));return p.toString();};
- vm.runInNewContext(stripTypeScriptTypes(readFileSync('supabase/functions/delivery-chat/index.ts','utf8')).replace(/^import .*;\n/gm,''),{
-  Deno:{serve:fn=>handler=fn,env:{get:key=>({TELEGRAM_BOT_TOKEN:bot,SUPABASE_URL:'https://isolated.invalid',SUPABASE_SERVICE_ROLE_KEY:'fake',OPENAI_API_KEY:serverKey})[key]}},
-  createClient:()=>client,verifyTelegramInitData,verifyWebStaffSession:async(_db,credential)=>{
+ const verifyWebStaffSession=async(_db,credential)=>{
    if(credential==='web:courier')return 202;
    if(credential==='web:customer')return 101;
    throw Error('Web session invalid');
-  },translateMessage:(k,t,l,send,source)=>translateMessage(k,t,l,source?freeProvider:provider,source),transcribeMessage:(k,b,f)=>transcribeMessage(k,b,f,provider),speakMessage:(k,t,l)=>speakMessage(k,t,l,provider),validMedia,languageNames:{ru:'Russian',vi:'Vietnamese'},dispatchCustomerNotifications:async()=>{notificationRuns++;},fetch:async()=>new Response(new Uint8Array([26,69,223,163,0,0,0,0])),Response,Request,Uint8Array,Map,Set,AbortSignal,Error,crypto,TextEncoder,console
+ };
+ const {verifyDeliveryContactActor}=vm.runInNewContext('(()=>{'+
+  stripTypeScriptTypes(readFileSync('supabase/functions/_shared/delivery-contact-auth.ts','utf8')).replace(/^import .*;\n/gm,'').replace('export async','async')+
+  '\nreturn {verifyDeliveryContactActor};})()', {Deno:{env},verifyWebStaffSession,verifyTelegramInitData,Error});
+ vm.runInNewContext(stripTypeScriptTypes(readFileSync('supabase/functions/delivery-chat/index.ts','utf8')).replace(/^import .*;\n/gm,''),{
+  Deno:{serve:fn=>handler=fn,env},
+  createClient:()=>client,verifyDeliveryContactActor,translateMessage:(k,t,l,send,source)=>translateMessage(k,t,l,source?freeProvider:provider,source),transcribeMessage:(k,b,f)=>transcribeMessage(k,b,f,provider),speakMessage:(k,t,l)=>speakMessage(k,t,l,provider),validMedia,languageNames:{ru:'Russian',vi:'Vietnamese'},dispatchCustomerNotifications:async()=>{notificationRuns++;},fetch:async()=>new Response(new Uint8Array([26,69,223,163,0,0,0,0])),Response,Request,Uint8Array,Map,Set,AbortSignal,Error,crypto,TextEncoder,console
  });
  const post=async(actor,body)=>{const r=await handler(new Request('https://isolated.invalid',{method:'POST',body:JSON.stringify({initData:signed(actor),orderId:order,language:'ru',...body})}));return {status:r.status,data:await r.json()};};
+ const guestListing=await post(10,{initData:undefined,orderId:guestOrder,requestKey:guestKey,action:'list'});
+ assert.equal(guestListing.status,200);assert.equal(guestListing.data.context.role,'customer');
+ assert.equal((await post(10,{initData:undefined,orderId:guestOrder,requestKey:randomUUID(),action:'list'})).status,403);
  const beforeAuth=dbCalls;assert.equal((await post(20,{initData:'tampered',action:'list'})).status,401);assert.equal(dbCalls,beforeAuth);
  assert.equal((await post(30,{action:'list'})).status,403);assert.equal((await post(10,{action:'finish',messageId:prepare.message.id})).status,200);
  const voice=await post(20,{action:'prepare',requestKey:randomUUID(),kind:'voice',mime:'audio/webm',text:'',size:8});assert.equal(voice.status,200);assert.ok(voice.data.uploadUrl);

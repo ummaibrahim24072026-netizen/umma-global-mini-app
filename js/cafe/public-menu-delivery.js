@@ -131,7 +131,7 @@ window.ummaPublicDelivery={
  loadMapLibrary:leaflet,
  setCafe(value){cafe=value;if(value)openMap();},
  point:()=>point?{...point}:null,
- fields(){if($('orderType').value!=='delivery')return {};if(!point)throw Error(t('Выберите точку доставки на карте.'));return {orderType:'delivery',address:$('deliveryAddress').value.trim(),phone:$('deliveryPhone').value.trim(),...point};},
+ fields(){if($('orderType').value!=='delivery')return {};if(!point)throw Error(t('Выберите точку доставки на карте.'));return {orderType:'delivery',address:$('deliveryAddress').value.trim(),phone:phone.deliveryPhone?.() ?? phone.value.trim(),...point};},
  resetPhone,
  reset(){cancelAddress();autoAddress='';resetPhone();point=null;generation++;if(marker){marker.remove();marker=null;}mode();text('Выберите точку доставки на карте.');},
 };

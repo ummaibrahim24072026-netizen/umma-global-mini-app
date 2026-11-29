@@ -3,7 +3,7 @@ import {dispatchCustomerNotifications} from "../_shared/customer-notifications.t
 import {dispatchCourierQueue,uploadDeliveryProof} from "../_shared/courier-workflow.ts";
 import { sandboxCanAdvance } from "./sandbox-policy.ts";
 import { submitCafeOperation } from "../_shared/order-operation.ts";
-import { loadCafeOrders } from "./order-list.ts";
+import { courierContactSummary, loadCafeOrders } from "./order-list.ts";
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -394,7 +394,8 @@ Deno.serve(async req => {
       const {data,error}=await supabase.rpc(body.market===true&&body.accept?"claim_cafe_available_delivery":"respond_cafe_courier_offer",body.market===true&&body.accept?{p_order:body.orderId,p_actor:telegramId}:{p_order_id:body.orderId,p_actor_telegram_id:telegramId,p_accept:body.accept,p_reason:typeof body.reason==="string"?body.reason:null});
       if(error)return response({ok:false,error:error.code==="P0001"?error.message:"Не удалось ответить на предложение"},error.code==="P0001"?400:500);
       try{await dispatchCustomerNotifications(supabase,botToken);}catch{console.error("Customer notification deferred");}
-      try{await dispatchCourierQueue(supabase,botToken);}catch{console.error("Courier notification deferred");}return response(data);
+      try{await dispatchCourierQueue(supabase,botToken);}catch{console.error("Courier notification deferred");}
+      return response(data?.order ? {...data,order:{...data.order,customer_phone:null}} : data);
     }
     if(body.action==="courierPosition"){
       const {data,error}=await supabase.rpc("update_cafe_courier_position",{p_actor:telegramId,p_lat:body.latitude,p_lng:body.longitude,p_accuracy:body.accuracy});return response(error?{ok:false,error:error.message}:data,error?400:200);
@@ -508,7 +509,7 @@ Deno.serve(async req => {
       const statusActorById=new Map((statusActors??[]).map((u:any)=>[Number(u.telegram_id),[u.first_name,u.last_name].filter(Boolean).join(" ")||(u.username?"@"+u.username:"Сотрудник")]));
       const latestEventByOrder=new Map<string,any>();
       for(const event of statusEvents??[]){if(!latestEventByOrder.has(event.order_id))latestEventByOrder.set(event.order_id,{...event,actor_name:statusActorById.get(Number(event.actor_telegram_id))||("Сотрудник ID "+event.actor_telegram_id)});}
-      const ordersWithAudit=ordersWithRoles.map((o:any)=>({...o,lastStatusEvent:latestEventByOrder.get(o.id)||null,preparationActor:statusActorById.get(Number(o.accepted_by_telegram_id))||null}));
+      const ordersWithAudit=ordersWithRoles.map((o:any)=>({...o,...(o.staffRole==="courier"?courierContactSummary(o,telegramId):{}),lastStatusEvent:latestEventByOrder.get(o.id)||null,preparationActor:statusActorById.get(Number(o.accepted_by_telegram_id))||null}));
       const [{data:offers,error:offersError},{data:proofs,error:proofsError}]=await Promise.all([
         supabase.rpc("list_cafe_courier_offers",{p_actor:telegramId}),
         orderIds.length?supabase.from("cafe_delivery_proofs").select("id,order_id,courier_telegram_id,kind,verified_at").in("order_id",orderIds).not("verified_at","is",null):Promise.resolve({data:[],error:null})

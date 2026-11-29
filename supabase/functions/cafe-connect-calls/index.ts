@@ -1,6 +1,7 @@
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.99.1';
 import {sha256, verifyWebStaffSession} from '../_shared/web-staff-auth.ts';
 
+import {verifyDeliveryContactActor} from '../_shared/delivery-contact-auth.ts';
 import {notifyCall, validSubscription} from './push.ts';
 
 const headers = {
@@ -94,6 +95,20 @@ Deno.serve(async req => {
     return reply({ok: false}, 400);
   }
   try {
+    if (b.delivery === true) {
+      if (b.action === 'staffSubscription' || (b.orderId != null && !uuid(b.orderId)) ||
+          (b.action === 'start' && (!uuid(b.orderId) || b.mode !== 'audio'))) return reply({ok: false}, 400);
+      const actor = await verifyDeliveryContactActor(db, b);
+      const {data, error} = await db.rpc('cafe_delivery_call', {
+        p_action: b.action === 'ice' ? 'poll' : b.action, p_device: b.device, p_actor: actor,
+        p_order: b.orderId ?? null, p_call: b.id ?? null, p_sdp: b.sdp ?? null
+      });
+      if (error?.message === 'Please wait') return reply({ok: false, busy: true}, 429);
+      if (error) return reply({ok: false}, error.message.startsWith('CHAT_') ? 403 : 500);
+      if (b.action !== 'ice') return reply(data);
+      if (b.id && !data?.call) return reply({ok: false}, 403);
+      return reply({ok: true, servers: await iceServers(b.device, req, actor > 0 ? actor : null)});
+    }
     const actor = typeof b.initData === 'string' ? await verifyWebStaffSession(db, b.initData) : null;
     if (actor === null && (typeof b.token !== 'string' || !/^[a-f0-9]{64}$/.test(b.token))) return reply({ok: false}, 401);
     if (b.action === 'staffSubscription') {
@@ -140,7 +155,7 @@ Deno.serve(async req => {
     }
     return reply(b.action === 'ice' ? {ok: true, servers: await iceServers(b.device, req, actor)} : data);
   } catch (error) {
-    if (String(error).startsWith('Error: Web ')) return reply({ok: false}, 403);
+    if (/CHAT_ACCESS|Web (session|access)|Telegram|signature/i.test(String(error))) return reply({ok: false}, 403);
     console.error('Call request failed', (error as Error).name);
     return reply({ok: false}, 500);
   }

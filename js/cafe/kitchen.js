@@ -150,6 +150,10 @@
   function render() {
     const root = byId("cafeKitchenOrders");
     if (!root) return;
+    const contactIds = orders.filter(o => o.delivery_contact_available === true &&
+      Number(o.courier_telegram_id) === Number(actorTelegramId) &&
+      ["courier_assigned","picked_up"].includes(o.delivery_status) && !["completed","cancelled"].includes(o.status)).map(o => o.id);
+    window.ummaDeliveryContact?.syncCourierOrders(contactIds);
     const kitchenQueue=isKitchenQueue();
     const finished = order => ["completed","cancelled"].includes(order.status) || (courierWorkspace && order.delivery_status==="delivered" && order.payment_status==="paid");
     let shown = filter === "active" ? orders.filter(o => !finished(o)) : filter === "closed" ? orders.filter(finished) : orders;
@@ -258,6 +262,9 @@
         : "";
       const refundAction=orderStaffRole==="manager"&&order.payment_status==="paid"?'<button type="button" class="kitchen-cancel" data-refund-order="'+esc(order.id)+'">Возврат и отмена</button>':"";
       const courierPayment = orderStaffRole === "courier" ? paymentAction : "";
+      const contact = contactIds.includes(order.id)
+        ? '<button type="button" class="kitchen-action courier-call" data-courier-contact="'+esc(order.id)+'">Связаться с клиентом</button>'
+        : "";
       if (webCourier && orderStaffRole === "courier") {
         const closed=finished(order);
         const complete=order.delivery_status==="delivered";
@@ -278,10 +285,6 @@
         const changeNote=collectCash&&!closed&&requestedCash>=due&&requestedCash>0
           ? requestedCash===due?"Без сдачи":"Подготовьте сдачу "+money(requestedCash-due)+" с "+money(requestedCash)
           : "";
-        const phone=String(order.customer_phone||"").replace(/[^+0-9]/g,"");
-        const canContact=!closed&&Number(order.courier_telegram_id)===Number(actorTelegramId);
-        const call=canContact&&phone?'<a class="kitchen-action courier-call" href="tel:'+esc(phone)+'">Позвонить</a>':"";
-        const chat=canContact&&order.chat_available?'<button type="button" class="kitchen-action" data-delivery-chat="'+esc(order.id)+'">Чат с клиентом</button>':"";
         const list=items.length?'<details class="courier-order-content"><summary>Состав заказа</summary><ul class="kitchen-order-items">'+itemHtml+'</ul></details>':"";
         return '<article data-kitchen-order="'+esc(order.id)+'" data-payment-state="'+esc(order.payment_status)+'" class="kitchen-order-card courier-work-card">'+
           '<div class="courier-work-heading"><h2>Заказ №'+esc(order.order_number)+'</h2><span class="courier-ready '+(ready||closed?'is-ready':'')+'">'+esc(stage)+'</span></div>'+
@@ -290,14 +293,12 @@
           '<p class="courier-work-payment" data-cash="'+collectCash+'">'+esc(payment)+(changeNote?'<br><strong>'+esc(changeNote)+'</strong>':'')+'</p>'+
           '<div class="kitchen-order-actions">'+(takeCashFirst?courierPayment:deliveryAction||courierPayment)+courierRoute+
           '<small class="courier-step-feedback" role="status" aria-live="polite" data-courier-step-status="'+esc(order.id)+'"></small>'+
-          call+chat+'</div>'+tracking+list+evidenceActions+'</article>';
+          contact+'</div>'+tracking+list+evidenceActions+'</article>';
       }
       const history=orderStaffRole==="manager"&&byId("webOverview")?'<button type="button" data-manager-history="'+esc(order.id)+'">История заказа</button>':"";
       const secondary = cashBoard ? cancel : history + paymentProofButton(order) + cancel + (orderStaffRole === "courier" || awaitingCounterPayment(order) ? "" : paymentAction) + routeAction + courierAssignAction + refundAction + evidenceActions;
       const secondaryMenu = secondary ? '<details class="kitchen-secondary-actions"><summary>Другие действия</summary><div class="kitchen-order-actions">' + secondary + '</div></details>' : "";
       const courierHelp=orderStaffRole!=="courier"||["completed","cancelled"].includes(order.status)?"":'<section class="courier-task-guide"><ol aria-label="Этапы доставки">'+["Принять","Забрать","Доставить"].map((label,i)=>'<li '+(i===({courier_assigned:1,picked_up:2,delivered:3}[order.delivery_status]||0)?'aria-current="step"':'')+'>'+label+'</li>').join("")+'</ol><strong>'+esc(goingToCafe?"Забрать: "+(pickup?.name||"Кафе UMMA"):"Доставить: "+(order.delivery_address||"Уточните адрес у клиента"))+'</strong>'+(goingToCafe?'<p>'+esc(pickup?.address||"")+'</p><p>'+(order.status==="ready"?"Заказ готов. Сверьте блюда и сделайте фото при получении.":"Заказ ещё готовится. Дождитесь статуса «Готов».")+'</p>':'')+'<p class="courier-cash-guide">'+esc(order.payment_status==="paid"?"Оплачено · деньги за заказ получать не нужно":order.payment_timing==="on_delivery"?"Получить наличными: "+money(order.total_vnd):"Оплата через кафе · уточните оплату перед передачей")+'</p></section>';
-      const safePhone=String(order.customer_phone||"").replace(/[^+0-9]/g,"");
-      const callCustomer=orderStaffRole==="courier"&&safePhone&&!["completed","cancelled"].includes(order.status)?'<a class="kitchen-action courier-call" href="tel:'+esc(safePhone)+'">Позвонить клиенту</a>':"";
       const courierStage=orderStaffRole!=="courier"?"":'<div class="courier-order-stage">'+esc({courier_assigned:"Забрать из кафе",picked_up:"Доставить клиенту",delivered:order.payment_status==="paid"?"Доставка завершена":"Получить оплату"}[order.delivery_status]||"Доставка")+'</div>';
       const details = [
         waitingBatch(order)?'<strong class="ready-plan-summary">Предзаказ · партия готовится к '+esc(new Intl.DateTimeFormat('ru',{timeZone:'Asia/Ho_Chi_Minh',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date(order.preorder_expected_at)))+' · Нячанг. Сначала примите партию в плане готовки.</strong>':'',
@@ -320,7 +321,7 @@
       ].filter(Boolean).join("");
       const primaryActions=cashBoard ? paymentProofButton(order)+(counterPaymentButton(order)||paymentAction)
         : counterPaymentButton(order) + (waitingBatch(order)?'<small>Сборка после приёма готовой партии. Оплата доступна заранее.</small>':awaitingCounterPayment(order)?'<small>Приготовление и сборка начнутся после оплаты.</small>':'') + greenAction + action + quickIssue + (webBoard ? window.ummaGreenSm?.transfer(order,actorTelegramId)||"" : "");
-      return '<article data-kitchen-order="' + esc(order.id) + '" data-payment-state="'+esc(order.payment_status)+'" class="kitchen-order-card status-' + esc(order.status) + '">' + notice + courierStage + courierHelp + '<div class="kitchen-order-top"><div><span class="kitchen-order-number">Заказ №' + esc(order.order_number) + '</span><small>' + esc(formatDate(order.created_at)) + '</small></div><span class="kitchen-status">' + esc(waitingBatch(order)?"Предзаказ · ждёт партию":awaitingCounterPayment(order)?"Ожидает оплаты у кассира":statusNames[order.status] || order.status) + '</span></div><div class="kitchen-order-details">' + details + '</div><ul class="kitchen-order-items">' + itemHtml + '</ul><div class="kitchen-order-total"><span>Итого</span><strong>' + money(order.total_vnd) + '</strong></div><div class="kitchen-order-actions">' + primaryActions + (order.order_type==='delivery'&&Number(order.courier_telegram_id)===Number(actorTelegramId)&&order.chat_available?'<button type="button" class="kitchen-action" data-delivery-chat="'+esc(order.id)+'">Чат с клиентом</button>':'') + callCustomer + courierRoute + deliveryAction + courierPayment + '<small role="status" aria-live="polite" data-courier-step-status="' + esc(order.id) + '"></small>' + secondaryMenu + '</div></article>';
+      return '<article data-kitchen-order="' + esc(order.id) + '" data-payment-state="'+esc(order.payment_status)+'" class="kitchen-order-card status-' + esc(order.status) + '">' + notice + courierStage + courierHelp + '<div class="kitchen-order-top"><div><span class="kitchen-order-number">Заказ №' + esc(order.order_number) + '</span><small>' + esc(formatDate(order.created_at)) + '</small></div><span class="kitchen-status">' + esc(waitingBatch(order)?"Предзаказ · ждёт партию":awaitingCounterPayment(order)?"Ожидает оплаты у кассира":statusNames[order.status] || order.status) + '</span></div><div class="kitchen-order-details">' + details + '</div><ul class="kitchen-order-items">' + itemHtml + '</ul><div class="kitchen-order-total"><span>Итого</span><strong>' + money(order.total_vnd) + '</strong></div><div class="kitchen-order-actions">' + primaryActions + contact + courierRoute + deliveryAction + courierPayment + '<small role="status" aria-live="polite" data-courier-step-status="' + esc(order.id) + '"></small>' + secondaryMenu + '</div></article>';
     }).join("");
     // Keep unchanged cards and their buttons mounted during background polling.
     const template = document.createElement("template");

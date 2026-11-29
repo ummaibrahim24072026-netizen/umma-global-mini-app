@@ -27,7 +27,7 @@
       microphoneUnavailable: 'Микрофон недоступен. Проверьте настройки телефона и закройте приложения, которые могут его использовать.',
       mediaUnavailable: 'Камера или микрофон недоступны. Проверьте настройки телефона и закройте приложения, которые могут их использовать.',
       networkUnavailable: 'Не удалось соединить устройства. Попробуйте другую сеть Wi‑Fi или мобильный интернет.',
-      retry: 'Повторить', playback: 'Включить звук', client: 'Клиент'
+      retry: 'Повторить', playback: 'Включить звук', client: 'Клиент', courier: 'Курьер UMMA'
     },
     en: {
       audio: 'Voice call', video: 'Video call', incoming: 'Incoming call', fromCafe: 'UMMA is calling', fromClient: 'A customer is calling', ringtone: 'Enable ringtone', outgoing: 'Calling…',
@@ -44,7 +44,7 @@
       microphoneUnavailable: 'Microphone unavailable. Check your device settings and close any app that may be using it.',
       mediaUnavailable: 'Camera or microphone unavailable. Check your device settings and close any app that may be using them.',
       networkUnavailable: 'Could not connect the devices. Try another Wi-Fi network or mobile data.',
-      retry: 'Try again', playback: 'Play sound', client: 'Customer'
+      retry: 'Try again', playback: 'Play sound', client: 'Customer', courier: 'UMMA courier'
     },
     vi: {
       audio: 'Gọi thoại', video: 'Gọi video', incoming: 'Cuộc gọi đến', fromCafe: 'UMMA đang gọi', fromClient: 'Khách hàng đang gọi', ringtone: 'Bật nhạc chuông', outgoing: 'Đang gọi…',
@@ -61,7 +61,7 @@
       microphoneUnavailable: 'Không dùng được micrô. Hãy kiểm tra cài đặt thiết bị và đóng ứng dụng có thể đang dùng micrô.',
       mediaUnavailable: 'Không dùng được camera hoặc micrô. Hãy kiểm tra cài đặt thiết bị và đóng ứng dụng có thể đang dùng chúng.',
       networkUnavailable: 'Không thể kết nối hai thiết bị. Hãy thử mạng Wi-Fi khác hoặc dữ liệu di động.',
-      retry: 'Thử lại', playback: 'Bật âm thanh', client: 'Khách hàng'
+      retry: 'Thử lại', playback: 'Bật âm thanh', client: 'Khách hàng', courier: 'Tài xế UMMA'
     }
   };
 
@@ -90,12 +90,12 @@
     });
   }
 
-  window.ummaConnectCalls = function ({identity, language, prepare}) {
+  window.ummaConnectCalls = function ({identity, language, prepare, delivery = false}) {
     if (!window.RTCPeerConnection || !navigator.mediaDevices?.getUserMedia || !crypto.randomUUID) return null;
     const device = crypto.randomUUID();
     const t = key => (copy[language()] || copy.en)[key];
     let current, modal, pollTimer, ringAudio, iceCache, polling = false, pollAgain = false;
-    const linkedId = new URL(location.href).searchParams.get('call');
+    const linkedId = delivery ? null : new URL(location.href).searchParams.get('call');
     let requestedCall = validId(linkedId) ? linkedId : null;
     let pushedCall = null;
 
@@ -116,7 +116,7 @@
       const response = await fetch(apiUrl, {
         method: 'POST', cache: 'no-store', headers: {'Content-Type': 'application/json'},
         signal: keepalive ? undefined : AbortSignal.timeout?.(10000), keepalive,
-        body: JSON.stringify({...credentials, action, device, ...data})
+        body: JSON.stringify({...credentials, ...(delivery ? {delivery: true} : {}), action, device, ...data})
       });
       const result = await response.json();
       if (result.busy) throw new Error('busy');
@@ -125,7 +125,7 @@
     }
 
     async function getIceServers(call) {
-      const account = call.credentials?.initData || call.credentials?.token;
+      const account = call.credentials?.initData || call.credentials?.token || call.credentials?.requestKey;
       if (iceCache && iceCache.account === account && iceCache.until > Date.now()) return iceCache.servers;
       const {servers: configured} = await request('ice', {id: call.incoming ? call.id : null}, call.credentials);
       if (!Array.isArray(configured) || !configured.length) throw new Error('unavailable');
@@ -190,7 +190,7 @@
     function finish(call, reason, notify = true, keepalive = false) {
       if (current !== call) return;
       current = null;
-      if (!keepalive || notify) dismissNotification(call.id);
+      if (!delivery && (!keepalive || notify)) dismissNotification(call.id);
       release(call);
       if (notify) signalEnd(call, keepalive);
       if (!reason) {
@@ -206,8 +206,8 @@
       call.mediaNotice.textContent = '';
       call.controls.replaceChildren(action('close', () => call.overlay.close()));
       if (reason === 'networkUnavailable' && !call.incoming) {
-        const {clientId, name} = call;
-        call.controls.prepend(action('retry', () => start(call.mode, {clientId, name}), 'umma-call-answer'));
+        const {clientId, name, orderId} = call;
+        call.controls.prepend(action('retry', () => start(call.mode, {clientId, name, orderId}), 'umma-call-answer'));
       }
     }
 
@@ -335,7 +335,9 @@
       const identity = element('div', 'umma-call-identity');
       const title = element('h2');
       const isStaff = Boolean(call.credentials?.initData);
-      title.textContent = call.name || (isStaff ? t('client') : 'UMMA');
+      title.textContent = delivery && call.peerRole
+        ? t(call.peerRole === 'courier' ? 'courier' : 'client') + ' · ' + call.name
+        : call.name || (isStaff ? t('client') : 'UMMA');
       if (call.incoming) opened.classList.add('umma-call-incoming');
       if (call.mode === 'video') opened.classList.add('umma-call-video');
       const type = element('p', 'umma-call-type');
@@ -673,8 +675,8 @@
           call.controls.prepend(action('retry', () => void establish(call), 'umma-call-answer'));
         } else {
           finish(call, reason);
-          const {clientId, name} = call;
-          call.controls.prepend(action('retry', () => start(call.mode, {clientId, name}), 'umma-call-answer'));
+          const {clientId, name, orderId} = call;
+          call.controls.prepend(action('retry', () => start(call.mode, {clientId, name, orderId}), 'umma-call-answer'));
         }
         return;
       }
@@ -757,7 +759,7 @@
           return;
         }
         call.sent = true;
-        const description = {id: call.id, clientId: call.clientId, mode: call.mode, sdp};
+        const description = {id: call.id, clientId: call.clientId, orderId: call.orderId, mode: call.mode, sdp};
         let result;
         try {
           result = await request(call.incoming ? 'answer' : 'start', description, call.credentials);
@@ -793,7 +795,9 @@
     function start(mode, target) {
       if (current) return;
       void enableRinger();
-      current = {id: crypto.randomUUID(), mode, ...target, credentials: identity()};
+      const credentials = identity();
+      if (delivery && !credentials) return;
+      current = {id: crypto.randomUUID(), mode, ...target, credentials};
       show(current);
       void establish(current);
     }
@@ -816,7 +820,8 @@
       const credentials = call?.credentials || activeIdentity;
       try {
         if (call?.credentials && (!activeIdentity ||
-            activeIdentity.token !== credentials.token || activeIdentity.initData !== credentials.initData)) {
+            activeIdentity.token !== credentials.token || activeIdentity.initData !== credentials.initData ||
+            activeIdentity.requestKey !== credentials.requestKey)) {
           finish(call, 'ended');
           return;
         }
@@ -835,7 +840,7 @@
         if (!call && state?.incoming && state.offer) {
           current = {...state, credentials};
           show(current);
-          if(document.body.dataset.workspace==='pos')window.ummaCounterSpeakAlert?.('Внимание! Вам звонит клиент.');
+          if(!delivery&&document.body.dataset.workspace==='pos')window.ummaCounterSpeakAlert?.('Внимание! Вам звонит клиент.');
           armTimeout(current, 'unanswered', 75000, false);
         } else if (linked && !call) {
           current = {id: linked, mode: 'audio', credentials};
@@ -868,7 +873,7 @@
       }
     }
 
-    navigator.serviceWorker?.addEventListener('message', event => {
+    if (!delivery) navigator.serviceWorker?.addEventListener('message', event => {
       const data = event.data;
       if (data?.type === 'UMMA_OPEN_CALL' && validId(data.callId) && current?.id !== data.callId) {
         requestedCall = data.callId;
@@ -890,6 +895,7 @@
     schedule(0);
 
     return {
+      startAudio(target) { start('audio', target); },
       saveStaffSubscription(subscription) {
         return request('staffSubscription', {subscription});
       },

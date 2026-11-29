@@ -135,6 +135,9 @@ try{
    assert.equal(submitted.length,before,'typed address cannot bypass delivery zone verification');
    w.ummaDeliveryLocation={availability:()=> 'available',hasPoint:()=>true,getAddress:details=>details+'\nТочка доставки: 12.24,109.19',reset(){delete w.ummaDeliveryLocation;}};
    d.dispatchEvent(new w.Event('umma:delivery-location-change'));
+   footer.click();
+   assert.equal(submitted.length,before,'a delivery requires a contact phone');
+   d.getElementById('cafeCustomerPhone').value='+84912345678';
   }
   if(mode==='dine_in'){
    d.getElementById('cafeTable').value='';
@@ -154,7 +157,7 @@ try{
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(submitted.at(-1).orderType,mode,'selected mode reaches actual order handler payload');
   assert.equal(submitted.at(-1).customerName,mode==='pickup'?'Telegram ID: 777':mode==='dine_in'?'Гость':'Ибрахим Умма');
-  assert.equal(submitted.at(-1).customerPhone,'','phone remains optional');
+  assert.equal(submitted.at(-1).customerPhone,mode==='delivery'?'+84912345678':'');
   assert.equal(d.getElementById('cafeCustomerName').value,mode==='pickup'?'Telegram ID: 777':'Ибрахим Умма','name restored after order reset');
   assert.equal(submitted.at(-1).paymentTiming,mode==='delivery'?'on_delivery':'now');
   assert.equal(modeButton('pickup').getAttribute('aria-pressed'),'true','successful order resets selection');

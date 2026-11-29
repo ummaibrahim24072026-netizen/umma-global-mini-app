@@ -544,7 +544,7 @@
     if(byId("cafeCarrierHint"))byId("cafeCarrierHint").textContent=externalDelivery()?"Курьера оформляете в выбранном сервисе после подтверждения оплаты товара. Доставка оплачивается отдельно.":"Курьер UMMA доставит заказ в пределах зоны обслуживания.";
     window.ummaDeliveryLocation?.setCarrierMode?.(!!externalDelivery());
     if (addressInput) addressInput.required = false;
-    const phone = byId("cafeCustomerPhone"), needsPhone = !!externalDelivery();
+    const phone = byId("cafeCustomerPhone"), needsPhone = orderType?.value === "delivery";
     if (phone) phone.required = needsPhone;
     if (byId("cafeCustomerPhoneTitle")) byId("cafeCustomerPhoneTitle").textContent = needsPhone ? "Телефон для курьера (обязательно)" : "Телефон (необязательно)";
     if (needsPhone && !phone?.value.trim() && byId("cafeContactDetails")) byId("cafeContactDetails").open = true;
@@ -581,6 +581,11 @@
     const carrier=externalDelivery()?byId("cafeCarrier").value:"umma";
     if(carrier!=="umma"&&!byId("cafeCustomerPhone")?.value.trim()){showCheckoutError("Укажите телефон для связи с курьером.",byId("cafeCustomerPhone"));return;}
     if(carrier!=="umma"&&(!window.ummaDeliveryLocation?.hasPoint?.()||byId("cafePaymentMethod")?.value==="cash")){showCheckoutError("Отметьте точку на карте и выберите предоплату товара.");return;}
+    const contactPhone = byId("cafeCustomerPhone");
+    let customerPhone = contactPhone?.value.trim() || "";
+    if (orderType?.value === "delivery" && contactPhone?.deliveryPhone) {
+      try { customerPhone = contactPhone.deliveryPhone(); } catch { return; }
+    }
     const table = byId("cafeTable");
     if (orderType?.value === "dine_in" && !/^[1-6]$/.test(table?.value || "")) { showCheckoutError("Выберите номер стола, чтобы мы знали, куда принести заказ.", table); return; }
     fillTelegramCustomerName();
@@ -602,7 +607,7 @@
           paymentMethod: byId("cafePaymentMethod")?.value || "cash",
           locationId,
           customerName: byId("cafeCustomerName")?.value.trim() || "",
-          customerPhone: byId("cafeCustomerPhone")?.value.trim() || "",
+          customerPhone,
           deliveryAddress: orderType?.value === "delivery" && window.ummaDeliveryLocation ? window.ummaDeliveryLocation.getAddress(addressInput?.value) : addressInput?.value.trim() || "",
           customerNote: [orderType?.value === "dine_in" ? "Стол №" + table.value : "", window.ummaDeliveryProviders?.note(carrier,byId("cafeCustomerNote")?.value.trim()||"") || byId("cafeCustomerNote")?.value.trim() || ""].filter(Boolean).join("\n").slice(0,1000)
       });
@@ -717,7 +722,8 @@
         const paymentLabel = order.payment_status==='paid'?'✓ Оплачено':order.payment_status==='refunded'?'Оплата возвращена':'Ожидается оплата';
         const externalCarrier=window.ummaDeliveryProviders?.provider(order);
         const orderTypeName = externalCarrier?"Доставка через "+window.ummaDeliveryProviders.providers[externalCarrier].name:{ pickup:"С собой", dine_in:"В кафе", delivery:"Доставка" }[order.order_type] || order.order_type;
-        return '<article class="cafe-my-order-card"><div class="cafe-my-order-head"><div><strong>Заказ №' + esc(order.order_number) + '</strong><small>' + esc(order.created_at ? new Date(order.created_at).toLocaleString(window.ummaI18n?.locale() || "ru-RU", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" }) : "") + '</small></div><span class="cafe-my-order-status status-' + esc(order.status) + '">' + esc(statusNames[order.status] || order.status) + '</span></div><p class="cafe-my-order-type">' + esc(orderTypeName) + '</p><p class="cafe-payment-status" data-payment-status="'+esc(order.payment_status)+'">'+paymentLabel+'</p>'+(order.order_type==='delivery'?'<p class="cafe-my-order-delivery">'+esc(statusNames[order.delivery_status]||'Ожидает курьера')+'</p>':'')+'<ul class="cafe-my-order-items">' + itemsHtml + '</ul><div class="cafe-my-order-total"><span>Итого</span><strong>' + money(order.total_vnd) + '</strong></div>' + (order.order_type==='delivery'&&order.delivery_status==='picked_up'&&!['completed','cancelled'].includes(order.status)?'<button type="button" class="kitchen-action" data-tracking-address="'+esc(order.delivery_address||'')+'" data-track-delivery="'+esc(order.id)+'">Отследить курьера</button>':'') + (order.order_type==='delivery'?'<button type="button" class="kitchen-action" data-delivery-chat="'+esc(order.id)+'">Чат с курьером</button>':'') + (window.ummaDeliveryProviders?.card(order,locations.find(l=>String(l.id)===String(order.location_id)))||'') + (order.qr_payment_available ? window.ummaCafePayment?.button(order.id) || '' : '') + (historyHtml ? '<details class="cafe-my-order-history"><summary>История статусов</summary><ul>' + historyHtml + '</ul></details>' : "") + '</article>';
+        return '<article class="cafe-my-order-card"><div class="cafe-my-order-head"><div><strong>Заказ №' + esc(order.order_number) + '</strong><small>' + esc(order.created_at ? new Date(order.created_at).toLocaleString(window.ummaI18n?.locale() || "ru-RU", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" }) : "") + '</small></div><span class="cafe-my-order-status status-' + esc(order.status) + '">' + esc(statusNames[order.status] || order.status) + '</span></div><p class="cafe-my-order-type">' + esc(orderTypeName) + '</p><p class="cafe-payment-status" data-payment-status="'+esc(order.payment_status)+'">'+paymentLabel+'</p>'+(order.order_type==='delivery'?'<p class="cafe-my-order-delivery">'+esc(statusNames[order.delivery_status]||'Ожидает курьера')+'</p>':'')+'<ul class="cafe-my-order-items">' + itemsHtml + '</ul><div class="cafe-my-order-total"><span>Итого</span><strong>' + money(order.total_vnd) + '</strong></div>' + (order.order_type==='delivery'&&order.delivery_status==='picked_up'&&!['completed','cancelled'].includes(order.status)?'<button type="button" class="kitchen-action" data-tracking-address="'+esc(order.delivery_address||'')+'" data-track-delivery="'+esc(order.id)+'">Отследить курьера</button>':'') + (order.order_type==='delivery'&&!externalCarrier?'<button type="button" class="kitchen-action" data-delivery-chat="'+esc(order.id)+'">Чат с курьером</button>'+
+          (['courier_assigned','picked_up'].includes(order.delivery_status)&&!['completed','cancelled'].includes(order.status)&&window.ummaDeliveryContact?.callAvailable?'<button type="button" class="kitchen-action" data-delivery-call="'+esc(order.id)+'">Позвонить курьеру</button>':''):'') + (window.ummaDeliveryProviders?.card(order,locations.find(l=>String(l.id)===String(order.location_id)))||'') + (order.qr_payment_available ? window.ummaCafePayment?.button(order.id) || '' : '') + (historyHtml ? '<details class="cafe-my-order-history"><summary>История статусов</summary><ul>' + historyHtml + '</ul></details>' : "") + '</article>';
       }).join("");
     } catch (error) {
       if (message) { message.textContent = error instanceof Error ? error.message : "Не удалось загрузить заказы"; message.hidden = false; }

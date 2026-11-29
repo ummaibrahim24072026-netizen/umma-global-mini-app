@@ -620,6 +620,10 @@ async function sell(event){
   if(!created){
    const items=cartItems();
    const fulfillment={orderType:saleService,...deliveryDetails()};
+   if(saleService==='delivery'&&$('posDeliveryPhone').deliveryPhone){
+    fulfillment.customerPhone=$('posDeliveryPhone').deliveryPhone();
+    if(!fulfillment.customerPhone)throw Error('Укажите телефон получателя.');
+   }
    if(saleDeliveryPoint&&saleService==='delivery'){
     fulfillment.deliveryAddress=fulfillment.deliveryAddress.replace(/^Точка доставки:.*$/gm,'').trim()+
      '\nТочка доставки: '+window.ummaMapLinks.coords(saleDeliveryPoint);

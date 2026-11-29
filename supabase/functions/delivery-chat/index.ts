@@ -1,6 +1,5 @@
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.99.1';
-import {verifyTelegramInitData} from './auth.ts';
-import {verifyWebStaffSession} from '../_shared/web-staff-auth.ts';
+import {verifyDeliveryContactActor} from '../_shared/delivery-contact-auth.ts';
 import {translateMessage,transcribeMessage,speakMessage,validMedia,languageNames} from './translation.ts';
 import {dispatchCustomerNotifications} from '../_shared/customer-notifications.ts';
 const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,x-client-info,apikey,content-type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};
@@ -15,23 +14,27 @@ Deno.serve(async req=>{
   const raw=await req.text();if(raw.length>16000)return reply({ok:false,error:errors.CHAT_INPUT},413);const body=JSON.parse(raw);
   const token=Deno.env.get('TELEGRAM_BOT_TOKEN'),url=Deno.env.get('SUPABASE_URL'),service=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   if(!token||!url||!service)return reply({ok:false,error:'Server configuration error'},503);
-  if(typeof body.initData!=='string'||body.initData.length>10000)return reply({ok:false,error:'Откройте приложение через Telegram'},401);
-  const web=body.initData.startsWith('web:');
+  if(!body||!uuid(body.orderId)||!['contact','list','send','prepare','finish','translate'].includes(body.action)||
+    (body.action!=='contact'&&!Object.hasOwn(languageNames,body.language)))return reply({ok:false,error:errors.CHAT_INPUT},400);
   const db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
-  const actor=web?await verifyWebStaffSession(db,body.initData):await verifyTelegramInitData(body.initData,token);
-  if(!uuid(body.orderId)||!['list','send','prepare','finish','translate'].includes(body.action)||!languageNames[body.language])return reply({ok:false,error:errors.CHAT_INPUT},400);
-  if(web){
+  const actor=await verifyDeliveryContactActor(db,body);
+  if(body.action==='contact'){
+   const {data,error}=await db.rpc('cafe_delivery_contact',{p_order:body.orderId,p_actor:actor});
+   if(error)throw Error(error.message);
+   return reply({ok:true,...data});
+  }
+  if(body.initData?.startsWith?.('web:')){
    const assigned=await db.from('cafe_orders').select('id')
     .eq('id',body.orderId).eq('order_type','delivery').eq('courier_telegram_id',actor).maybeSingle();
    if(assigned.error||!assigned.data)throw Error('CHAT_ACCESS');
   }
   const bucket=db.storage.from('delivery-chat');
-  async function rpc(action:string,args:any={}){const r=await db.rpc('delivery_chat_action',{p_actor:actor,p_action:action,p_order:body.orderId,p_body:{...args,language:body.language}});if(r.error){if(r.error.message==='CHAT_ACCESS'&&action==='list'){const own=await db.from('cafe_orders').select('id').eq('id',body.orderId).eq('customer_telegram_id',actor).eq('courier_telegram_id',actor).maybeSingle();if(own.data)throw Error('CHAT_SELF');}throw Error(r.error.message);}return r.data;}
+  async function rpc(action:string,args:any={}){const r=await db.rpc('delivery_chat_action',{p_actor:actor,p_action:action,p_order:body.orderId,p_body:{...args,language:body.language==='ms'?'en':body.language}});if(r.error){if(r.error.message==='CHAT_ACCESS'&&action==='list'){const own=await db.from('cafe_orders').select('id').eq('id',body.orderId).eq('customer_telegram_id',actor).eq('courier_telegram_id',actor).maybeSingle();if(own.data)throw Error('CHAT_SELF');}throw Error(r.error.message);}return r.data;}
   async function notify(){try{await dispatchCustomerNotifications(db,token!);}catch{console.error('Chat notification deferred');}}
   if(body.action==='list'){
    if(body.before!==undefined&&(!Number.isSafeInteger(body.before)||body.before<1))return reply({ok:false,error:errors.CHAT_INPUT},400);
    const data=await rpc('list',{before:body.before});const paths=[...new Set(data.messages.flatMap((m:any)=>[m.object_path,m.translation?.audio_path].filter(Boolean)))];
-   const signed=paths.length?await bucket.createSignedUrls(paths,900):{data:[],error:null};if(signed.error)throw Error('Chat media unavailable');
+   const signed=paths.length?await bucket.createSignedUrls(paths,data.context.role==='courier'?90:900):{data:[],error:null};if(signed.error)throw Error('Chat media unavailable');
    const urls=new Map((signed.data||[]).map((s:any)=>[s.path,s.signedUrl]));
    const threadKey=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(body.orderId+':'+String(data.context.peer)))),b=>b.toString(16).padStart(2,'0')).join('');
    return reply({ok:true,context:{threadKey,orderNumber:data.context.orderNumber,role:data.context.role,canSend:data.context.canSend,language:data.context.language,peerLanguage:data.context.peerLanguage,waiting:!data.context.peer},translationConfigured:true,voiceTranslationConfigured:false,translationProvider:'mymemory',messages:data.messages.map((m:any)=>({id:m.id,seq:m.seq,own:m.own,kind:m.kind,text:m.body,language:m.source_language,createdAt:m.created_at,readAt:m.read_at,mediaUrl:urls.get(m.object_path)||null,translation:m.translation?{state:m.translation.state,text:m.translation.body,transcript:m.translation.transcript,audioUrl:urls.get(m.translation.audio_path)||null,attempts:m.translation.attempts}:null}))});
@@ -68,5 +71,5 @@ Deno.serve(async req=>{
    if(m.kind==='voice'){const audio=await speakMessage(key,translated,t.language);audioPath=body.orderId+'/translations/'+m.id+'/'+t.language+'/'+t.lease+'.mp3';const saved=await bucket.upload(audioPath,audio,{contentType:'audio/mpeg',upsert:true});if(saved.error)throw Error('Speech upload unavailable');}
    await rpc('complete',{messageId:m.id,lease:t.lease,translatedText:translated,transcript:m.kind==='voice'?original:null,audioPath});return reply({ok:true,state:'ready'});
   }catch{await rpc('fail',{messageId:m.id,lease:t.lease});return reply({ok:false,code:'TRANSLATION_FAILED',error:'Не удалось перевести сообщение. Оригинал сохранён.'},502);}
- }catch(e){const message=e instanceof Error?e.message:'';if(/Web (session|access)/i.test(message))return reply({ok:false,code:'CHAT_ACCESS',error:'Войдите в рабочий кабинет снова.'},401);if(/Telegram|signature/i.test(message))return reply({ok:false,error:'Не удалось проверить Telegram'},401);if(errors[message])return reply({ok:false,code:message,error:errors[message]},message==='CHAT_ACCESS'?403:message==='CHAT_RATE'?429:409);console.error('Delivery chat request rejected');return reply({ok:false,error:'Не удалось выполнить действие в чате. Повторите попытку.'},400);}
+ }catch(e){const message=e instanceof Error?e.message:'';if(/Web (session|access)/i.test(message))return reply({ok:false,code:'CHAT_ACCESS',error:'Войдите в рабочий кабинет снова.'},401);if(/Telegram|signature|hash/i.test(message))return reply({ok:false,error:'Не удалось проверить Telegram'},401);if(errors[message])return reply({ok:false,code:message,error:errors[message]},message==='CHAT_ACCESS'?403:message==='CHAT_RATE'?429:409);console.error('Delivery chat request rejected');return reply({ok:false,error:'Не удалось выполнить действие в чате. Повторите попытку.'},400);}
 });
