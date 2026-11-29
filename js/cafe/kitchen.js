@@ -293,16 +293,19 @@
         const changeNote=collectCash&&!closed&&requestedCash>=due&&requestedCash>0
           ? requestedCash===due?"Без сдачи":"Подготовьте сдачу "+money(requestedCash-due)+" с "+money(requestedCash)
           : "";
+        const progress=closed||complete?"":
+          '<ol class="courier-work-progress" aria-label="Этапы доставки"><li '+
+          (goingToCafe?'aria-current="step"':'class="is-done"')+'>Забрать в кафе</li><li'+
+          (goingToCafe?'':' aria-current="step"')+'>Вручить клиенту</li></ol>';
         const list=items.length?'<details class="courier-order-content"><summary>Состав заказа</summary><ul class="kitchen-order-items">'+itemHtml+'</ul></details>':"";
         return '<article data-kitchen-order="'+esc(order.id)+'" data-payment-state="'+esc(order.payment_status)+'" class="kitchen-order-card courier-work-card">'+
-          '<div class="courier-work-heading"><h2>Заказ №'+esc(order.order_number)+'</h2><span class="courier-ready '+(!waitingForPickup&&(order.status==="ready"||closed)?'is-ready':'')+'">'+esc(stage)+'</span></div>'+
+          '<div class="courier-work-heading"><h2>Заказ №'+esc(order.order_number)+'</h2><span class="courier-ready '+(!waitingForPickup&&(order.status==="ready"||complete)?'is-ready':'')+'">'+esc(stage)+'</span></div>'+progress+
           '<div class="courier-work-destination"><small>'+ (goingToCafe?"Адрес кафе":"Адрес клиента")+'</small><strong>'+esc(address)+'</strong>'+
           (!goingToCafe&&order.customer_note?.replace(/(?:^|\n)Web ·[^\n]*$/,"").trim()?'<p>'+esc(order.customer_note.replace(/(?:^|\n)Web ·[^\n]*$/,"").trim())+'</p>':"")+'</div>'+
           '<p class="courier-work-payment" data-cash="'+collectCash+'">'+esc(payment)+(changeNote?'<br><strong>'+esc(changeNote)+'</strong>':'')+'</p>'+
           (pickupHint?'<p class="courier-pickup-hint">'+esc(pickupHint)+'</p>':'')+
-          '<div class="kitchen-order-actions">'+(takeCashFirst?courierPayment:primaryAction)+courierRoute+
-          '<small class="courier-step-feedback" role="status" aria-live="polite" data-courier-step-status="'+esc(order.id)+'"></small>'+
-          contact+'</div>'+tracking+list+evidenceActions+'</article>';
+          '<div class="kitchen-order-actions">'+(takeCashFirst?courierPayment:primaryAction)+courierRoute+contact+
+          '<small class="courier-step-feedback" role="status" aria-live="polite" data-courier-step-status="'+esc(order.id)+'"></small></div>'+tracking+list+evidenceActions+'</article>';
       }
       const history=orderStaffRole==="manager"&&byId("webOverview")?'<button type="button" data-manager-history="'+esc(order.id)+'">История заказа</button>':"";
       const secondary = cashBoard ? cancel : history + paymentProofButton(order) + cancel + (orderStaffRole === "courier" || awaitingCounterPayment(order) ? "" : paymentAction) + routeAction + courierAssignAction + refundAction + evidenceActions;

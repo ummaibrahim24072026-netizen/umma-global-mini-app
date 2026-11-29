@@ -41,6 +41,7 @@ try {
   const waitingButton=()=>card().querySelector('.courier-pickup-wait');
   await until(waitingButton);
   assert.match(card().textContent,/Ожидает сборки/);
+  assert.equal(card().querySelector('.courier-work-progress [aria-current="step"]').textContent,'Забрать в кафе');
   assert.equal(waitingButton().disabled,true);
   assert.equal(btn('pickup'),null);
   order.status='preparing';
@@ -66,6 +67,7 @@ try {
  await send();
  await until(()=>sharing&&card().querySelector('[data-payment-status]'));assert.equal(btn('pickup'),null);assert.equal(starts,1);assert.equal(updates,0);assert.equal(d.querySelector('[data-courier-camera]'),null,'file input is removed after processing');
  if(web){
+  assert.equal(card().querySelector('.courier-work-progress [aria-current="step"]').textContent,'Вручить клиенту');
   assert.ok(card().querySelector('[data-share-delivery]'),'courier can restart GPS after reconnecting');
   assert.equal(btn('handover'),null,'collect cash before confirming handover');
  }
