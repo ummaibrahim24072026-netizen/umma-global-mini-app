@@ -120,8 +120,28 @@ try{
  await assert.rejects(freeTranslation('text','xx','vi',freeProvider),/input/);
  // Execute the deployed entrypoint against the isolated SQL engine and provider double.
  let handler,notificationRuns=0,dbCalls=0,serverKey='fake';
+ await db.exec('create table cafe_delivery_proofs(id uuid primary key, order_id uuid, kind text, verified_at timestamptz, object_path text)');
+ const addProof=async(orderId,kind,verifiedAt)=>{
+  const id=randomUUID();
+  await q('insert into cafe_delivery_proofs values($1,$2,$3,$4,$5)',[id,orderId,kind,verifiedAt,orderId+'/'+id+'.jpg']);
+  return id;
+ };
+ const photoTime=new Date().toISOString();
+ const guestPickup=await addProof(guestOrder,'pickup',photoTime);
+ const guestHandover=await addProof(guestOrder,'handover',new Date(Date.now()+1000).toISOString());
+ const privatePickup=await addProof(order,'pickup',photoTime);
+ const pendingPhoto=await addProof(order,'handover',null);
  const env={get:key=>({TELEGRAM_BOT_TOKEN:bot,SUPABASE_URL:'https://isolated.invalid',SUPABASE_SERVICE_ROLE_KEY:'fake',OPENAI_API_KEY:serverKey})[key]};
  const client={from:name=>{
+  if(name==='cafe_delivery_proofs'){
+   let orderId;
+   const proofQuery={select(columns){assert.equal(columns,'id,kind,verified_at,object_path');return proofQuery;},
+    eq(key,value){assert.equal(key,'order_id');orderId=value;return proofQuery;},
+    not(...args){assert.deepEqual(args,['verified_at','is',null]);return proofQuery;},
+    in(key,values){assert.equal(key,'kind');assert.equal(Array.from(values).join(','),'pickup,handover');return proofQuery;},
+    async order(key){assert.equal(key,'verified_at');return {data:(await q("select * from cafe_delivery_proofs where order_id=$1 and verified_at is not null and kind in ('pickup','handover') order by verified_at",[orderId])).rows};}};
+   return proofQuery;
+  }
   assert.equal(name,'cafe_orders');const filters={};
   const chain={select(){return chain;},eq(key,value){filters[key]=value;return chain;},async maybeSingle(){
    const where=Object.keys(filters).map((column,index)=>column+'=$'+(index+1)).join(' and ');
@@ -133,7 +153,7 @@ try{
   if(name==='cafe_delivery_contact'){
    try{return {data:await contact(args.p_actor)};}catch(error){return {error};}
   }
-  assert.equal(name,'delivery_chat_action');dbCalls++;try{return {data:await action(args.p_actor,args.p_action,args.p_body,args.p_order),error:null};}catch(e){return {data:null,error:{message:e.message}};}},storage:{from:name=>{assert.equal(name,'delivery-chat');return {
+  assert.equal(name,'delivery_chat_action');dbCalls++;try{return {data:await action(args.p_actor,args.p_action,args.p_body,args.p_order),error:null};}catch(e){return {data:null,error:{message:e.message}};}},storage:{from:name=>{assert.ok(['delivery-chat','cafe-delivery-evidence'].includes(name));return {
   createSignedUrls:async paths=>({data:paths.map(path=>({path,signedUrl:'https://isolated.invalid/'+path}))}),
   createSignedUploadUrl:async path=>({data:{signedUrl:'https://isolated.invalid/upload/'+path}}),
   createSignedUrl:async path=>({data:{signedUrl:'https://isolated.invalid/'+path}}),download:async()=>({data:new Blob([new Uint8Array([26,69,223,163,0,0,0,0])])}),upload:async()=>({error:null})
@@ -155,7 +175,15 @@ try{
  const post=async(actor,body)=>{const r=await handler(new Request('https://isolated.invalid',{method:'POST',body:JSON.stringify({initData:signed(actor),orderId:order,language:'ru',...body})}));return {status:r.status,data:await r.json()};};
  const guestListing=await post(10,{initData:undefined,orderId:guestOrder,requestKey:guestKey,action:'list'});
  assert.equal(guestListing.status,200);assert.equal(guestListing.data.context.role,'customer');
+ assert.equal(guestListing.data.context.canSend,false);
+ assert.deepEqual(guestListing.data.deliveryPhotos.map(p=>p.id),[guestPickup,guestHandover]);
+ assert.ok(guestListing.data.deliveryPhotos.every(p=>p.mediaUrl&&p.object_path===undefined&&p.order_id===undefined));
  assert.equal((await post(10,{initData:undefined,orderId:guestOrder,requestKey:randomUUID(),action:'list'})).status,403);
+ assert.equal((await post(10,{initData:undefined,orderId:order,requestKey:guestKey,action:'list'})).status,403);
+ assert.deepEqual((await post(20,{action:'list'})).data.deliveryPhotos,[],'the delivery chat exposes these cards only to the order customer');
+ const pickupListing=(await post(10,{action:'list'})).data.deliveryPhotos;
+ assert.deepEqual(pickupListing.map(p=>p.id),[privatePickup]);
+ assert.ok(!pickupListing.some(p=>p.id===pendingPhoto),'uploads appear only after confirmation');
  const beforeAuth=dbCalls;assert.equal((await post(20,{initData:'tampered',action:'list'})).status,401);assert.equal(dbCalls,beforeAuth);
  assert.equal((await post(30,{action:'list'})).status,403);assert.equal((await post(10,{action:'finish',messageId:prepare.message.id})).status,200);
  const voice=await post(20,{action:'prepare',requestKey:randomUUID(),kind:'voice',mime:'audio/webm',text:'',size:8});assert.equal(voice.status,200);assert.ok(voice.data.uploadUrl);

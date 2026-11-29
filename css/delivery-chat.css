@@ -24,4 +24,25 @@
 .chat-compose small { font-size:11px; color:#52736c; }
 .chat-preview { padding-inline:16px; max-height:95px; overflow:auto; }
 .chat-older { align-self:center; }
+.chat-delivery-photo {
+  box-sizing:border-box; align-self:center; flex-shrink:0; width:min(360px,100%);
+  padding:10px; border:1px solid #b7dfe0; border-radius:16px; background:#fff;
+}
+.chat-delivery-photo[data-delivery-photo-kind="handover"] { border-color:#dfce9f; }
+.chat-delivery-photo-header { display:flex; justify-content:space-between; align-items:baseline; gap:8px; padding:3px 2px 10px; }
+.chat-delivery-photo-header strong { font-size:14px; line-height:1.35; overflow-wrap:anywhere; }
+.chat-delivery-photo time,.chat-delivery-photo small { font-size:12px; color:#486768; }
+.chat-delivery-photo time { flex-shrink:0; }
+.chat-delivery-photo button { display:grid; gap:6px; width:100%; padding:0 0 6px; overflow:hidden; background:#edf8f8; border:0; }
+.chat-delivery-photo img { display:block; width:100%; aspect-ratio:16 / 10; object-fit:contain; background:#e4f1f1; }
+.chat-delivery-photo button[hidden],.chat-delivery-photo small[hidden] { display:none; }
+.chat-photo-viewer {
+  box-sizing:border-box; width:min(760px,calc(100% - 24px)); max-height:calc(var(--umma-viewport-height,100dvh) - 24px);
+  padding:12px; border:0; border-radius:16px; background:#fff; color:#173e3d;
+}
+.chat-photo-viewer::backdrop { background:#103337d9; }
+.chat-photo-viewer header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:8px; }
+.chat-photo-viewer button { min-height:44px; padding:8px 12px; border:1px solid #b8d9d5; border-radius:12px; background:#e5f4f1; color:inherit; font:inherit; }
+.chat-photo-viewer img { display:block; width:100%; max-height:calc(var(--umma-viewport-height,100dvh) - 116px); object-fit:contain; }
+.chat-photo-viewer img[hidden] { display:none; }
 @media(max-width:520px) { .delivery-chat-dialog { width:100%; max-width:100%; position:fixed; top:0; bottom:auto; height:var(--umma-viewport-height,100dvh); max-height:var(--umma-viewport-height,100dvh); margin:0; border-radius:0; } .delivery-chat-dialog header { padding-top:max(12px,var(--umma-safe-top,env(safe-area-inset-top))); } .chat-message { max-width:92%; } }

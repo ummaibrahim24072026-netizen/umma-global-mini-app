@@ -6,6 +6,21 @@ const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'au
 const reply=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{...cors,'Content-Type':'application/json','Cache-Control':'no-store'}});
 const uuid=(s:unknown)=>typeof s==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(s);
 const errors:Record<string,string>={CHAT_ACCESS:'Чат доступен только клиенту и назначенному курьеру.',CHAT_SELF:'Клиент и курьер в этом заказе используют один Telegram-аккаунт. Для переписки нужны два разных аккаунта.',CHAT_CLOSED:'Отправка недоступна: курьер ещё не назначен или доставка завершена.',CHAT_INPUT:'Проверьте сообщение, размер и формат файла.',CHAT_UPLOAD:'Файл ещё не загружен полностью. Повторите отправку.',CHAT_KEY_REUSED:'Повтор запроса отличается от исходного сообщения.',CHAT_RATE:'Слишком много сообщений. Попробуйте немного позже.',CHAT_LEASE:'Перевод уже обрабатывается.'};
+
+async function customerDeliveryPhotos(db:any,orderId:string){
+ const proofs=await db.from('cafe_delivery_proofs').select('id,kind,verified_at,object_path')
+  .eq('order_id',orderId).not('verified_at','is',null).in('kind',['pickup','handover']).order('verified_at');
+ if(proofs.error)throw Error('Delivery photo lookup failed');
+ if(!proofs.data?.length)return [];
+ const signed=await db.storage.from('cafe-delivery-evidence').createSignedUrls(
+  proofs.data.map((proof:any)=>proof.object_path),900
+ );
+ if(signed.error)throw Error('Delivery photo signing failed');
+ const urls=new Map((signed.data||[]).map((item:any)=>[item.path,item.signedUrl]));
+ return proofs.data.map((proof:any)=>({
+  id:proof.id,kind:proof.kind,createdAt:proof.verified_at,mediaUrl:urls.get(proof.object_path)||null
+ }));
+}
 Deno.serve(async req=>{
  if(req.method==='OPTIONS')return new Response('ok',{headers:cors});
  if(req.method==='GET')return reply({ok:true,ready:true,translationConfigured:true,voiceTranslationConfigured:false,translationProvider:'mymemory',limits:{photo:8388608,video:20971520,voice:5242880,voiceSeconds:60}});
@@ -34,10 +49,14 @@ Deno.serve(async req=>{
   if(body.action==='list'){
    if(body.before!==undefined&&(!Number.isSafeInteger(body.before)||body.before<1))return reply({ok:false,error:errors.CHAT_INPUT},400);
    const data=await rpc('list',{before:body.before});const paths=[...new Set(data.messages.flatMap((m:any)=>[m.object_path,m.translation?.audio_path].filter(Boolean)))];
+   // The chat RPC has verified the Telegram customer or the holder of this order's private receipt.
+   const deliveryPhotos=data.context.role==='customer'
+    ? await customerDeliveryPhotos(db,body.orderId).catch(()=>{console.error('Delivery chat photos temporarily unavailable');return null;})
+    : [];
    const signed=paths.length?await bucket.createSignedUrls(paths,data.context.role==='courier'?90:900):{data:[],error:null};if(signed.error)throw Error('Chat media unavailable');
    const urls=new Map((signed.data||[]).map((s:any)=>[s.path,s.signedUrl]));
    const threadKey=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(body.orderId+':'+String(data.context.peer)))),b=>b.toString(16).padStart(2,'0')).join('');
-   return reply({ok:true,context:{threadKey,orderNumber:data.context.orderNumber,role:data.context.role,canSend:data.context.canSend,language:data.context.language,peerLanguage:data.context.peerLanguage,waiting:!data.context.peer},translationConfigured:true,voiceTranslationConfigured:false,translationProvider:'mymemory',messages:data.messages.map((m:any)=>({id:m.id,seq:m.seq,own:m.own,kind:m.kind,text:m.body,language:m.source_language,createdAt:m.created_at,readAt:m.read_at,mediaUrl:urls.get(m.object_path)||null,translation:m.translation?{state:m.translation.state,text:m.translation.body,transcript:m.translation.transcript,audioUrl:urls.get(m.translation.audio_path)||null,attempts:m.translation.attempts}:null}))});
+   return reply({ok:true,context:{threadKey,orderNumber:data.context.orderNumber,role:data.context.role,canSend:data.context.canSend,language:data.context.language,peerLanguage:data.context.peerLanguage,waiting:!data.context.peer},translationConfigured:true,voiceTranslationConfigured:false,translationProvider:'mymemory',deliveryPhotos,messages:data.messages.map((m:any)=>({id:m.id,seq:m.seq,own:m.own,kind:m.kind,text:m.body,language:m.source_language,createdAt:m.created_at,readAt:m.read_at,mediaUrl:urls.get(m.object_path)||null,translation:m.translation?{state:m.translation.state,text:m.translation.body,transcript:m.translation.transcript,audioUrl:urls.get(m.translation.audio_path)||null,attempts:m.translation.attempts}:null}))});
   }
   if(body.action==='send'||body.action==='prepare'){
    if(!uuid(body.requestKey)||typeof body.text!=='string'||body.text.length>2000||!['text','photo','video','voice'].includes(body.kind))return reply({ok:false,error:errors.CHAT_INPUT},400);
