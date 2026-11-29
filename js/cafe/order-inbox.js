@@ -49,7 +49,7 @@ const chatCopy={
   cancelled:'Đơn đã hủy',paid:'Đã xác nhận thanh toán',awaiting_payment:'Chờ thanh toán',refunded:'Đã hoàn tiền'}
 };
 const deliveryMilestones=['waiting_courier','courier_assigned','picked_up','delivered'];
-function orderTimeline(messages,state,copy,greenCopy,clock,id){
+function orderTimeline(messages,state,receipt,copy,greenCopy,clock,id){
  const events=new Map(messages.map(message=>[eventValue(message.value),message.at]));
  const cancelled=state.status==='cancelled'||events.has('cancelled');
  const cancelledAt=events.get('cancelled');
@@ -58,7 +58,8 @@ function orderTimeline(messages,state,copy,greenCopy,clock,id){
  }
  const green=state.greenOrder===true||greenStages.includes(state.greenStage)||
   greenStages.some(stage=>events.has('green_'+stage));
- const delivery=green||state.orderType==='delivery'||deliveryMilestones.some(key=>events.has(key)||state.delivery===key);
+ const delivery=green||(state.orderType||receipt?.orderType||receipt?.order_type)==='delivery'||
+  deliveryMilestones.some(key=>events.has(key)||state.delivery===key);
  const stages=['pending','confirmed','preparing','ready'];
  if(green)stages.push('green_booked','green_picked_up','delivered');
  else if(delivery)stages.push('courier_assigned','picked_up','delivered');
@@ -69,6 +70,9 @@ function orderTimeline(messages,state,copy,greenCopy,clock,id){
   reached.add(state.status).add(state.delivery).add(state.payment);
   if(state.greenStage)reached.add(eventValue('green_'+state.greenStage));
  }
+ // A completed in-house delivery has been handed over. Older receipts can record
+ // completion before the separate delivery status reaches the inbox.
+ if(!cancelled&&delivery&&!green&&reached.has('completed'))reached.add('delivered');
  if(reached.has('green_assigned')||reached.has('green_arrived'))reached.add('green_booked');
  const lastReached=stages.findLastIndex(key=>reached.has(key));
  const finished=cancelled||state.status==='completed'||reached.has('completed')||reached.has('delivered');
@@ -219,7 +223,7 @@ function renderChatFeed(list,openOrderId){
  for(const {id,messages,placedAt,at} of orders){
   const state=data.states[id]||{};
   const receipt=findPhotoReceipt?.(id);
-  const {timeline,status,finished,cancelled}=orderTimeline(messages,state,copy,greenCopy,clock,id);
+  const {timeline,status,finished,cancelled}=orderTimeline(messages,state,receipt,copy,greenCopy,clock,id);
   const card=document.createElement('li');
   card.className='umma-chat-order-card';
   card.dataset.orderId=id;
