@@ -1006,9 +1006,14 @@ function comboPhoto(option){
 function comboView(action){return {name,number:num,t,escape:esc,money,action,customer:true,photo:comboPhoto};}
 function customerComboConfiguration(config,selection){
  const variants=config.groups.filter(group=>['drink','sauce'].includes(group.kind)).flatMap(group=>group.options);
- const includedIds=new Set([...variants,...config.fixed.filter(option=>option.unit==='pcs'||option.pieceCount)]
-  .map(option=>option.productId));
- return {...config,extras:config.extras.filter(extra=>includedIds.has(extra.productId)||selection?.extras[extra.id])};
+ const variantIds=new Set(variants.map(option=>option.productId));
+ return {...config,extras:config.extras.filter(extra=>
+  selection?.extras[extra.id]||variantIds.has(extra.productId)||config.fixed.some(option=>
+   option.productId===extra.productId&&(
+    option.unit==='pcs'||option.pieceCount||(option.unit===extra.unit&&option.amount===extra.amount)
+   )
+  )
+ )};
 }
 
 function readCartDraft(){
