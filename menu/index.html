@@ -6,7 +6,7 @@
 <link rel="manifest" href="umma-menu.webmanifest"><link rel="icon" href="logo/assets/umma-logo.png">
 <link rel="apple-touch-icon" sizes="180x180" href="logo/assets/umma-apple-touch-icon.png">
 <script src="js/cafe/menu-install.js?v=2"></script>
-<script src="js/cafe/public-menu-i18n.js?v=compact-catalog-1"></script>
+<script src="js/cafe/public-menu-i18n.js?v=inline-combo-1"></script>
 <link rel="stylesheet" href="css/voice-order.css?v=palette-1"><link rel="stylesheet" href="css/brand.css?v=palette-2"><link rel="stylesheet" href="css/cafe-cards.css?v=2">
 <style>
 :root{font-family:Inter,system-ui,-apple-system,sans-serif;--gold:#c4a356;--umma-surface:linear-gradient(155deg,#fff 40%,var(--umma-brand-pale));--umma-shadow-card:0 8px 28px #163d3e0b;--umma-action:var(--umma-brand-primary);color:var(--umma-brand-ink);background:var(--umma-brand-canvas)}
@@ -555,7 +555,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 .public-cafe-menu :is(#menuHeading, .customer-heading h2[tabindex="-1"]):focus {
   outline: none;
 }
-</style><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/public-storefront.css?v=combo-portions-2"><link rel="stylesheet" href="css/delivery-contact.css?v=1"></head><body class="public-cafe-menu">
+</style><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/public-storefront.css?v=inline-combo-1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"></head><body class="public-cafe-menu">
 <main id="cafePage">
 <header class="cafe-pinned-header" id="cafePinnedHeader">
 <div class="topbar">
@@ -901,7 +901,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 <script src="js/vendor/qrcode-generator.js?v=1"></script>
 <script src="js/maps/delivery-zone.js"></script><script src="js/maps/umma-maps.js?v=5"></script><script src="js/vendor/libphonenumber-1.13.17.min.js"></script><script src="js/cafe/delivery-phone.js?v=1"></script><script src="js/cafe/public-menu-delivery.js?v=13"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script><script src="js/cafe/public-menu-nearby.js?v=6"></script><script src="js/cafe/data-epoch.js?v=2"></script><script src="js/cafe/order-alerts.js?v=messages-hub-1"></script><script src="js/cafe/order-inbox.js?v=direct-messages-1"></script><script src="js/cafe/public-menu-extras.js?v=combo-configurator-1"></script>
 <script src="js/cafe/product-photo.js?v=1"></script>
-<script src="js/cafe/combo-configurator.js?v=combo-portions-2"></script>
+<script src="js/cafe/combo-configurator.js?v=inline-combo-1"></script>
 <script src="js/cafe/public-storefront.js?v=readable-catalog-1"></script>
 <script src="js/cafe/public-menu-avatar.js?v=4"></script>
 <script src="js/cafe/public-menu-profile-name.js?v=3"></script>
@@ -992,6 +992,9 @@ const featuredCafeSkus = ['PLOV', 'SAMSA', 'SALAD', 'AYRAN-500'];
 const preorderSkus=['PLOV','MANTI','GRILLED-CHICKEN-WINGS','SAMSA','SAMSA-CHICKEN'];
 const cartStorageKey='umma-menu-cart-v1:'+locationId;
 const comboDrafts=new Map();
+const inlineComboSelections=new Map();
+const inlineComboExtrasOpen=new Map();
+let inlineComboId;
 const configurable=window.ummaCafeCombo;
 const isCombo=p=>Boolean(p.comboConfiguration||p.comboComponents?.length);
 function comboPhoto(option){
@@ -1001,6 +1004,12 @@ function comboPhoto(option){
  return product?safeImage(product):'';
 }
 function comboView(action){return {name,number:num,t,escape:esc,money,action,customer:true,photo:comboPhoto};}
+function customerComboConfiguration(config,selection){
+ const variants=config.groups.filter(group=>['drink','sauce'].includes(group.kind)).flatMap(group=>group.options);
+ const includedIds=new Set([...variants,...config.fixed.filter(option=>option.unit==='pcs'||option.pieceCount)]
+  .map(option=>option.productId));
+ return {...config,extras:config.extras.filter(extra=>includedIds.has(extra.productId)||selection?.extras[extra.id])};
+}
 
 function readCartDraft(){
  try{
@@ -1319,7 +1328,7 @@ function showDish(p, focusSelector, replacedProductId=null, currentSelection=nul
     (custom?'':'<div class="dish-detail-facts"><strong>'+dishPrice(p)+'</strong>'+
       (portion?'<span>'+esc(portion)+'</span>':'')+'</div>')+
     (copy?'<p class="dish-detail-description">'+esc(copy)+'</p>':'')+
-    (custom?'<div id="comboConfigurator"></div>':p.comboComponents?comboDetails(p):'')+
+    (custom?'<div id="comboConfigurator" class="storefront-combo-configurator"></div>':p.comboComponents?comboDetails(p):'')+
     (custom?'':'<div class="dish-detail-order">'+stockSummary(p)+
       (!p.catalog_preview&&(stockLeft(p)>0||qty(p.id))?cardQuantity(p,n,true):'')+'</div>')+
     (future?preorderCard(future,n):'')+(!isCombo(p)?comboRecommendations(p):'');
@@ -1328,8 +1337,11 @@ function showDish(p, focusSelector, replacedProductId=null, currentSelection=nul
     const selection=currentSelection||p.comboSelection||configurable.defaults(p.comboConfiguration);
     const replacing=replacedProductId&&qty(replacedProductId)>0;
     const action=p.comboSelection?'Сохранить':replacing?'Заменить блюдо на комбо':null;
-    readComboSelection=configurable.mount($('comboConfigurator'),p.comboConfiguration,selection,comboView(action),
-      (draft,price)=>saveComboSelection(p,draft,price,replacing?replacedProductId:null));
+    const config=customerComboConfiguration(p.comboConfiguration,selection);
+    readComboSelection=configurable.mount($('comboConfigurator'),config,selection,comboView(action),
+      (draft,price)=>{
+        if(saveComboSelection(p,draft,price,replacing?replacedProductId:null,$('comboConfigurator')))$('dishDetails').close();
+      });
   }
   $('dishDetails').dataset.productId=p.id;
   $('dishDetails').dataset.replaceProductId=replacedProductId||'';
@@ -1352,12 +1364,12 @@ function comboRecommendations(dish){
    '<button class="plain-btn" type="button" data-combo-recommend="'+esc(p.id)+'" data-replace-product="'+esc(dish.id)+'">'+
    esc(t('Подробнее'))+'</button></details>').join('');
 }
-function saveComboSelection(product,selection,price,replacedProductId){
+function saveComboSelection(product,selection,price,replacedProductId,configurator){
  const productId=product.productId||product.id;
  const id=configurable.lineKey(productId,selection);
  const oldId=product.comboSelection?product.id:null;
  const quantity=(oldId===id?0:qty(id))+(oldId?qty(oldId):1);
- if(busy||pending||!quantity||quantity>20||(!oldId&&!qty(id)&&cart.size>=25&&qty(replacedProductId)!==1))return;
+ if(busy||pending||!quantity||quantity>20||(!oldId&&!qty(id)&&cart.size>=25&&qty(replacedProductId)!==1))return false;
  const replacedQuantity=replacedProductId?qty(replacedProductId):0;
  if(replacedQuantity===1)cart.delete(replacedProductId);
  if(replacedQuantity>1)cart.set(replacedProductId,replacedQuantity-1);
@@ -1367,9 +1379,9 @@ function saveComboSelection(product,selection,price,replacedProductId){
  if(quantity>cartLimit(row)){
    if(oldId)cart.set(oldId,previous);
    if(replacedQuantity)cart.set(replacedProductId,replacedQuantity);
-   const output=$('comboConfigurator').querySelector('[data-combo-price]');
+   const output=configurator.querySelector('[data-combo-price]');
    output.textContent=t('Часть блюд уже закончилась. Измените корзину.');
-   return;
+   return false;
  }
  if(oldId&&oldId!==id)comboDrafts.delete(oldId);
  comboDrafts.set(id,{productId,selection,product:{name_ru:row.name_ru,name_en:row.name_en,name_vi:row.name_vi,
@@ -1377,9 +1389,9 @@ function saveComboSelection(product,selection,price,replacedProductId){
  products=products.filter(p=>p.id!==id&&p.id!==oldId);
  products.push(row);
  cart.set(id,quantity);
- $('dishDetails').close();
  renderProducts();
  renderCart();
+ return true;
 }
 function cardQuantity(p,n,detail=false){
   const q=qty(p.id), id=esc(p.id);
@@ -1507,14 +1519,61 @@ function comboContents(p){
  return lines.length?'<ul class="storefront-combo-contents">'+lines.join('')+'</ul>':'';
 }
 function comboCard(p){
- const image=safeImage(p), title=name(p);
- return '<article class="storefront-family-set storefront-combo-card" data-card="'+esc(p.id)+'">'+
-  (image?'<img class="storefront-combo-photo" src="'+esc(image)+'" alt="" loading="lazy" decoding="async">':'')+
-  '<h3>'+esc(title)+'</h3>'+comboContents(p)+
+ const image=safeImage(p), title=name(p), id=esc(p.id);
+ const header='<article class="storefront-family-set storefront-combo-card" data-card="'+id+'">'+
+  (image?'<img class="storefront-combo-photo" src="'+esc(image)+'" alt="" loading="lazy" decoding="async">':'');
+ const price='<div class="storefront-combo-price"><strong>'+dishPrice(p)+'</strong>'+comboSaving(p)+'</div>';
+ if(p.comboConfiguration&&configurable){
+  return header+'<details class="storefront-combo-inline" name="storefront-combos" data-inline-combo="'+id+'"'+
+    (p.id===inlineComboId?' open':'')+'><summary><strong class="storefront-combo-title">'+esc(title)+'</strong>'+
+    price+'</summary><div class="storefront-combo-configurator"></div></details></article>';
+ }
+ return header+'<h3>'+esc(title)+'</h3>'+comboContents(p)+
   '<div class="storefront-combo-status">'+stockSummary(p)+'</div>'+
-  '<div class="storefront-combo-footer"><div class="storefront-combo-price"><strong>'+dishPrice(p)+'</strong>'+
-  comboSaving(p)+'</div><button type="button" class="primary dish-link storefront-combo-action" data-dish="'+esc(p.id)+
+  '<div class="storefront-combo-footer">'+price+
+  '<button type="button" class="primary dish-link storefront-combo-action" data-dish="'+id+
   '" aria-haspopup="dialog" aria-label="'+esc(t('Выбрать комбо')+' · '+title)+'">'+esc(t('Выбрать комбо'))+'</button></div></article>';
+}
+
+function comboResults(combos){
+ if(inlineComboId===undefined || inlineComboId && !combos.some(p=>p.id===inlineComboId)){
+  inlineComboId=combos.find(p=>p.comboConfiguration)?.id;
+ }
+ return '<div class="storefront-combo-results">'+combos.map(comboCard).join('')+'</div>';
+}
+
+function mountInlineCombos(combos){
+ const byId=new Map(combos.map(p=>[p.id,p]));
+ for(const card of $('products').querySelectorAll('[data-inline-combo]')){
+  const product=byId.get(card.dataset.inlineCombo);
+  const container=card.querySelector('.storefront-combo-configurator');
+  const open=()=>{
+   inlineComboId=product.id;
+   if(container.firstChild)return;
+   const previous=inlineComboSelections.get(product.id);
+   const config=customerComboConfiguration(product.comboConfiguration,previous);
+   const defaults=configurable.defaults(config);
+   const selection=previous ? {
+    choices:Object.fromEntries(config.groups.map(group=>[group.id,
+      group.options.some(option=>option.id===previous.choices[group.id])?previous.choices[group.id]:defaults.choices[group.id]])),
+    extras:Object.fromEntries(config.extras.filter(option=>previous.extras[option.id]).map(option=>[option.id,previous.extras[option.id]]))
+   } : defaults;
+   configurable.mount(container,config,selection,{
+    ...comboView('Оформить'),inline:true,extrasOpen:inlineComboExtrasOpen.get(product.id),
+    onSelection:draft=>inlineComboSelections.set(product.id,draft)
+   },(draft,quote)=>{
+    if(saveComboSelection(product,draft,quote,null,container))startCheckout();
+   });
+  };
+  card.addEventListener('toggle',()=>{
+   if(!card.isConnected)return;
+   if(card.open){
+    for(const other of $('products').querySelectorAll('[data-inline-combo][open]'))if(other!==card)other.open=false;
+    open();
+   }else if(inlineComboId===product.id)inlineComboId=null;
+  });
+  if(card.open)open();
+ }
 }
 function comboDetails(p){
  return (p.persons?'<p class="dish-detail-description">'+esc(t('Количество персон: {count}',{count:num(p.persons)}))+'</p>':'')+
@@ -1555,11 +1614,15 @@ function renderOrderCatalog(terms,dishes){
 }
 
 function renderProducts(){
+ for(const details of $('products').querySelectorAll('[data-inline-combo] .storefront-combo-extras')){
+  inlineComboExtrasOpen.set(details.closest('[data-inline-combo]').dataset.inlineCombo,details.open);
+ }
  const dishes=menuDishes();
  const terms=menuSearchTerms(query);
  const combos=publishedCombos().filter(p=>matchesMenuSearch(p,terms));
  if(cafeSection==='combo'){
-  $('products').innerHTML=combos.length?'<div class="storefront-combo-results">'+combos.map(comboCard).join('')+'</div>':'<p class="message">'+esc(t('Ничего не найдено'))+'</p>';
+  $('products').innerHTML=combos.length?comboResults(combos):'<p class="message">'+esc(t('Ничего не найдено'))+'</p>';
+  mountInlineCombos(combos);
   lock();
   return;
  }
@@ -1574,7 +1637,7 @@ function renderProducts(){
    (category==='all'||categoryFor(row.dish)===category)&&matchesMenuSearch(row.dish,terms));
  const renderCards=rows=>rows.map(({dish,batch})=>card(dish,displayBatch(dish,batch))).join('');
  const searchCombos=cafeSection==='all'&&terms.length&&combos.length
-  ?'<h2 class="cafe-category-heading">'+esc(t('Комбо'))+'<span>'+num(combos.length)+'</span></h2><div class="storefront-combo-results">'+combos.map(comboCard).join('')+'</div>':'';
+  ?'<h2 class="cafe-category-heading">'+esc(t('Комбо'))+'<span>'+num(combos.length)+'</span></h2>'+comboResults(combos):'';
  if(cafeSection==='all'&&category==='all'&&!terms.length){
   const hasSamsa=visible.some(({dish})=>cafeSku(dish)==='SAMSA'&&stockLeft(dish)>0);
   const rank=({dish})=>{
@@ -1589,6 +1652,7 @@ function renderProducts(){
  const contents=searchCombos+renderCards(visible);
  const familySets=cafeSection==='family'&&!terms.length?renderFamilySets():'';
  $('products').innerHTML=familySets+(contents||'<div class="message"><p>'+esc(t('Ничего не найдено'))+'</p><button type="button" class="plain-btn" id="reset">'+esc(t('Показать всё меню'))+'</button></div>');
+ if(searchCombos)mountInlineCombos(combos);
  lock();
 }
 function renderCart(){ persistCart(); $('submit').textContent=t(pending?'Повторить':'Перейти к оплате');const amount=total(),n=count();renderCheckoutAmounts(amount);
@@ -1647,7 +1711,7 @@ function renderCartRow(product){
    </div>
  </div>`;
 }
-function lock(){const limits=componentLimits();document.querySelectorAll('[data-family-set]').forEach(button=>{button.disabled=!canAddFamilySet(familySetLines(familySetRecipes[Number(button.dataset.familySet)][1]));});$('backToCart').disabled=busy||!!pending;$('clearCart').hidden=!cart.size||busy||!!pending;$('customerFields').disabled=busy||!!pending;document.querySelectorAll('[data-change]').forEach(b=>{const p=products.find(p=>p.id===b.dataset.id);b.disabled=busy||!!pending||(Number(b.dataset.change)>0&&p&&qty(p.id)>=Math.min(20,cartLimit(p,limits)));});$('closeCart').disabled=busy;$('form').setAttribute('aria-busy',String(busy));}
+function lock(){const limits=componentLimits();$('products').querySelectorAll('[data-inline-combo] .storefront-combo-configurator').forEach(panel=>{panel.inert=busy||!!pending;});document.querySelectorAll('[data-family-set]').forEach(button=>{button.disabled=!canAddFamilySet(familySetLines(familySetRecipes[Number(button.dataset.familySet)][1]));});$('backToCart').disabled=busy||!!pending;$('clearCart').hidden=!cart.size||busy||!!pending;$('customerFields').disabled=busy||!!pending;document.querySelectorAll('[data-change]').forEach(b=>{const p=products.find(p=>p.id===b.dataset.id);b.disabled=busy||!!pending||(Number(b.dataset.change)>0&&p&&qty(p.id)>=Math.min(20,cartLimit(p,limits)));});$('closeCart').disabled=busy;$('form').setAttribute('aria-busy',String(busy));}
 function change(id,delta){if(busy||pending)return;const p=products.find(p=>p.id===id);if(!p||p.catalog_preview)return;if(delta>0&&qty(id)>=Math.min(20,cartLimit(p)))return;const next=Math.max(0,qty(id)+delta);if(delta>0&&!p.comboSelection&&[...cart].some(([other,n])=>n>0&&other!==id&&(products.find(x=>x.id===other)?.productId||other)===(p.productId||p.id))){$('dishDetails').close();$('openCart').click();status('Для одного блюда выберите готовые порции или одну будущую партию.',true);return;}if(!qty(id)&&next&&cart.size>=25)return;dismissCartFeedback();if(next)cart.set(id,next);else{cart.delete(id);comboDrafts.delete(id);}const article=document.querySelector('[data-card="'+id+'"]');const row=menuDishes().find(({dish,batch})=>dish===p||batch===p);
 if(cafeSection==='custom'||p.comboComponents&&article)renderProducts();
 else if(row){
@@ -1947,16 +2011,20 @@ $('undoClearCart').onclick=()=>{
   renderCart();
   $('clearCart').focus();
 };
-$('continueCheckout').onclick=()=>{
+function startCheckout(){
   const checkout=$('checkout');
-  checkout.close();
+  if(checkout.open)checkout.close();
+  $('checkoutContent').hidden=false;
+  $('success').hidden=true;
   checkoutStage('checkout');
   loadPaymentOptions();
   loadPaymentQuote(checkoutMethod());
   renderCheckoutAmounts();
   checkout.showModal();
+  document.body.style.overflow='hidden';
   $('checkoutTitle').focus({preventScroll:true});
-};
+}
+$('continueCheckout').onclick=startCheckout;
 $('backToCart').onclick=()=>{
   if(busy||pending)return;
   const checkout=$('checkout');
@@ -2295,6 +2363,8 @@ async function refreshAvailability(){
     if(reset){resetReceipts();pending=null;cart.clear();}
     const focused=document.activeElement;
     const focusData={...focused?.dataset};
+    const inlineId=focused?.closest('[data-inline-combo]')?.dataset.inlineCombo;
+    const extraId=focused?.closest('.storefront-combo-stepper')?.querySelector('[data-combo-extra]')?.dataset.comboExtra;
     products=next;
     menuState=products.some(visibleDish)?'ready':'empty';
     if(category!=='all'&&!products.some(p=>visibleDish(p)&&categoryFor(p)===category))category='all';
@@ -2316,7 +2386,19 @@ async function refreshAvailability(){
       return focusData.change&&node.dataset.change===focusData.change&&node.dataset.id===focusData.id&&
         node.closest('dialog')===focused?.closest('dialog');
     });
-    replacement?.focus({preventScroll:true});
+    if(inlineId){
+      const card=$('products').querySelector('[data-inline-combo="'+CSS.escape(inlineId)+'"]');
+      const controls=card?.querySelectorAll('summary, [data-combo-choice], [data-combo-step], [data-combo-submit], [data-combo-extra]');
+      const control=Array.from(controls||[]).find(node=>{
+        if(focusData.comboChoice)return node.dataset.comboChoice===focusData.comboChoice&&node.value===focused.value;
+        if(focusData.comboStep)return node.dataset.comboStep===focusData.comboStep&&
+          node.parentElement.querySelector('[data-combo-extra]')?.dataset.comboExtra===extraId;
+        if(focusData.comboExtra)return node.dataset.comboExtra===focusData.comboExtra;
+        return node.hasAttribute('data-combo-submit')===focused.hasAttribute('data-combo-submit')&&
+          (node.matches('summary')||node.hasAttribute('data-combo-submit'));
+      });
+      (control&&!control.disabled?control:card?.querySelector('summary'))?.focus({preventScroll:true});
+    }else replacement?.focus({preventScroll:true});
     if(!pending&&shortages())status('Часть блюд уже закончилась. Измените корзину.',true);
   }catch{}finally{availabilityBusy=false;}
 }

@@ -142,18 +142,18 @@
   function mount(container, config, selection, view, save) {
     const {escape, t, money} = view;
     const priceMarkup = '<div data-combo-price aria-live="polite"></div>';
-    container.innerHTML = (view.customer ? priceMarkup : '') +
+    container.innerHTML = (view.customer && !view.inline ? priceMarkup : '') +
       (config.fixed.length ? '<div class="storefront-combo-included">' +
       (view.customer ? '<h3>' + escape(t("В составе комбо")) + '</h3>' : '') +
       '<ul class="storefront-combo-contents">' + config.fixed.map(option =>
         '<li>' + optionPhoto(option, view) + '<span>' + escape(label(option, view)) + '</span></li>').join('') +
       '</ul></div>' : '') +
       config.groups.map(group => groupControl(group, selection, view)).join('') +
-      (config.extras.length ? '<details class="storefront-combo-extras"' + (Object.keys(selection.extras).length ? ' open' : '') + '><summary>' +
+      (config.extras.length ? '<details class="storefront-combo-extras"' + ((view.extrasOpen ?? Boolean(Object.keys(selection.extras).length)) ? ' open' : '') + '><summary>' +
         escape(t("Дополнения")) + '</summary>' +
         config.extras.map(option => extraControl(option, selection.extras[option.id] || 0, view)).join('') +
         '</details>' : '') +
-      (view.customer ? '' : priceMarkup) + '<button type="button" class="primary" data-combo-submit></button>';
+      (view.customer && !view.inline ? '' : priceMarkup) + '<button type="button" class="primary" data-combo-submit></button>';
     const price = container.querySelector('[data-combo-price]');
     const button = container.querySelector('[data-combo-submit]');
     const steppers = [...container.querySelectorAll('.storefront-combo-stepper')].map(control => {
@@ -175,6 +175,7 @@
           .map(select => [select.dataset.comboExtra, Number(select.value)])),
       };
       currentQuote = quote(config,draft);
+      view.onSelection?.(draft);
       for (const {output, minus, plus, option} of steppers) {
         minus.disabled = Number(output.value) === 0;
         plus.disabled = !canAddExtra(option, currentQuote);
@@ -183,7 +184,7 @@
       const saving = currentQuote?.savingVnd > 0
         ? '<p class="storefront-combo-saving">' + escape(t("Выгода {amount}", {amount:money(currentQuote.savingVnd)})) + '</p>' : '';
       const total = currentQuote ? '<strong>' + escape(money(currentQuote.price_vnd)) + '</strong>' : '';
-      price.innerHTML = (view.customer ? total + saving : currentQuote ? summary(currentQuote,view) : '') +
+      price.innerHTML = (view.inline ? '' : view.customer ? total + saving : currentQuote ? summary(currentQuote,view) : '') +
          (available ? '' : '<p>' + escape(t("Товар недоступен")) + '</p>');
       button.disabled = !available;
       button.textContent = t(view.action || "В корзину") + (currentQuote ? ' · ' + money(currentQuote.price_vnd) : '');
