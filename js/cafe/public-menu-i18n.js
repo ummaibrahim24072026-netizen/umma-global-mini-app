@@ -329,6 +329,9 @@ Object.assign(copy,{
  'Вход для сотрудников':{en:'Staff sign-in',vi:'Đăng nhập cho nhân viên'}
 });
 const storefrontCopy={
+ 'Готовим кастрюлями на заказ':['Order by the pot','Nấu nguyên nồi theo yêu cầu','냄비 단위 주문 요리','整锅现做，接受预订','Topfgerichte auf Bestellung','Plats en marmite sur commande','ทำเป็นหม้อตามสั่ง','Masakan seperiuk atas tempahan','Masakan sepanci sesuai pesanan','نطبخ بالقدر حسب الطلب','Panelas por encomenda'],
+ 'Смотреть меню':['View menu','Xem thực đơn','메뉴 보기','查看菜单','Speisekarte ansehen','Voir le menu','ดูเมนู','Lihat menu','Lihat menu','عرض القائمة','Ver menu'],
+ 'от {amount}':['From {amount}','Từ {amount}','{amount}부터','{amount}起','Ab {amount}','Dès {amount}','เริ่มที่ {amount}','Dari {amount}','Mulai {amount}','ابتداءً من {amount}','A partir de {amount}'],
  'Домашняя кухня':['Home Cooking','Bếp nhà','가정식','家常菜','Hausmannskost','Cuisine maison','อาหารแบบโฮมเมด','Masakan Rumah','Masakan Rumahan','طبخ منزلي','Comida caseira'],
  'Ваш личный повар':['Your personal chef','Đầu bếp riêng của bạn','나만의 셰프','您的私人厨师','Ihr persönlicher Koch','Votre chef personnel','เชฟส่วนตัวของคุณ','Tukang masak peribadi anda','Koki pribadi Anda','طاهيك الخاص','Seu chef pessoal'],
  'Цена комбо':['Combo price','Giá combo','세트 가격','套餐价','Kombipreis','Prix du menu combo','ราคาชุดคอมโบ','Harga kombo','Harga paket','سعر الكومبو','Preço do combo'],

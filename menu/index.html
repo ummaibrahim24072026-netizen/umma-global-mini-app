@@ -6,7 +6,7 @@
 <link rel="manifest" href="umma-menu.webmanifest"><link rel="icon" href="logo/assets/umma-logo.png">
 <link rel="apple-touch-icon" sizes="180x180" href="logo/assets/umma-apple-touch-icon.png">
 <script src="js/cafe/menu-install.js?v=2"></script>
-<script src="js/cafe/public-menu-i18n.js?v=home-kitchen-1"></script>
+<script src="js/cafe/public-menu-i18n.js?v=compact-catalog-1"></script>
 <link rel="stylesheet" href="css/voice-order.css?v=palette-1"><link rel="stylesheet" href="css/brand.css?v=palette-2"><link rel="stylesheet" href="css/cafe-cards.css?v=2">
 <style>
 :root{font-family:Inter,system-ui,-apple-system,sans-serif;--gold:#c4a356;--umma-surface:linear-gradient(155deg,#fff 40%,var(--umma-brand-pale));--umma-shadow-card:0 8px 28px #163d3e0b;--umma-action:var(--umma-brand-primary);color:var(--umma-brand-ink);background:var(--umma-brand-canvas)}
@@ -555,13 +555,13 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 .public-cafe-menu :is(#menuHeading, .customer-heading h2[tabindex="-1"]):focus {
   outline: none;
 }
-</style><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/public-storefront.css?v=home-kitchen-1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"></head><body class="public-cafe-menu">
+</style><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/public-storefront.css?v=compact-catalog-1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"></head><body class="public-cafe-menu">
 <main id="cafePage">
 <header class="cafe-pinned-header" id="cafePinnedHeader">
 <div class="topbar">
  <div class="brand"><img src="logo/assets/umma-icon-192.png" alt="" width="42" height="42"><span>HALAL UMMA</span></div>
   <div class="topbar-actions">
-    <button id="shareMenu" class="plain-btn share-menu-button" type="button">
+    <button id="shareMenu" class="plain-btn share-menu-button" type="button" aria-label="Поделиться" data-i18n-label="Поделиться">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/></svg>
       <span data-i18n="Поделиться">Поделиться</span>
     </button>
@@ -599,26 +599,6 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
     </div>
   </div>
 </div>
-<section class="cafe-intro" id="cafeSpotlight" aria-label="UMMA Cafe" hidden>
-  <button type="button" class="cafe-spotlight-slide" aria-haspopup="dialog" hidden>
-    <span class="cafe-spotlight-copy">
-      <span class="cafe-spotlight-eyebrow"></span>
-      <strong></strong>
-      <span class="cafe-spotlight-meta">
-        <span class="cafe-spotlight-price"></span>
-        <span class="cafe-spotlight-detail"></span>
-      </span>
-      <span class="cafe-spotlight-cta"></span>
-    </span>
-    <img alt="" width="240" height="240" decoding="async" draggable="false" hidden>
-  </button>
-  <div class="cafe-spotlight-controls" hidden>
-    <div class="cafe-spotlight-dots"></div>
-    <button type="button" class="cafe-spotlight-pause">
-      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3h2v10H4zm6 0h2v10h-2z"/><path d="M5 2.5v11l8-5.5z"/></svg>
-    </button>
-  </div>
-</section>
 <section id="marketIntro" class="storefront-market-intro" aria-label="UMMA MARKET" hidden>
   <strong data-i18n="Продукты для дома">Продукты для дома</strong>
   <div class="storefront-market-art" aria-hidden="true">
@@ -648,14 +628,37 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
     <span><strong data-i18n="Для семьи">Для семьи</strong><small data-i18n="Подобрать блюда">Подобрать блюда</small></span>
     <img src="assets/menu-category-art/family.webp" alt="" decoding="async">
   </button>
-  <button type="button" class="cafe-category storefront-tile storefront-photo-tile storefront-home-kitchen" data-cafe-section="custom" aria-controls="products" aria-pressed="false">
+  <button type="button" class="cafe-category storefront-tile storefront-home-kitchen" data-cafe-section="custom" aria-controls="products" aria-pressed="false">
     <img src="assets/menu-category-art/home-kitchen.webp" alt="" decoding="async">
-    <strong data-i18n="Домашняя кухня">Домашняя кухня</strong>
-    <small data-i18n="Ваш личный повар">Ваш личный повар</small>
+    <span class="storefront-home-copy">
+      <strong data-i18n="Домашняя кухня">Домашняя кухня</strong>
+      <small data-i18n="Готовим кастрюлями на заказ">Готовим кастрюлями на заказ</small>
+    </span>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
   </button>
 </div>
 <div id="categories" class="cafe-menu-categories" role="group" aria-label="Категории меню" data-i18n-label="Категории меню"></div>
 <div id="products" class="cafe-products" aria-label="Меню кафе" data-i18n-label="Меню кафе"><div class="message" role="status" data-i18n="Загружаем меню…">Загружаем меню…</div></div>
+<section class="cafe-intro" id="cafeSpotlight" aria-label="UMMA Cafe" hidden>
+  <button type="button" class="cafe-spotlight-slide" aria-haspopup="dialog" hidden>
+    <span class="cafe-spotlight-copy">
+      <span class="cafe-spotlight-eyebrow"></span>
+      <strong></strong>
+      <span class="cafe-spotlight-meta">
+        <span class="cafe-spotlight-price"></span>
+        <span class="cafe-spotlight-detail"></span>
+      </span>
+      <span class="cafe-spotlight-cta"></span>
+    </span>
+    <img alt="" width="240" height="240" decoding="async" draggable="false" hidden>
+  </button>
+  <div class="cafe-spotlight-controls" hidden>
+    <div class="cafe-spotlight-dots"></div>
+    <button type="button" class="cafe-spotlight-pause">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3h2v10H4zm6 0h2v10h-2z"/><path d="M5 2.5v11l8-5.5z"/></svg>
+    </button>
+  </div>
+</section>
 <div id="marketSections" class="storefront-sections" role="group" aria-label="Каталог" data-i18n-label="Каталог" hidden></div>
 <div id="marketProducts" class="cafe-products" hidden></div>
 <section id="marketOpening" class="storefront-market-opening" hidden>
@@ -928,12 +931,12 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 <script>
 'use strict';
 const menuCategories = [
-    { id: "soups", label: "Супы", skus: ["SHURPA", "BORSCHT"] },
     { id: "mains", label: "Горячее", skus: ["PLOV", "MANTI", "CHICKEN-LEG-SALAD", "FRIED-EGGS"] },
     { id: "grill", label: "Шашлык", skus: ["GRILLED-CHICKEN-WINGS"] },
     { id: "salads", label: "Салаты", skus: ["SALAD", "OLIVIER", "VINAIGRETTE", "CRUNCHY-SALAD"] },
     { id: "bakery", label: "Выпечка", skus: ["FLATBREAD", "SAMSA", "SAMSA-CHICKEN", "CHEESE-KHACHAPURI"] },
     { id: "desserts", label: "Десерты", skus: ["CROISSANT", "BAKLAVA-ALMOND", "BAKLAVA-WALNUT", "DESSERT-PLOMBIR", "DESSERT-HONEY", "DESSERT-RED-VELVET", "DESSERT-CHOCOLATE", "DESSERT-NAPOLEON"] },
+    { id: "soups", label: "Супы", skus: ["SHURPA", "BORSCHT"] },
     { id: "drinks", label: "Напитки", skus: ["AYRAN", "AYRAN-500", "TURKISH-AYRAN-1000", "GREEN-TEA-900", "BLACK-TEA-LEMON-900", "BLACKBERRY-COMPOTE-500", "BLACKBERRY-COMPOTE-1000"] },
     { id: "sauces", label: "Соусы", skus: ["ADJIKA"] },
     { id: "other", label: "На каждый день", skus: [] }
@@ -991,10 +994,10 @@ try{
 }catch{}
 const locationId='e22788bd-4734-4b3a-911e-ba103d52617a';
 const storefrontSections=[
+ ['combo','Комбо'],
  ['breakfast','Завтраки'],
  ['lunch','Обеды'],
  ['dinner','Ужины'],
- ['combo','Комбо'],
  ['daily','На каждый день'],
  ['dish-day','Блюдо дня','m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z'],
  ['family','Для семьи','M17 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2m18 0v-2a4 4 0 0 0-3-4M6 8a4 4 0 1 0 8 0 4 4 0 1 0-8 0m11-4a4 4 0 0 1 0 8'],
@@ -1006,6 +1009,7 @@ const familySetRecipes=[
  ['На 2–3 человек',{PLOV:2,SALAD:1,FLATBREAD:1,'AYRAN-500':1}],
  ['На 4–5 человек',{PLOV:4,SALAD:2,FLATBREAD:2,'TURKISH-AYRAN-1000':1}]
 ];
+const featuredCafeSkus = ['PLOV', 'SAMSA', 'SALAD', 'AYRAN'];
 const preorderSkus=['PLOV','MANTI','GRILLED-CHICKEN-WINGS','SAMSA','SAMSA-CHICKEN'];
 const cartStorageKey='umma-menu-cart-v1:'+locationId;
 const comboDrafts=new Map();
@@ -1060,7 +1064,8 @@ function localDay(value){
 }
 function renderCafeSections(){
  const dishes=menuDishes();
- const active=storefrontSections.filter(([id])=>id==='combo'?publishedCombos().length:
+ const combos=publishedCombos();
+ const active=storefrontSections.filter(([id])=>id==='combo'?combos.length:
    sectionVisibility[id]&&dishes.some(row=>sectionIncludes(id,row)));
  if(!['all','custom'].includes(cafeSection)&&!active.some(([id])=>id===cafeSection)){
   cafeSection='all';
@@ -1082,16 +1087,19 @@ function renderCafeSections(){
  const visible=['family','custom'].includes(cafeSection)?[]:inCollection&&['breakfast','lunch','dinner'].includes(cafeSection)
   ?active.filter(([id])=>['breakfast','lunch','dinner'].includes(id)):active.filter(([id])=>id!=='family');
  host.hidden=!visible.length||!insideCafe;
+ const comboPrices=combos.filter(p=>stockLeft(p)>0 && Number(p.price_vnd)>0).map(p=>Number(p.price_vnd));
  host.innerHTML=visible.map(([id,label,icon])=>{
   const title=esc(t(label));
   const stackedPhoto=id==='breakfast'||id==='combo';
   const image='<img src="assets/menu-category-art/'+id+'.webp" alt="" decoding="async">';
-  const caption='<strong>'+title+'</strong>';
+  const detail=id==='combo'&&comboPrices.length
+   ?t('от {amount}',{amount:money(Math.min(...comboPrices))}):t('Смотреть меню');
+  const caption='<strong>'+title+'</strong>'+(stackedPhoto?'<small>'+esc(detail)+'</small>':'');
   const content=icon
    ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icon+'"/></svg>'+title
    : (stackedPhoto||id==='daily')?image+caption:caption+image;
   return '<button type="button" class="cafe-category storefront-tile'+
-   (stackedPhoto?' storefront-photo-tile':icon?'':id==='daily'?' storefront-daily-art':' cafe-category-illustrated')+
+   (stackedPhoto?' storefront-photo-tile storefront-feature-tile':icon?'':id==='daily'?' storefront-daily-art':' cafe-category-illustrated')+
    '" data-cafe-section="'+id+'" aria-controls="products" aria-pressed="'+(id===cafeSection)+'">'+content+'</button>';
  }).join('');
 }
@@ -1306,7 +1314,7 @@ function preorderCard(p,n){
  return '<div class="cafe-preorder-card"><strong>'+esc(t(today?'Будет готово сегодня к {time}':'Будет готово к {time}',{time}))+'</strong><small>'+esc(t('Порций для предзаказа: {count}',{count:num(stockLeft(p))}))+'</small>'+cardQuantity(p,n)+'</div>';
 }
 function dishPrice(p){return p.catalog_preview?esc(t('Цена уточняется')):money(p.price_vnd);}
-function card(p,future){const n=name(p),img=safeImage(p);return '<article class="cafe-product'+(qty(p.id)||future&&qty(future.id)?' cafe-product-selected':'')+(!img?' cafe-product-no-photo':'')+'" data-card="'+esc(p.id)+'">'+(img?'<button type="button" class="cafe-product-media" data-dish="'+esc(p.id)+'" aria-label="'+esc(n)+'" aria-haspopup="dialog" tabindex="-1"><img class="cafe-product-photo" src="'+esc(img)+'" alt="" loading="lazy" decoding="async"></button>':'<div class="cafe-product-placeholder" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 17h18M5 17a7 7 0 0 1 14 0M10 5h4M12 5v3M6 21h12"/></svg></div>')+'<h3><button type="button" class="dish-link" data-dish="'+esc(p.id)+'" aria-haspopup="dialog">'+esc(n)+'</button></h3><div class="cafe-product-top"><span class="cafe-product-weight">'+esc(weight(p))+'</span></div>'+stockSummary(p)+'<div class="cafe-product-bottom"><span class="cafe-product-price">'+dishPrice(p)+'</span>'+(!p.catalog_preview&&(stockLeft(p)>0||qty(p.id))?cardQuantity(p,n):'')+'</div>'+(future?preorderCard(future,n):'')+'</article>';}
+function card(p,future){const n=name(p),img=safeImage(p);return '<article class="cafe-product'+(qty(p.id)||future&&qty(future.id)?' cafe-product-selected':'')+(!img?' cafe-product-no-photo':'')+'" data-card="'+esc(p.id)+'">'+(img?'<button type="button" class="cafe-product-media" data-dish="'+esc(p.id)+'" aria-label="'+esc(n)+'" aria-haspopup="dialog" tabindex="-1"><img class="cafe-product-photo" src="'+esc(img)+'" alt="" loading="lazy" decoding="async"></button>':'<div class="cafe-product-placeholder" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 17h18M5 17a7 7 0 0 1 14 0M10 5h4M12 5v3M6 21h12"/></svg></div>')+'<h3><button type="button" class="dish-link" data-dish="'+esc(p.id)+'" aria-haspopup="dialog">'+esc(n)+'</button></h3><div class="cafe-product-top"><span class="cafe-product-weight">'+esc(weight(p))+'</span></div>'+(cafeSection!=='all'||future||stockLeft(p)===0?stockSummary(p):'')+'<div class="cafe-product-bottom"><span class="cafe-product-price">'+dishPrice(p)+'</span>'+(!p.catalog_preview&&(stockLeft(p)>0||qty(p.id))?cardQuantity(p,n):'')+'</div>'+(future?preorderCard(future,n):'')+'</article>';}
 let dishScrollY=0, readComboSelection, returnToComboCart=false;
 function showDish(p, focusSelector, replacedProductId=null, currentSelection=null){
   const custom=p.comboConfiguration&&configurable;
@@ -1404,9 +1412,8 @@ function renderCategories(){
  const cats=[{id:'all',label:I.language==='ru'?'Всё':'Все'},...menuCategories.filter(c=>c.id!=='other'&&dishes.some(p=>categoryFor(p)===c.id))];
  if(!cats.some(c=>c.id===category))category='all';
  $('categories').innerHTML=cats.map(c=>{
-   return '<button type="button" class="cafe-category storefront-tile cafe-category-illustrated"'+
-     ' data-category="'+c.id+'" aria-pressed="'+(category===c.id)+'" aria-controls="products"><strong>'+esc(t(c.label))+
-     '</strong><img src="assets/menu-category-art/'+c.id+'.webp" alt="" decoding="async"></button>';
+   return '<button type="button" class="cafe-category storefront-tile storefront-filter"'+
+     ' data-category="'+c.id+'" aria-pressed="'+(category===c.id)+'" aria-controls="products">'+esc(t(c.label))+'</button>';
  }).join('');
 }
 // Search tags for ingredients shown in the supplied catalogue photos or confirmed in the menu.
@@ -1611,12 +1618,18 @@ function renderProducts(){
  const renderCards=rows=>rows.map(({dish,batch})=>card(dish,displayBatch(dish,batch))).join('');
  const searchCombos=cafeSection==='all'&&terms.length&&combos.length
   ?'<h2 class="cafe-category-heading">'+esc(t('Комбо'))+'<span>'+num(combos.length)+'</span></h2><div class="storefront-combo-results">'+combos.map(comboCard).join('')+'</div>':'';
- const contents=cafeSection!=='all'
-  ?renderCards(cafeSection==='cooking'?visible.sort((a,b)=>Date.parse(a.batch.plannedReadyAt)-Date.parse(b.batch.plannedReadyAt)):visible)
-  :searchCombos+menuCategories.map(c=>{
-    const items=visible.filter(({dish})=>categoryFor(dish)===c.id);
-    return items.length?'<h2 class="cafe-category-heading">'+esc(t(c.label))+'<span>'+num(items.length)+'</span></h2>'+renderCards(items):'';
-  }).join('');
+ if(cafeSection==='all'&&category==='all'&&!terms.length){
+  const hasSamsa=visible.some(({dish})=>cafeSku(dish)==='SAMSA'&&stockLeft(dish)>0);
+  const rank=({dish})=>{
+   const sku=cafeSku(dish);
+   const position=featuredCafeSkus.indexOf(sku==='SAMSA-CHICKEN'&&!hasSamsa?'SAMSA':sku);
+   return stockLeft(dish)>0&&position!==-1?position:featuredCafeSkus.length;
+  };
+  visible.sort((a,b)=>rank(a)-rank(b));
+ }else if(cafeSection==='cooking'){
+  visible.sort((a,b)=>Date.parse(a.batch.plannedReadyAt)-Date.parse(b.batch.plannedReadyAt));
+ }
+ const contents=searchCombos+renderCards(visible);
  const familySets=cafeSection==='family'&&!terms.length?renderFamilySets():'';
  $('products').innerHTML=familySets+(contents||'<div class="message"><p>'+esc(t('Ничего не найдено'))+'</p><button type="button" class="plain-btn" id="reset">'+esc(t('Показать всё меню'))+'</button></div>');
  lock();
