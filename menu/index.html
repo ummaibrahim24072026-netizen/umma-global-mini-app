@@ -1048,6 +1048,9 @@ function sectionIncludes(section,{dish,batch}){
  if(section==='cooking')return orderableFuture(batch)&&localDay(batch.plannedReadyAt)===localDay(Date.now());
  if(section==='daily'&&categoryFor(dish)==='other'&&(dish.catalog_preview||stockLeft(dish)>0))return true;
  const placement=sectionPlacement(section,dish);
+ if(section==='breakfast'){
+  return Boolean(placement)||(dish.catalog_preview&&cafeSku(dish)?.startsWith('BREAKFAST-'));
+ }
  if(!placement)return false;
  const available=stockLeft(dish)>0&&(section!=='daily'||dish.stockManaged);
  return available||placement.allowPreorder===true&&orderableFuture(batch);
