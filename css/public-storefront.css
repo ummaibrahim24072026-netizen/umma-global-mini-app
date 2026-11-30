@@ -590,13 +590,14 @@
   height: 42px;
 }
 
-.public-cafe-menu #cafePage .storefront-combo-tile {
+.public-cafe-menu #cafePage .storefront-photo-tile {
+  align-content: start;
   gap: 4px;
   padding: 5px 4px 7px;
   font-size: .875rem;
 }
 
-.public-cafe-menu #cafePage .storefront-combo-tile img {
+.public-cafe-menu #cafePage .storefront-photo-tile img {
   inline-size: min(100%, 117px);
   block-size: auto;
   aspect-ratio: 3 / 2;

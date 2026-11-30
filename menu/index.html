@@ -555,7 +555,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 .public-cafe-menu :is(#menuHeading, .customer-heading h2[tabindex="-1"]):focus {
   outline: none;
 }
-</style><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/public-storefront.css?v=combo-tile-1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"></head><body class="public-cafe-menu">
+</style><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/public-storefront.css?v=photo-tiles-1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"></head><body class="public-cafe-menu">
 <main id="cafePage">
 <header class="cafe-pinned-header" id="cafePinnedHeader">
 <div class="topbar">
@@ -1083,14 +1083,14 @@ function renderCafeSections(){
  host.hidden=!visible.length||!insideCafe;
  host.innerHTML=visible.map(([id,label,icon])=>{
   const title=esc(t(label));
-  if(id==='combo')return '<button type="button" class="cafe-category storefront-tile storefront-combo-tile"'+
-   ' data-cafe-section="combo" aria-controls="products" aria-pressed="'+(id===cafeSection)+'">'+
-   '<img src="assets/menu-category-art/combo.webp" width="480" height="320" alt="" decoding="async"><strong>'+title+'</strong></button>';
+  const stackedPhoto=id==='breakfast'||id==='combo';
+  const image='<img src="assets/menu-category-art/'+id+'.webp" alt="" decoding="async">';
+  const caption='<strong>'+title+'</strong>';
   const content=icon
    ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icon+'"/></svg>'+title
-   : (id==='daily'?'<img src="assets/menu-category-art/daily.webp" alt="" decoding="async"><strong>'+title+'</strong>'
-     :'<strong>'+title+'</strong><img src="assets/menu-category-art/'+id+'.webp" alt="" decoding="async">');
-  return '<button type="button" class="cafe-category storefront-tile'+(icon?'':id==='daily'?' storefront-daily-art':' cafe-category-illustrated')+
+   : (stackedPhoto||id==='daily')?image+caption:caption+image;
+  return '<button type="button" class="cafe-category storefront-tile'+
+   (stackedPhoto?' storefront-photo-tile':icon?'':id==='daily'?' storefront-daily-art':' cafe-category-illustrated')+
    '" data-cafe-section="'+id+'" aria-controls="products" aria-pressed="'+(id===cafeSection)+'">'+content+'</button>';
  }).join('');
 }
