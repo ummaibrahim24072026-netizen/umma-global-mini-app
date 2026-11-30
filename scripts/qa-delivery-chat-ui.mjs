@@ -109,13 +109,31 @@ try{
  w.fetch=async(url,options)=>{
   const body=JSON.parse(options.body);
   if(body.action==='courierInbox')return {ok:true,json:async()=>({ok:true,threads:[
-   {id:order,orderNumber:7,archived:true,lastMessage:{kind:'text',text:'Сохранённое сообщение',at:checkedAt},unread:1}
+   {id:order,orderNumber:7,archived:true,lastMessage:{kind:'text',text:'Сохранённое сообщение',at:checkedAt},unread:1},
+   {id:randomUUID(),orderNumber:393,archived:false,lastMessage:{kind:'text',text:'Подъезд 2',at:checkedAt},unread:2}
   ]})};
   return oldFetch(url,options);
  };
  opener.dataset.courierChatInbox='';opener.click();await tick();
- const saved=d.querySelector('.delivery-inbox-dialog .delivery-saved-chats');
+ const inbox=d.querySelector('.delivery-inbox-dialog');
+ const saved=inbox.querySelector('.delivery-saved-chats');
+ const findOrder=value=>{
+  const search=inbox.querySelector('input[type=search]');
+  search.value=value;search.dispatchEvent(new w.Event('input'));
+ };
+ assert.equal(d.activeElement,inbox.querySelector('h2'));
  assert.match(saved.textContent,/Сохранённые.*Сохранённое сообщение/);
+ assert.equal(saved.open,false);
+ findOrder('№7');
+ assert.equal(saved.open,true,'search reveals matches in the saved chats');
+ assert.equal(inbox.querySelector('.delivery-inbox-content > .delivery-thread-list').children.length,0);
+ findOrder('393');
+ assert.equal(saved.hidden,true);
+ assert.match(inbox.querySelector('.delivery-inbox-content > .delivery-thread-list').textContent,/№393.*Подъезд 2/);
+ findOrder('555');
+ assert.match(inbox.querySelector('.delivery-inbox-feedback').textContent,/не найдены/);
+ findOrder('');
+ assert.equal(saved.open,false,'clearing search restores the archive state');
  saved.open=true;
  saved.querySelector('button').click();await tick();
  assert.equal(d.querySelector('.chat-compose').hidden,true);

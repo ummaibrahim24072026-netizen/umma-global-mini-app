@@ -14,9 +14,9 @@
  }
  function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=t(text);if(cls)e.className=cls;return e;}
  const chatWords={
-  ru:{archive:'Сохранённые',locked:'Сохранённый чат · только чтение',until:'Можно писать до {time}',empty:'Нет активных чатов',noMessages:'Сообщений пока нет',photo:'Фото',video:'Видео',voice:'Голосовое сообщение',courier:'Курьер',customer:'Клиент',order:'Заказ №',messages:'Сообщения',loadError:'Не удалось загрузить чаты. Повторяем подключение…'},
-  en:{archive:'Saved chats',locked:'Saved chat · read only',until:'You can send messages until {time}',empty:'No active chats',noMessages:'No messages yet',photo:'Photo',video:'Video',voice:'Voice message',courier:'Courier',customer:'Customer',order:'Order #',messages:'Messages',loadError:'Could not load chats. Reconnecting…'},
-  vi:{archive:'Đã lưu',locked:'Cuộc trò chuyện đã lưu · chỉ đọc',until:'Có thể nhắn tin đến {time}',empty:'Không có cuộc trò chuyện đang mở',noMessages:'Chưa có tin nhắn',photo:'Ảnh',video:'Video',voice:'Tin nhắn thoại',courier:'Tài xế',customer:'Khách hàng',order:'Đơn #',messages:'Tin nhắn',loadError:'Không tải được cuộc trò chuyện. Đang kết nối lại…'}
+  ru:{archive:'Сохранённые',locked:'Сохранённый чат · только чтение',until:'Можно писать до {time}',empty:'Нет активных чатов',noMessages:'Сообщений пока нет',photo:'Фото',video:'Видео',voice:'Голосовое сообщение',courier:'Курьер',customer:'Клиент',order:'Заказ №',messages:'Сообщения',searchOrders:'Поиск по номеру заказа',noMatches:'Чаты по этому номеру не найдены',loadError:'Не удалось загрузить чаты. Повторяем подключение…'},
+  en:{archive:'Saved chats',locked:'Saved chat · read only',until:'You can send messages until {time}',empty:'No active chats',noMessages:'No messages yet',photo:'Photo',video:'Video',voice:'Voice message',courier:'Courier',customer:'Customer',order:'Order #',messages:'Messages',searchOrders:'Search by order number',noMatches:'No matching chats',loadError:'Could not load chats. Reconnecting…'},
+  vi:{archive:'Đã lưu',locked:'Cuộc trò chuyện đã lưu · chỉ đọc',until:'Có thể nhắn tin đến {time}',empty:'Không có cuộc trò chuyện đang mở',noMessages:'Chưa có tin nhắn',photo:'Ảnh',video:'Video',voice:'Tin nhắn thoại',courier:'Tài xế',customer:'Khách hàng',order:'Đơn #',messages:'Tin nhắn',searchOrders:'Tìm theo mã đơn',noMatches:'Không tìm thấy cuộc trò chuyện',loadError:'Không tải được cuộc trò chuyện. Đang kết nối lại…'}
  };
  const words=()=>chatWords[language()]||chatWords.en;
  const remaining=state=>Date.parse(state?.closesAt)-Date.parse(state?.checkedAt);
@@ -53,7 +53,7 @@
   const details=el('details',null,'delivery-saved-chats'),summary=el('summary'),label=el('span'),count=el('small');
   const list=el('div',null,'delivery-thread-list');
   summary.append(label,count);details.append(summary,list);container.append(details);
-  return {list,update(total,unread){
+  return {details,list,update(total,unread){
    label.textContent=words().archive;
    count.textContent=String(unread||total);
    count.classList.toggle('has-unread',Boolean(unread));
@@ -438,18 +438,39 @@
   const dialog=el('dialog',null,'delivery-inbox-dialog');
   dialog.dir=language()==='ar'?'rtl':'ltr';
   dialog.setAttribute('aria-label',words().messages);
-  const header=el('header'),back=el('button'),title=el('h2');
-  back.type='button';back.textContent='←';back.setAttribute('aria-label',t('Назад'));
-  title.textContent=words().messages;header.append(back,title);
+  const header=el('header',null,'delivery-inbox-header');
+  const toolbar=el('div',null,'delivery-inbox-toolbar');
+  const back=el('button',null,'delivery-inbox-back'),title=el('h2');
+  back.type='button';back.setAttribute('aria-label',t('Назад'));
+  back.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m7 7-7-7 7-7"/></svg>';
+  title.textContent=words().messages;title.tabIndex=-1;title.autofocus=true;
+  toolbar.append(back,title);
+  const search=el('input');search.type='search';search.inputMode='numeric';
+  search.placeholder=words().searchOrders;search.setAttribute('aria-label',words().searchOrders);
+  const searchBar=el('div',null,'delivery-inbox-search');searchBar.append(search);
+  header.append(toolbar,searchBar);
   const content=el('div',null,'delivery-inbox-content'),active=el('div',null,'delivery-thread-list');
   const feedback=el('p',null,'delivery-inbox-feedback');feedback.setAttribute('role','status');
   const archive=archivePanel(content),rows=new Map();
   content.append(active,feedback);
   let threads=[],loading=false,loaded=false,failed=false;
+  let previousQuery='',archiveWasOpen=false;
   function render(){
+   const query=search.value.trim().replace(/^(?:№|#)\s*/, '');
    let saved=0,unread=0,openCount=0;
+   const queryChanged=query!==previousQuery;
+   const archiveWasHidden=archive.details.hidden;
+   if(queryChanged){
+    if(!previousQuery)archiveWasOpen=archive.details.open;
+    else if(!query)archive.details.open=archiveWasOpen;
+    previousQuery=query;
+   }
    for(const order of threads){
     let row=rows.get(order.id);
+    if(query&&!String(order.orderNumber).includes(query)){
+     row?.button.remove();
+     continue;
+    }
     if(!row){row=chatRow(button=>open(order.id,button));rows.set(order.id,row);}
     row.update(order,'customer');
     const archived=order.archived||Date.now()>=order.deadline;
@@ -459,9 +480,12 @@
     if(archived)unread+=order.unread;
    }
    archive.update(saved,unread);
-   feedback.textContent=failed?words().loadError:!loaded?t('Загружаем чат…'):openCount?'':words().empty;
+   if(query&&saved&&(queryChanged||archiveWasHidden))archive.details.open=true;
+   feedback.textContent=failed?words().loadError:!loaded?t('Загружаем чат…'):
+    query?(openCount||saved?'':words().noMatches):openCount?'':words().empty;
    feedback.hidden=!feedback.textContent;
   }
+  search.addEventListener('input',render);
   async function refresh(){
    if(loading||document.hidden||view||!dialog.open)return;
    loading=true;
@@ -480,7 +504,7 @@
    clearInterval(timer);window.removeEventListener('umma:delivery-chat-close',refresh);
    dialog.remove();opener.focus();
   },{once:true});
-  dialog.append(header,content);document.body.append(dialog);dialog.showModal();back.focus();
+  dialog.append(header,content);document.body.append(dialog);dialog.showModal();title.focus({preventScroll:true});
   window.addEventListener('umma:delivery-chat-close',refresh);
   render();void refresh();
  }
