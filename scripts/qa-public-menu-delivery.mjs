@@ -15,6 +15,7 @@ const cafe={id:'e22788bd-4734-4b3a-911e-ba103d52617a',latitude:12.28,longitude:1
 const tick=()=>new Promise(r=>setTimeout(r,25));
 {
  const method='qr';
+ const mapActions=[];
  const payment=paymentFor({id:'a',order_number:321,total_vnd:120000,location_id:cafe.id,payment_method:'qr',payment_status:'pending',status:'pending',currency:'VND'});
  let calls=[],lost=true,gps,receipt,deliveryState='waiting_courier';
  const dom=new JSDOM(html,{url:'https://example.com/umma-global-mini-app/menu/',runScripts:'dangerously',pretendToBeVisual:true,beforeParse(w){
@@ -22,7 +23,7 @@ const tick=()=>new Promise(r=>setTimeout(r,25));
   w.HTMLDialogElement.prototype.show=w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;};
   w.HTMLCanvasElement.prototype.getContext=()=>({fillRect(){},set fillStyle(v){}});w.HTMLCanvasElement.prototype.toDataURL=()=> 'data:image/png;base64,AA==';
   w.eval(read('js/cafe/public-menu-i18n.js'));w.eval(read('js/vendor/qrcode-generator.js'));w.eval(read('js/maps/delivery-zone.js'));w.eval(read('js/cafe/public-menu-extras.js'));
-  w.L={map:()=>({setView(){return this;},fitBounds(){},on(){},invalidateSize(){}}),polygon:()=>({addTo(){}}),marker:()=>({addTo(){return this;},setLatLng(){},remove(){}})};w.UmmaMaps={basemap(map,element,callback,options){assert.equal(options.blueWater,true);callback('Включена запасная карта.');}};
+  w.L={map:()=>({setView(center,zoom,options){mapActions.push({center:[...center],zoom,options});return this;},fitBounds(){},on(){},invalidateSize(options){mapActions.push({invalidate:true,options});}}),polygon:()=>({addTo(){}}),marker:()=>({addTo(){return this;},setLatLng(){},remove(){}})};w.UmmaMaps={basemap(map,element,callback,options){assert.equal(options.blueWater,true);callback('Включена запасная карта.');}};
   Object.defineProperty(w.navigator,'geolocation',{value:{getCurrentPosition(fn){gps=fn;}}});
   w.fetch=async(url,o)=>{
    if(url.includes('paymentOptions'))return new Response(JSON.stringify({ok:true,sber:true,kaspi:true,usdtRate:null}));
@@ -112,7 +113,27 @@ const tick=()=>new Promise(r=>setTimeout(r,25));
  d.querySelector('[name=paymentMethod][value=qr]').click();
  const submit=()=>d.getElementById('form').dispatchEvent(new w.Event('submit',{cancelable:true}));submit();await tick();assert.equal(calls.length,0,'point required');
  d.getElementById('deliveryLocate').click();gps({coords:{latitude:21,longitude:105}});submit();await tick();assert.equal(calls.length,0,'outside zone blocked');
- d.getElementById('deliveryAddress').value='';d.getElementById('deliveryLocate').click();gps({coords:{latitude:12.28,longitude:109.20}});assert.equal(d.getElementById('deliveryAddress').value,'12.280000, 109.200000');d.getElementById('deliveryAddress').value+=' · apartment 123';d.getElementById('deliveryAddress').dispatchEvent(new w.Event('input'));d.getElementById('deliveryLocate').click();gps({coords:{latitude:12.281,longitude:109.201}});assert.equal(d.getElementById('deliveryAddress').value,'12.280000, 109.200000 · apartment 123');d.getElementById('deliveryAddress').value='';d.getElementById('deliveryLocate').click();gps({coords:{latitude:12.28,longitude:109.20}});submit();await tick();assert.equal(calls.length,1);assert.equal(d.getElementById('customerFields').disabled,true);const saved=JSON.parse(w.sessionStorage.getItem('umma-menu-pending'));assert.equal(saved.requestKey,calls[0].requestKey);
+ const scroller=d.querySelector('.checkout-form-scroll'),mapCanvas=d.getElementById('deliveryMap');
+ Object.defineProperties(scroller,{clientHeight:{value:300,configurable:true},scrollHeight:{value:1300}});
+ scroller.getBoundingClientRect=()=>({top:120,bottom:420,height:300});
+ mapCanvas.getBoundingClientRect=()=>({top:320-scroller.scrollTop,bottom:640-scroller.scrollTop,height:320});
+ d.getElementById('deliveryAddress').value='';d.getElementById('deliveryLocate').click();gps({coords:{latitude:12.28,longitude:109.20}});
+ assert.equal(scroller.scrollTop,210,'the map center is revealed above the pinned payment footer');
+ assert.deepEqual(mapActions.at(-1).center,[12.28,109.2]);
+ assert.equal(mapActions.at(-1).zoom,17);
+ assert.equal(mapActions.at(-1).options.animate,false);
+ assert.equal(mapActions.at(-2).options.pan,false);
+ assert.equal(d.getElementById('checkout').scrollTop,0,'only the fields scroll');
+ assert.equal(d.getElementById('deliveryAddress').value,'12.280000, 109.200000');
+ // A short checkout can scroll the whole form, including the payment footer.
+ const form=d.getElementById('form');
+ Object.defineProperties(scroller,{clientHeight:{value:1300}});
+ Object.defineProperty(form,'clientHeight',{value:210});
+ form.getBoundingClientRect=()=>({top:100,bottom:310,height:210});
+ mapCanvas.getBoundingClientRect=()=>({top:300-form.scrollTop,bottom:620-form.scrollTop,height:320});
+ d.getElementById('deliveryLocate').click();gps({coords:{latitude:12.28,longitude:109.20}});
+ assert.equal(form.scrollTop,255,'the map is centered in the short form viewport');
+d.getElementById('deliveryAddress').value+=' · apartment 123';d.getElementById('deliveryAddress').dispatchEvent(new w.Event('input'));d.getElementById('deliveryLocate').click();gps({coords:{latitude:12.281,longitude:109.201}});assert.equal(d.getElementById('deliveryAddress').value,'12.280000, 109.200000 · apartment 123');d.getElementById('deliveryAddress').value='';d.getElementById('deliveryLocate').click();gps({coords:{latitude:12.28,longitude:109.20}});submit();await tick();assert.equal(calls.length,1);assert.equal(d.getElementById('customerFields').disabled,true);const saved=JSON.parse(w.sessionStorage.getItem('umma-menu-pending'));assert.equal(saved.requestKey,calls[0].requestKey);
  submit();await tick();const created=calls.filter(b=>b.action==='create');assert.equal(created.length,2);assert.equal(created[0].requestKey,created[1].requestKey);assert.equal(created[1].orderType,'delivery');assert.equal(created[1].paymentMethod,method);assert.equal(created[1].requestedCashVnd,undefined);assert.equal(created[1].latitude,12.28);assert.equal(created[1].name,undefined);assert.equal(created[1].phone,'+84901234567');
  assert.equal(d.getElementById('success').hidden,false);assert.equal(w.sessionStorage.getItem('umma-menu-pending'),null);receipt=JSON.parse(w.sessionStorage.getItem('umma-menu-receipt'));assert.equal(receipt.trackingToken,'a'.repeat(64));assert.equal(receipt.orderType,'delivery');assert.equal(receipt.payment.amount,120000);assert.equal(receipt.deliveryFeeVnd,30000);
  const tracking=d.getElementById('receiptTracking');

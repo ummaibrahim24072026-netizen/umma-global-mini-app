@@ -80,7 +80,7 @@ function openMap(){
  if(!isDelivery())return;
  const canvas=$('deliveryMap'),button=$('deliveryMapOpen');
  if(map){canvas.hidden=false;map.invalidateSize();return;}
- if(opening)return;
+ if(opening)return opening;
  if(!cafe?.delivery_zone){button.hidden=false;if(statusKey===choosePoint)text(mapUnavailable);return;}
  button.hidden=true;
  opening=(async()=>{
@@ -101,6 +101,23 @@ function openMap(){
    if(statusKey===choosePoint)text(mapUnavailable);
   }finally{opening=null;}
  })();
+ return opening;
+}
+function showLocatedPoint(){
+ const checkout=$('checkout');
+ if(!map||!checkout?.open||checkout.dataset.stage!=='checkout')return;
+ const canvas=$('deliveryMap');
+ const fields=canvas.closest('.checkout-form-scroll');
+ // On short screens the entire form can scroll instead of the fields above the total.
+ const scroller=fields.scrollHeight>fields.clientHeight?fields:$('form');
+ const top=scroller.getBoundingClientRect().top+scroller.clientTop;
+ const height=scroller.clientHeight;
+ const bounds=canvas.getBoundingClientRect();
+ if(height&&(bounds.top<top||bounds.bottom>top+height)){
+  scroller.scrollTop+=bounds.top+bounds.height/2-top-height/2;
+ }
+ map.invalidateSize({pan:false});
+ map.setView([point.latitude,point.longitude],17,{animate:false});
 }
 $('deliveryMapOpen').onclick=openMap;
 $('deliveryLocate').onclick=()=>{
@@ -112,7 +129,12 @@ $('deliveryLocate').onclick=()=>{
   if(version!==generation||!isDelivery()||$('customerFields').disabled)return;
   if(!cafe?.delivery_zone){text(locateFailed);return;}
   select({lat:p.coords.latitude,lng:p.coords.longitude});
-  if(point&&map)map.setView([point.latitude,point.longitude],17);
+  if(!point)return;
+  const reveal=()=>{
+   if(version===generation&&isDelivery()&&!$('customerFields').disabled)showLocatedPoint();
+  };
+  if(map)reveal();
+  else openMap()?.then(reveal);
  },()=>{if(version===generation)text(locateFailed);},{enableHighAccuracy:true,timeout:12000,maximumAge:0});
 };
 function mode(){
