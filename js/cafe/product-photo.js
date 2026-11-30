@@ -7,7 +7,7 @@
     ["UMMA-CAFE-MANTI", "logo/assets/menu/manti.png"],
     ["UMMA-CAFE-SALAD", "logo/assets/menu/salad.png"],
     ["UMMA-CAFE-AYRAN", "logo/assets/menu/ayran-300.png"],
-    ["UMMA-CAFE-SAMSA", "logo/assets/menu/samsa-white.webp"],
+    ["UMMA-CAFE-SAMSA", "logo/assets/menu/samsa-lamb-white-sesame.jpg"],
     ["UMMA-CAFE-SAMSA-CHICKEN", "logo/assets/menu/samsa-white.webp"]
   ]);
 
