@@ -79,32 +79,63 @@
        '</strong></div>' : '') + '</div>';
   }
 
+  function optionPhoto(option, view) {
+    const photo = view.photo?.(option);
+    if (!photo) return '';
+    const crop = photo.crop ? ' storefront-combo-thumb-' + view.escape(photo.crop) : '';
+    return '<span class="storefront-combo-thumb' + crop + '"><img src="' +
+      view.escape(photo.src) + '" alt="" loading="lazy" decoding="async"></span>';
+  }
+
+  function groupControl(group, selection, view) {
+    const {escape, t, money} = view;
+    const heading = escape(t(groupLabels[group.kind]));
+    const groupId = escape(group.id);
+    const options = group.options.map(option => {
+      const id = escape(option.id);
+      const disabled = hasStock(option) ? '' : ' disabled';
+      const selected = selection.choices[group.id] === option.id;
+      const surcharge = Number(option.surchargeVnd || 0);
+      const caption = escape(label(option, view) + (surcharge ? ' +' + money(surcharge) : ''));
+      if (!view.customer) {
+        return '<option value="' + id + '"' + disabled + (selected ? ' selected' : '') + '>' + caption + '</option>';
+      }
+      return '<label class="storefront-combo-choice"><input type="radio" name="combo-' + groupId +
+        '" data-combo-choice="' + groupId + '" value="' + id + '"' + disabled + (selected ? ' checked' : '') + '>' +
+        optionPhoto(option, view) + '<span>' + caption + '</span></label>';
+    }).join('');
+    return view.customer
+      ? '<fieldset class="storefront-combo-choices"><legend>' + heading + '</legend>' + options + '</fieldset>'
+      : '<p class="storefront-combo-field"><label>' + heading +
+        ' <select data-combo-choice="' + groupId + '">' + options + '</select></label></p>';
+  }
+
   function mount(container, config, selection, view, save) {
     const {escape, t, money} = view;
-    container.innerHTML = (config.fixed.length ? '<div class="storefront-combo-included">' +
+    const priceMarkup = '<div data-combo-price aria-live="polite"></div>';
+    container.innerHTML = (view.customer ? priceMarkup : '') +
+      (config.fixed.length ? '<div class="storefront-combo-included">' +
       (view.customer ? '<h3>' + escape(t("В составе комбо")) + '</h3>' : '') +
-      '<ul class="storefront-combo-contents">' + config.fixed.map(option => '<li>' + escape(label(option, view)) + '</li>').join('') + '</ul></div>' : '') +
-      config.groups.map(group => '<p class="storefront-combo-field"><label>' + escape(t(groupLabels[group.kind])) +
-        ' <select data-combo-choice="' + escape(group.id) + '">' + group.options.map(option => {
-          const surcharge = Number(option.surchargeVnd || 0);
-          return '<option value="' + escape(option.id) + '"' + (hasStock(option) ? '' : ' disabled') +
-            (selection.choices[group.id] === option.id ? ' selected' : '') + '>' + escape(label(option, view) +
-             (surcharge ? ' +' + money(surcharge) : '')) + '</option>';
-        }).join('') + '</select></label></p>').join('') +
+      '<ul class="storefront-combo-contents">' + config.fixed.map(option =>
+        '<li>' + optionPhoto(option, view) + '<span>' + escape(label(option, view)) + '</span></li>').join('') +
+      '</ul></div>' : '') +
+      config.groups.map(group => groupControl(group, selection, view)).join('') +
       (config.extras.length ? '<details class="storefront-combo-extras"' + (Object.keys(selection.extras).length ? ' open' : '') + '><summary>' +
         escape(t("Дополнения")) + '</summary>' + config.extras.map(option =>
-          '<p class="storefront-combo-field"><label>' + escape(label(option, view) + ' +' + money(option.surchargeVnd)) +
+          '<p class="storefront-combo-field"><label><span class="storefront-combo-extra-label">' +
+          optionPhoto(option, view) + '<span>' + escape(label(option, view) + ' +' + money(option.surchargeVnd)) + '</span></span>' +
           ' <select data-combo-extra="' + escape(option.id) + '"' + (hasStock(option) ? '' : ' disabled') + '>' +
           Array.from({length:(option.maxQuantity || 1) + 1}, (_, quantity) =>
            '<option value="' + quantity + '"' + ((selection.extras[option.id] || 0) === quantity ? ' selected' : '') +
             '>' + escape(view.number(quantity)) + '</option>').join('') + '</select></label></p>').join('') + '</details>' : '') +
-      '<div data-combo-price aria-live="polite"></div><button type="button" class="primary" data-combo-submit></button>';
+      (view.customer ? '' : priceMarkup) + '<button type="button" class="primary" data-combo-submit></button>';
     const price = container.querySelector('[data-combo-price]');
     const button = container.querySelector('[data-combo-submit]');
     let draft, currentQuote;
     function update() {
       draft = {
-        choices:Object.fromEntries([...container.querySelectorAll('[data-combo-choice]')].map(select => [select.dataset.comboChoice, select.value])),
+        choices:Object.fromEntries([...container.querySelectorAll('select[data-combo-choice], input[data-combo-choice]:checked')]
+          .map(input => [input.dataset.comboChoice, input.value])),
         extras:Object.fromEntries([...container.querySelectorAll('[data-combo-extra]')].filter(select => Number(select.value))
           .map(select => [select.dataset.comboExtra, Number(select.value)])),
       };
@@ -112,7 +143,8 @@
       const available = currentQuote?.available > 0;
       const saving = currentQuote?.savingVnd > 0
         ? '<p class="storefront-combo-saving">' + escape(t("Выгода {amount}", {amount:money(currentQuote.savingVnd)})) + '</p>' : '';
-      price.innerHTML = (view.customer ? saving : currentQuote ? summary(currentQuote,view) : '') +
+      const total = currentQuote ? '<strong>' + escape(money(currentQuote.price_vnd)) + '</strong>' : '';
+      price.innerHTML = (view.customer ? total + saving : currentQuote ? summary(currentQuote,view) : '') +
          (available ? '' : '<p>' + escape(t("Товар недоступен")) + '</p>');
       button.disabled = !available;
       button.textContent = t(view.action || "В корзину") + (currentQuote ? ' · ' + money(currentQuote.price_vnd) : '');

@@ -869,6 +869,113 @@
   font-size: .95rem;
 }
 
+.public-cafe-menu #comboConfigurator .storefront-combo-contents {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.public-cafe-menu #comboConfigurator .storefront-combo-contents li,
+.public-cafe-menu .storefront-combo-choice,
+.public-cafe-menu .storefront-combo-extra-label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.public-cafe-menu .storefront-combo-thumb {
+  position: relative;
+  flex: 0 0 46px;
+  height: 46px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: white;
+}
+
+.public-cafe-menu .storefront-combo-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* These menu items use close-ups from the published combo photo. */
+.public-cafe-menu .storefront-combo-thumb-herb-ayran img,
+.public-cafe-menu .storefront-combo-thumb-garlic-sauce img {
+  position: absolute;
+  width: auto;
+  max-width: none;
+}
+
+.public-cafe-menu .storefront-combo-thumb-herb-ayran img {
+  height: 96px;
+  inset: -2px auto auto -98px;
+}
+
+.public-cafe-menu .storefront-combo-thumb-garlic-sauce img {
+  height: 192px;
+  inset: -95px auto auto -85px;
+}
+
+.public-cafe-menu .storefront-combo-choices {
+  display: grid;
+  gap: 6px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.public-cafe-menu .storefront-combo-choices legend {
+  margin-block-end: 6px;
+  padding: 0;
+  font-size: .95rem;
+  font-weight: 700;
+}
+
+.public-cafe-menu .storefront-combo-choice {
+  min-height: 50px;
+  padding: 4px 8px;
+  border: 1px solid var(--umma-brand-line);
+  border-radius: 10px;
+  background: white;
+  cursor: pointer;
+}
+
+.public-cafe-menu .storefront-combo-choice:has(input:checked) {
+  border-color: var(--umma-brand-primary);
+  background: var(--umma-brand-canvas);
+}
+
+.public-cafe-menu .storefront-combo-choice:has(input:disabled) {
+  color: var(--umma-brand-muted, #5d7374);
+  cursor: default;
+}
+
+.public-cafe-menu .storefront-combo-choice input {
+  order: 1;
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  margin-inline-start: auto;
+  accent-color: var(--umma-brand-primary);
+}
+
+.public-cafe-menu #comboConfigurator [data-combo-price] {
+  display: grid;
+  gap: 6px;
+}
+
+.public-cafe-menu #comboConfigurator [data-combo-price] > strong {
+  font-size: 1.25rem;
+  color: var(--umma-brand-ink);
+}
+
 .public-cafe-menu .storefront-combo-field {
   margin: 0;
 }

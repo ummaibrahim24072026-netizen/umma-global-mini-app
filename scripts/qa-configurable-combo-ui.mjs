@@ -11,7 +11,11 @@ const thirdId = '66666666-6666-4666-8666-666666666666';
 const option = (id,productId,name,amount,unit,priceVnd,surchargeVnd=0,availablePortions=10) =>
  ({id,productId,name_ru:name,name_en:name,name_vi:name,amount,unit,priceVnd,surchargeVnd,portions:1,availablePortions});
 const dish = {id:dishId,sku:'UMMA-CAFE-PLOV',name_ru:'Плов',name_en:'Plov',name_vi:'Cơm plov',price_vnd:60000,stockManaged:true,available:10};
-const combo = {id,sku:'UMMA-COMBO-'+id,name_ru:'COMBO №1',name_en:'COMBO №1',name_vi:'COMBO №1',price_vnd:80000,stockManaged:true,
+const drinks = [
+ {id:drinkId,image_url:'assets/regular.webp'},
+ {id:thirdId,image_url:'assets/large.webp'},
+];
+const combo = {id,sku:'UMMA-COMBO-'+id,name_ru:'COMBO №1',name_en:'COMBO №1',name_vi:'COMBO №1',price_vnd:80000,stockManaged:true,image_url:'assets/combo.webp',
  comboConfiguration:{mode:'fixed',basePriceVnd:80000,recommendations:[dishId],
   fixed:[option('plov',dishId,'Плов',150,'g',60000)],
   groups:[{id:'drink',kind:'drink',defaultId:'regular',options:[
@@ -26,9 +30,9 @@ const dom = new JSDOM(read('menu/index.html'),{url:'https://qa.invalid/menu/',ru
   window.localStorage.setItem('umma-menu-language','ru');
   window.HTMLDialogElement.prototype.show=window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
   window.HTMLDialogElement.prototype.close=function(){this.open=false;};
-  for(const path of ['js/cafe/public-menu-i18n.js','js/cafe/public-menu-extras.js','js/cafe/combo-configurator.js'])window.eval(read(path));
+  for(const path of ['js/cafe/public-menu-i18n.js','js/cafe/public-menu-extras.js','js/cafe/product-photo.js','js/cafe/combo-configurator.js'])window.eval(read(path));
   window.fetch=async (url,request)=>{
-   if(!request?.body)return new Response(JSON.stringify({ok:true,products:[dish,combo]}));
+   if(!request?.body)return new Response(JSON.stringify({ok:true,products:[dish,...drinks,combo]}));
    calls.push(JSON.parse(request.body));
    return new Response(JSON.stringify({ok:false,code:'COMBO_PRICE_CHANGED'}),{status:409});
   };
@@ -52,9 +56,12 @@ try {
  assert.doesNotMatch(card.textContent,/90\s*000|%|По отдельности/);
  assert.equal(card.querySelector('s'),null);
  click(comboButton);
- const drink=d.querySelector('[data-combo-choice="drink"]');
- assert.equal(drink.value,'regular');
- assert.equal(drink.querySelector('[value="sold-out"]').disabled,true);
+ assert.equal(card.querySelectorAll('img').length,1);
+ assert.ok(d.querySelector('#dishDetails .dish-detail-photo').src.endsWith('/assets/combo.webp'));
+ assert.ok(d.querySelector('.storefront-combo-included img').src.endsWith('/plov-white-v2.webp'));
+ assert.equal(d.querySelector('[data-combo-choice="drink"]:checked').value,'regular');
+ assert.equal(d.querySelector('[data-combo-choice="drink"][value="sold-out"]').disabled,true);
+ assert.ok(d.querySelector('[data-combo-choice="drink"][value="large"]').closest('label').querySelector('img').src.endsWith('/assets/large.webp'));
  assert.match(d.querySelector('[data-combo-price]').textContent,/Выгода 10\s*000/);
  assert.equal(d.querySelector('#comboConfigurator s'),null);
  assert.doesNotMatch(d.querySelector('#comboConfigurator').textContent,/%|Стоимость тех же порций/);
@@ -62,9 +69,7 @@ try {
  assert.match(d.querySelector('[data-combo-submit]').textContent,/80\s*000/);
  click('[data-combo-submit]');
  click(comboButton);
- const newDrink=d.querySelector('[data-combo-choice="drink"]');
- newDrink.value='large';
- newDrink.dispatchEvent(new window.Event('change',{bubbles:true}));
+ click('[data-combo-choice="drink"][value="large"]');
  const extra=d.querySelector('[data-combo-extra="sauce"]');
  extra.value='1';
  extra.dispatchEvent(new window.Event('change',{bubbles:true}));
@@ -75,7 +80,7 @@ try {
  assert.match(d.querySelector('#cartItems').textContent,/500 мл/);
  assert.match(d.querySelector('#cartItems').textContent,/Соус/);
  click('#cartItems .cart-row:first-child [data-dish]');
- assert.equal(d.querySelector('[data-combo-choice="drink"]').value,'regular');
+ assert.equal(d.querySelector('[data-combo-choice="drink"]:checked').value,'regular');
  click('[data-combo-submit]');
  assert.equal(d.querySelectorAll('#cartItems .cart-row').length,2);
  d.querySelector('#form').dispatchEvent(new window.Event('submit',{cancelable:true}));

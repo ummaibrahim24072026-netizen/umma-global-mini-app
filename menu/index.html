@@ -555,7 +555,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 .public-cafe-menu :is(#menuHeading, .customer-heading h2[tabindex="-1"]):focus {
   outline: none;
 }
-</style><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/public-storefront.css?v=readable-catalog-2"><link rel="stylesheet" href="css/delivery-contact.css?v=1"></head><body class="public-cafe-menu">
+</style><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/public-storefront.css?v=combo-photos-1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"></head><body class="public-cafe-menu">
 <main id="cafePage">
 <header class="cafe-pinned-header" id="cafePinnedHeader">
 <div class="topbar">
@@ -901,7 +901,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 <script src="js/vendor/qrcode-generator.js?v=1"></script>
 <script src="js/maps/delivery-zone.js"></script><script src="js/maps/umma-maps.js?v=5"></script><script src="js/vendor/libphonenumber-1.13.17.min.js"></script><script src="js/cafe/delivery-phone.js?v=1"></script><script src="js/cafe/public-menu-delivery.js?v=13"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script><script src="js/cafe/public-menu-nearby.js?v=6"></script><script src="js/cafe/data-epoch.js?v=2"></script><script src="js/cafe/order-alerts.js?v=messages-hub-1"></script><script src="js/cafe/order-inbox.js?v=direct-messages-1"></script><script src="js/cafe/public-menu-extras.js?v=combo-configurator-1"></script>
 <script src="js/cafe/product-photo.js?v=1"></script>
-<script src="js/cafe/combo-configurator.js?v=customer-selection-1"></script>
+<script src="js/cafe/combo-configurator.js?v=combo-photos-1"></script>
 <script src="js/cafe/public-storefront.js?v=readable-catalog-1"></script>
 <script src="js/cafe/public-menu-avatar.js?v=4"></script>
 <script src="js/cafe/public-menu-profile-name.js?v=3"></script>
@@ -994,7 +994,16 @@ const cartStorageKey='umma-menu-cart-v1:'+locationId;
 const comboDrafts=new Map();
 const configurable=window.ummaCafeCombo;
 const isCombo=p=>Boolean(p.comboConfiguration||p.comboComponents?.length);
-function comboView(action){return {name,number:num,t,escape:esc,money,action,customer:true};}
+function comboPhoto(option){
+ const product=products.find(row=>row.id===(option.productId||option.id));
+ if(!product)return null;
+ const src=safeImage(product);
+ if(src)return {src};
+ const crop=product.sku==='UMMA-CAFE-AYRAN-HERBS-500'?'herb-ayran':
+   product.sku==='UMMA-CAFE-GARLIC-SAUCE'?'garlic-sauce':null;
+ return crop?{src:'logo/assets/menu/combo-01-classic.webp',crop}:null;
+}
+function comboView(action){return {name,number:num,t,escape:esc,money,action,customer:true,photo:comboPhoto};}
 
 function readCartDraft(){
  try{
@@ -2297,9 +2306,11 @@ async function refreshAvailability(){
     const details=$('dishDetails');
     if(details.open){
       const selected=products.find(p=>p.id===details.dataset.productId);
-      if(selected)showDish(selected,details.contains(focused)&&focusData.change
-        ?'[data-change="'+focusData.change+'"][data-id="'+CSS.escape(focusData.id)+'"]':undefined,
-        details.dataset.replaceProductId,readComboSelection?.());
+      const focusSelector=details.contains(focused)&&(
+        focusData.change?'[data-change="'+focusData.change+'"][data-id="'+CSS.escape(focusData.id)+'"]':
+        focusData.comboChoice?'[data-combo-choice="'+CSS.escape(focusData.comboChoice)+'"][value="'+CSS.escape(focused.value)+'"]':
+        undefined);
+      if(selected)showDish(selected,focusSelector,details.dataset.replaceProductId,readComboSelection?.());
       else details.close();
     }
     const replacement=[...document.querySelectorAll('[data-change],[data-category],[data-dish]')].find(node=>{
