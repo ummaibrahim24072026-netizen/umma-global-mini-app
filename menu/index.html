@@ -555,7 +555,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 .public-cafe-menu :is(#menuHeading, .customer-heading h2[tabindex="-1"]):focus {
   outline: none;
 }
-</style><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/public-storefront.css?v=compact-catalog-1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"></head><body class="public-cafe-menu">
+</style><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/public-storefront.css?v=readable-catalog-1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"></head><body class="public-cafe-menu">
 <main id="cafePage">
 <header class="cafe-pinned-header" id="cafePinnedHeader">
 <div class="topbar">
@@ -639,26 +639,6 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 </div>
 <div id="categories" class="cafe-menu-categories" role="group" aria-label="Категории меню" data-i18n-label="Категории меню"></div>
 <div id="products" class="cafe-products" aria-label="Меню кафе" data-i18n-label="Меню кафе"><div class="message" role="status" data-i18n="Загружаем меню…">Загружаем меню…</div></div>
-<section class="cafe-intro" id="cafeSpotlight" aria-label="UMMA Cafe" hidden>
-  <button type="button" class="cafe-spotlight-slide" aria-haspopup="dialog" hidden>
-    <span class="cafe-spotlight-copy">
-      <span class="cafe-spotlight-eyebrow"></span>
-      <strong></strong>
-      <span class="cafe-spotlight-meta">
-        <span class="cafe-spotlight-price"></span>
-        <span class="cafe-spotlight-detail"></span>
-      </span>
-      <span class="cafe-spotlight-cta"></span>
-    </span>
-    <img alt="" width="240" height="240" decoding="async" draggable="false" hidden>
-  </button>
-  <div class="cafe-spotlight-controls" hidden>
-    <div class="cafe-spotlight-dots"></div>
-    <button type="button" class="cafe-spotlight-pause">
-      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3h2v10H4zm6 0h2v10h-2z"/><path d="M5 2.5v11l8-5.5z"/></svg>
-    </button>
-  </div>
-</section>
 <div id="marketSections" class="storefront-sections" role="group" aria-label="Каталог" data-i18n-label="Каталог" hidden></div>
 <div id="marketProducts" class="cafe-products" hidden></div>
 <section id="marketOpening" class="storefront-market-opening" hidden>
@@ -921,9 +901,8 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 <script src="js/vendor/qrcode-generator.js?v=1"></script>
 <script src="js/maps/delivery-zone.js"></script><script src="js/maps/umma-maps.js?v=5"></script><script src="js/vendor/libphonenumber-1.13.17.min.js"></script><script src="js/cafe/delivery-phone.js?v=1"></script><script src="js/cafe/public-menu-delivery.js?v=13"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script><script src="js/cafe/public-menu-nearby.js?v=6"></script><script src="js/cafe/data-epoch.js?v=2"></script><script src="js/cafe/order-alerts.js?v=messages-hub-1"></script><script src="js/cafe/order-inbox.js?v=direct-messages-1"></script><script src="js/cafe/public-menu-extras.js?v=combo-configurator-1"></script>
 <script src="js/cafe/product-photo.js?v=1"></script>
-<script src="js/cafe/public-menu-carousel.js?v=spotlight-compact-1"></script>
 <script src="js/cafe/combo-configurator.js?v=customer-selection-1"></script>
-<script src="js/cafe/public-storefront.js?v=menu-combos-1"></script>
+<script src="js/cafe/public-storefront.js?v=readable-catalog-1"></script>
 <script src="js/cafe/public-menu-avatar.js?v=4"></script>
 <script src="js/cafe/public-menu-profile-name.js?v=3"></script>
 <!-- Voice ordering is temporarily disabled. Load js/cafe/voice-order.js?v=4 to enable it. -->
@@ -1343,7 +1322,6 @@ function showDish(p, focusSelector, replacedProductId=null, currentSelection=nul
   $('dishDetails').dataset.productId=p.id;
   $('dishDetails').dataset.replaceProductId=replacedProductId||'';
   if(!$('dishDetails').open){
-    delete $('dishDetails').dataset.fromSpotlight;
     dishScrollY=window.scrollY;
       $('dishDetails').show();
     $('dishDetails').querySelector('.close').focus({preventScroll:true});
@@ -1472,38 +1450,6 @@ function matchesMenuSearch(dish, terms) {
   return terms.every(term => ingredientTerms.has(term) ? words.has(term) : text.includes(term));
 }
 
-function renderSpotlight(dishes) {
-  if (!window.ummaCafeSpotlight || marketStorefront?.active) return;
-  const candidates = dishes.filter(({dish,batch})=>stockLeft(dish)>0||orderableFuture(batch));
-  const upcoming = candidates.filter(({batch})=>orderableFuture(batch))
-    .sort((a,b)=>Date.parse(a.batch.plannedReadyAt)-Date.parse(b.batch.plannedReadyAt))
-    .slice(0,2).map(({dish,batch})=>({
-      key:batch.id,title:name(dish),badge:t(localDay(batch.plannedReadyAt)===localDay(Date.now())?'Сегодня готовим':'Предзаказать'),
-      detail:t('Будет готово к {time}',{time:localDay(batch.plannedReadyAt)===localDay(Date.now())
-        ?new Intl.DateTimeFormat(I.locale(),{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit'}).format(new Date(batch.plannedReadyAt))
-        :batchTime(batch.plannedReadyAt)}),
-      price:money(dish.price_vnd),
-      cta:t('Предзаказать'),image:safeImage(dish)
-    }));
-  window.ummaCafeSpotlight.setCatalog(candidates.filter(({dish})=>stockLeft(dish)>0).map(({dish})=>({
-    key:dish.id,sku:dish.sku,title:name(dish),
-    price:money(dish.price_vnd), detail:dish.stockManaged?t('В наличии: {count}',{count:num(stockLeft(dish))}):'',
-    image:safeImage(dish)
-  })), id => {
-    const product=menuDishes().find(({dish,batch})=>dish.id===id||batch?.id===id)?.dish;
-    if(product){
-      if(cafeSection==='daily'&&id!==product.id&&sectionPlacement('daily',product)?.allowPreorder!==true){
-        cafeSection='all';
-        category='all';
-        renderCategories();
-        renderProducts();
-      }
-      showDish(product,id===product.id?undefined:'[data-change="1"][data-id="'+CSS.escape(id)+'"]');
-      $('dishDetails').dataset.fromSpotlight='true';
-    }
-  }, {leading:upcoming});
-}
-
 function cafeSku(dish){return dish.sku?.replace(/^UMMA-CAFE-/,'');}
 
 function familySetLines(recipe){
@@ -1598,7 +1544,6 @@ function renderOrderCatalog(terms,dishes){
 
 function renderProducts(){
  const dishes=menuDishes();
- renderSpotlight(dishes);
  const terms=menuSearchTerms(query);
  const combos=publishedCombos().filter(p=>matchesMenuSearch(p,terms));
  if(cafeSection==='combo'){
@@ -1850,8 +1795,7 @@ dishDetails.addEventListener('close', () => {
   if(!dishDetails.open&&window.scrollY!==dishScrollY)window.scrollTo(0,dishScrollY);
   if (dishDetails.open || $('cafePage').inert || (focus !== document.body && !dishDetails.contains(focus))) return;
   const link = $('products').querySelector('.dish-link[data-dish="' + CSS.escape(dishDetails.dataset.productId) + '"]');
-  const spotlight = $('cafeSpotlight').querySelector('.cafe-spotlight-slide:not([hidden])');
-  (dishDetails.dataset.fromSpotlight === 'true' && spotlight || link || $('menuHeading')).focus({preventScroll:true});
+  (link || $('menuHeading')).focus({preventScroll:true});
 });
 const customerDock = $('customerDock');
 const dockMenu = customerDock.querySelector('.dock-menu');

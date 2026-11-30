@@ -60,7 +60,6 @@
       if (opening) opening.hidden = offers.length > 0 || catalogIssue || !catalog;
       searchToggle.hidden = offers.length === 0;
       products.hidden = offers.length === 0 && !catalogIssue && !!catalog;
-      window.ummaCafeSpotlight?.setCatalog([],null,{direction:'market'});
 
       const query = search.trim().toLocaleLowerCase();
       const visible = offers.filter(({product}) => {

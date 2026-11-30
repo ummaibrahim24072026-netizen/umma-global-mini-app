@@ -180,85 +180,6 @@
   stroke: currentColor;
 }
 
-.public-cafe-menu #cafePage #cafeSpotlight {
-  --spotlight-height: clamp(150px, 40vw, 207px);
-  background: var(--umma-brand-tint);
-  color: var(--umma-brand-deep);
-  box-shadow: var(--storefront-shadow);
-  margin-block: 16px 14px;
-}
-
-.public-cafe-menu #cafePage .cafe-spotlight-slide {
-  padding: 10px clamp(13px, 3.5vw, 24px);
-}
-
-.public-cafe-menu #cafePage #cafeSpotlight:has(.cafe-spotlight-controls:not([hidden])) .cafe-spotlight-slide {
-  padding-block-end: 38px;
-}
-
-.public-cafe-menu #cafePage .cafe-spotlight-slide.has-photo {
-  gap: clamp(7px, 2vw, 15px);
-  grid-template-columns: minmax(0, 1fr) minmax(0, 44%);
-}
-
-.public-cafe-menu #cafePage .cafe-spotlight-slide img {
-  width: 100%;
-  height: clamp(91px, 28vw, 146px);
-  aspect-ratio: auto;
-  object-fit: contain;
-  border-radius: 12px;
-  filter: none;
-}
-
-.public-cafe-menu #cafePage .cafe-spotlight-slide.has-cutout img {
-  border-radius: 0;
-  filter: drop-shadow(0 4px 5px rgb(var(--umma-brand-night-rgb) / .18));
-}
-
-.public-cafe-menu #cafePage .cafe-spotlight-copy {
-  gap: 4px;
-}
-
-.public-cafe-menu #cafePage .cafe-spotlight-copy strong {
-  font-size: clamp(1rem, 4.7vw, 1.75rem);
-}
-
-.cafe-spotlight-meta {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 3px 8px;
-}
-
-.cafe-spotlight-meta:not(:has(:not(:empty))) {
-  display: none;
-}
-
-.cafe-spotlight-detail {
-  font-size: .75rem;
-}
-
-.public-cafe-menu #cafePage :is(.cafe-spotlight-eyebrow, .cafe-spotlight-pause, .cafe-spotlight-dots button) {
-  color: var(--umma-brand-deep);
-}
-
-.cafe-spotlight-price {
-  font-weight: 800;
-  font-size: clamp(.95rem, 3.75vw, 1.35rem);
-  unicode-bidi: isolate;
-}
-
-.cafe-spotlight-price:empty,
-.cafe-spotlight-detail:empty {
-  display: none;
-}
-
-.public-cafe-menu #cafePage .cafe-spotlight-cta {
-  margin-block-start: 2px;
-  padding: 5px 10px;
-  background: var(--storefront-gold);
-}
-
 .public-cafe-menu #cafePage .menu-sticky {
   background: var(--umma-brand-canvas);
   padding-inline: 2px;
@@ -411,36 +332,12 @@
   }
 }
 
-.public-cafe-menu #cafePage #cafeSpotlight :is(.cafe-spotlight-copy, .cafe-spotlight-copy strong, .cafe-spotlight-eyebrow, .cafe-spotlight-detail, .cafe-spotlight-cta) {
-  color: var(--umma-brand-deep);
-  -webkit-text-fill-color: currentColor;
-}
-
-.public-cafe-menu #cafePage.is-cafe-collection :is(#cafeSpotlight, #cafeMenuNews, #categories) {
+.public-cafe-menu #cafePage.is-cafe-collection :is(#cafeMenuNews, #categories) {
   display: none;
 }
 
 .public-cafe-menu #cafePage.is-cafe-collection #products {
   grid-template-columns: minmax(0, 1fr);
-}
-
-.public-cafe-menu #cafePage.is-cafe-collection #products .cafe-product {
-  grid-template-columns: minmax(74px, 28%) minmax(0, 1fr);
-}
-
-.public-cafe-menu #cafePage.is-cafe-collection #products .cafe-product > :is(.cafe-product-media, .cafe-product-placeholder) {
-  grid-row: 1 / span 4;
-  align-self: center;
-}
-
-.public-cafe-menu #cafePage.is-cafe-collection #products .cafe-product > .cafe-availability {
-  grid-column: 2;
-  margin-block-start: 0;
-}
-
-.public-cafe-menu #cafePage.is-cafe-collection #products .cafe-product h3 .dish-link {
-  font-size: 1rem;
-  line-height: 1.2;
 }
 
 .storefront-menu-heading {
@@ -620,9 +517,11 @@
   grid-template-rows: auto auto 1fr;
   justify-items: stretch;
   text-align: start;
-  gap: 2px;
-  min-height: 102px;
-  padding: 4px 10px 6px;
+  gap: 4px;
+  min-height: 106px;
+  padding: 6px 12px 9px;
+  font-size: 1rem;
+  line-height: 1.25;
 }
 
 .public-cafe-menu #cafePage #cafeSections > .storefront-feature-tile:only-child {
@@ -637,7 +536,7 @@
 }
 
 .public-cafe-menu #cafePage .storefront-feature-tile small {
-  font-size: .76rem;
+  font-size: .875rem;
   font-weight: 650;
   unicode-bidi: isolate;
 }
@@ -647,8 +546,8 @@
   align-items: center;
   justify-items: stretch;
   gap: 8px;
-  min-height: 55px;
-  padding: 4px 9px;
+  min-height: 58px;
+  padding: 6px 10px;
   text-align: start;
 }
 
@@ -665,7 +564,13 @@
   padding: 0;
   background: transparent;
   color: inherit;
-  font-size: .9rem;
+  font-size: 1rem;
+  line-height: 1.25;
+}
+
+.public-cafe-menu #cafePage .storefront-home-kitchen small {
+  font-size: .875rem;
+  color: var(--umma-brand-muted);
 }
 
 .public-cafe-menu #cafePage .storefront-home-kitchen svg {
@@ -681,96 +586,107 @@
 [dir="rtl"] .storefront-home-kitchen svg { transform: scaleX(-1); }
 
 .public-cafe-menu #cafePage #categories {
-  gap: 5px 6px;
-  margin-block: 0 8px;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  margin-block: 0 10px;
+  padding-block: 2px 5px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--umma-brand-line-strong) transparent;
 }
 
 .public-cafe-menu #cafePage #categories .storefront-filter {
-  min-height: 40px;
-  padding: 4px;
-  border-radius: 11px;
-  font-size: clamp(.78rem, 3.2vw, .9rem);
-  font-weight: 750;
+  flex: 0 0 auto;
+  min-width: 56px;
+  min-height: 44px;
+  padding: 6px 13px;
+  border-radius: 12px;
+  font-size: .9375rem;
+  font-weight: 700;
+  white-space: nowrap;
   box-shadow: none;
 }
 
+.public-cafe-menu #cafePage #categories .storefront-filter[aria-pressed="true"] {
+  background: var(--umma-brand-soft);
+  border-color: var(--umma-brand-strong);
+  color: var(--umma-brand-ink);
+}
+
+.public-cafe-menu #cafePage #categories .storefront-filter:focus-visible {
+  outline: 2px solid var(--umma-brand-strong);
+  outline-offset: -4px;
+}
+
 .public-cafe-menu #cafePage:not(.is-cafe-collection) #products {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 7px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
 }
 
-.public-cafe-menu #cafePage:not(.is-cafe-collection) #products .cafe-product {
-  grid-template-columns: clamp(44px, 12vw, 78px) minmax(0, 1fr);
-  grid-template-rows: auto auto 1fr;
-  gap: 1px 6px;
-  padding: 6px;
-  border-radius: 14px;
+@media (min-width: 700px) {
+  .public-cafe-menu #cafePage:not(.is-cafe-collection) #products {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
 }
 
-.public-cafe-menu #cafePage:not(.is-cafe-collection) #products .cafe-product > :is(.cafe-product-media, .cafe-product-placeholder) {
+.public-cafe-menu #cafePage #products > .cafe-product {
+  grid-template-columns: clamp(64px, 21vw, 88px) minmax(0, 1fr);
+  grid-template-rows: none;
+  gap: 2px 12px;
+  padding: 10px 12px;
+  background: var(--umma-brand-white);
+}
+
+.public-cafe-menu #cafePage #products > .cafe-product > :is(.cafe-product-media, .cafe-product-placeholder) {
   grid-row: 1 / span 3;
   align-self: center;
 }
 
-.public-cafe-menu #cafePage:not(.is-cafe-collection) #products .cafe-product h3 .dish-link {
-  min-height: 0;
-  font-size: .83rem;
-  line-height: 1.24;
+.public-cafe-menu #cafePage #products > .cafe-product:has(> .cafe-availability) > :is(.cafe-product-media, .cafe-product-placeholder) {
+  grid-row-end: span 4;
 }
 
-.public-cafe-menu #cafePage:not(.is-cafe-collection) #products .cafe-product-bottom {
+.public-cafe-menu #cafePage #products > .cafe-product .cafe-product-photo {
+  object-fit: contain;
+}
+
+.public-cafe-menu #cafePage #products > .cafe-product > :is(h3, .cafe-availability) {
+  grid-column: 2;
+  margin: 0;
+}
+
+.public-cafe-menu #cafePage #products > .cafe-product .dish-link {
+  min-height: 28px;
+  font-size: 1.0625rem;
+  line-height: 1.25;
+}
+
+.public-cafe-menu #cafePage #products > .cafe-product :is(.cafe-product-weight, .cafe-stock-count) {
+  font-size: .875rem;
+}
+
+.public-cafe-menu #cafePage #products > .cafe-product .cafe-product-bottom {
   align-self: end;
-  gap: 2px 4px;
+  gap: 5px 8px;
   padding: 0;
 }
 
-.public-cafe-menu #cafePage:not(.is-cafe-collection) #products .cafe-product-bottom > .cafe-product-price {
-  flex: 1 1 58px;
-  font-size: .83rem;
+.public-cafe-menu #cafePage #products > .cafe-product .cafe-product-bottom > .cafe-product-price {
+  flex: 1 1 auto;
+  font-size: 1.0625rem;
   color: var(--umma-brand-ink);
 }
 
-.public-cafe-menu #cafePage:not(.is-cafe-collection) #products .cafe-add {
-  border-radius: 11px;
+.public-cafe-menu #cafePage #products > .cafe-product .cafe-product-bottom > .cafe-card-quantity {
+  flex: 0 1 126px;
+  width: auto;
 }
 
-.public-cafe-menu #cafePage:not(.is-cafe-collection) #products .cafe-product-bottom:has(.cafe-card-quantity) {
-  grid-column: 1 / -1;
-}
-
-@container umma-shell (width > 325px) {
-  .public-cafe-menu #cafePage:not(.is-cafe-collection) #products .cafe-product:has(.cafe-add) {
-    grid-template-columns: clamp(40px, 11vw, 78px) minmax(0, 1fr) 44px;
-    column-gap: 4px;
-  }
-
-  .public-cafe-menu #cafePage:not(.is-cafe-collection) #products .cafe-product:has(.cafe-add) h3 {
-    grid-column: 2 / -1;
-  }
-
-  .public-cafe-menu #cafePage:not(.is-cafe-collection) #products .cafe-product-bottom:has(.cafe-add) {
-    display: contents;
-  }
-
-  .public-cafe-menu #cafePage:not(.is-cafe-collection) #products .cafe-product-bottom:has(.cafe-add) > .cafe-product-price {
-    grid-area: 3 / 2;
-    align-self: center;
-  }
-
-  .public-cafe-menu #cafePage:not(.is-cafe-collection) #products .cafe-add {
-    grid-area: 2 / 3 / span 2;
-    align-self: end;
-  }
-}
-
-@container umma-shell (max-width: 325px) {
-  .public-cafe-menu #cafePage:not(.is-cafe-collection) #products .cafe-product-bottom {
-    grid-column: 1 / -1;
-  }
-
-  .public-cafe-menu #cafePage:not(.is-cafe-collection) #products .cafe-product > :is(.cafe-product-media, .cafe-product-placeholder) {
-    grid-row: 1 / span 2;
-  }
+.public-cafe-menu #cafePage #products > .cafe-product .cafe-add {
+  margin-inline-start: auto;
+  border-radius: 12px;
 }
 
 @media (max-width: 640px) {
