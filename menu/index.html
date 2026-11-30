@@ -917,7 +917,7 @@ const menuCategories = [
     { id: "desserts", label: "Десерты", skus: ["CROISSANT", "BAKLAVA-ALMOND", "BAKLAVA-WALNUT", "DESSERT-PLOMBIR", "DESSERT-HONEY", "DESSERT-RED-VELVET", "DESSERT-CHOCOLATE", "DESSERT-NAPOLEON"] },
     { id: "soups", label: "Супы", skus: ["SHURPA", "BORSCHT"] },
     { id: "drinks", label: "Напитки", skus: ["AYRAN-500", "AYRAN-HERBS-500", "TURKISH-AYRAN-1000", "GREEN-TEA-900", "BLACK-TEA-LEMON-900", "BLACKBERRY-COMPOTE-500", "BLACKBERRY-COMPOTE-1000"] },
-    { id: "sauces", label: "Соусы", skus: ["ADJIKA"] },
+    { id: "sauces", label: "Соусы", skus: ["SAUCE-SOUR-CREAM", "ADJIKA", "GARLIC-SAUCE"] },
     { id: "other", label: "На каждый день", skus: [] }
   ];
 const API='https://zwzojugspldexyyljwpr.supabase.co/functions/v1/', $=id=>document.getElementById(id);
@@ -1271,7 +1271,10 @@ function catalogRows(rows){
  const pricedIds=new Set(rows.map(p=>p.id));
  return [...rows,...catalogPreviews.filter(p=>!pricedIds.has(p.id))];
 }
-function visibleDish(p){return !p.unlisted&&(isCombo(p)||p.catalog_preview||stockLeft(p)>0||p.isPreorder&&p.plannedQuantity>0);}
+function visibleDish(p){
+ return !p.unlisted&&(isCombo(p)||p.catalog_preview||categoryFor(p)==='sauces'||
+  stockLeft(p)>0||p.isPreorder&&p.plannedQuantity>0);
+}
 function stockLeft(p){return p.catalog_preview?0:p.stockManaged?Math.max(0,Number(p.available)||0):99;}
 function componentLimits(){
  const limits=new Map();
