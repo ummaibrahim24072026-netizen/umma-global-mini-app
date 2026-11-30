@@ -355,7 +355,7 @@
      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m7 7-7-7 7-7"/></svg>
     </button>
     <span class="connect-hero-icon" aria-hidden="true"><img src="logo/assets/umma-icon-192.png" alt="" width="42" height="42"></span>
-    <div class="connect-hero-copy"><h2></h2></div>
+    <div class="connect-hero-copy"><h2 tabindex="-1" autofocus></h2></div>
     <details class="connect-chat-menu">
      <summary class="connect-chat-menu-toggle"></summary>
      <div class="connect-chat-menu-panel">
@@ -431,7 +431,7 @@
   busy(v,false);
   dialog.showModal();
   v.resize();
-  back.focus();
+  v.title.focus({preventScroll:true});
   void poll(v);
  }
  function openCourierInbox(opener){
