@@ -49,7 +49,7 @@ const chatCopy={
   cancelled:'Đơn đã hủy',paid:'Đã xác nhận thanh toán',awaiting_payment:'Chờ thanh toán',refunded:'Đã hoàn tiền'}
 };
 const deliveryMilestones=['waiting_courier','courier_assigned','picked_up','delivered'];
-function orderTimeline(messages,state,receipt,copy,greenCopy,clock,id){
+function orderProgress(messages,state,receipt,copy,greenCopy){
  const events=new Map(messages.map(message=>[eventValue(message.value),message.at]));
  const cancelled=state.status==='cancelled'||events.has('cancelled');
  const cancelledAt=events.get('cancelled');
@@ -79,6 +79,14 @@ function orderTimeline(messages,state,receipt,copy,greenCopy,clock,id){
  const findingCourier=!finished&&!green&&lastReached===stages.indexOf('ready')&&reached.has('waiting_courier');
  if(findingCourier)stages[lastReached+1]='waiting_courier';
  const current=findingCourier?'waiting_courier':stages[lastReached];
+ const text=key=>key==='green_booked'?greenCopy[0]:key==='green_picked_up'?greenCopy[3]:copy[key];
+ const greenStatus=greenCopy[greenStages.indexOf(state.greenStage)];
+ const status=cancelled?copy.cancelled:reached.has('delivered')?copy.delivered:
+  greenStatus||(reached.has('completed')?copy.completed:text(current)||copy.pending);
+ return {events,reached,stages,lastReached,current,finished,cancelled,text,status};
+}
+function orderTimeline(messages,state,receipt,copy,greenCopy,clock,id){
+ const {events,reached,stages,lastReached,current,finished,cancelled,text,status}=orderProgress(messages,state,receipt,copy,greenCopy);
  const payment=reached.has('paid')||reached.has('refunded')?'paid':'awaiting_payment';
  const showPayment=payment==='paid'||(!finished&&['pending','awaiting_payment'].includes(state.payment));
  const paymentAt=events.get('paid');
@@ -89,7 +97,6 @@ function orderTimeline(messages,state,receipt,copy,greenCopy,clock,id){
  timeline.className='umma-order-stages';
  timeline.setAttribute('role','list');
  timeline.setAttribute('aria-label',copy.timeline);
- const text=key=>key==='green_booked'?greenCopy[0]:key==='green_picked_up'?greenCopy[3]:copy[key];
 
  function addStep(key,kind,at){
   const row=document.createElement('li');
@@ -131,9 +138,6 @@ function orderTimeline(messages,state,receipt,copy,greenCopy,clock,id){
  }
  if(cancelled)addStep('cancelled','cancelled',events.get('cancelled'));
  if(reached.has('refunded'))addStep('refunded','done',events.get('refunded'));
- const greenStatus=greenCopy[greenStages.indexOf(state.greenStage)];
- const status=cancelled?copy.cancelled:reached.has('delivered')?copy.delivered:
-  greenStatus||(reached.has('completed')?copy.completed:text(current)||copy.pending);
  return {timeline,status,finished,cancelled};
 }
 // The chat refreshes its DOM when messages arrive, so keep disclosure state on the thread.
@@ -141,6 +145,16 @@ let stagePreferences=new WeakMap();
 let findPhotoReceipt;
 let photoCache=new Map();
 let orderPhotoViewer;
+function latestOrderUpdate(){
+ const latest=data.messages.at(-1);
+ if(!latest||!Number.isFinite(latest.at))return;
+ const id=latest.orderId;
+ const messages=data.messages.filter(message=>message.orderId===id);
+ const language=document.documentElement.lang.split('-')[0];
+ const {status}=orderProgress(messages,data.states[id]||{},findPhotoReceipt?.(id),
+  chatCopy[language]||chatCopy.en,greenLabels[language]||greenLabels.en);
+ return {kind:'order',text:status+(latest.number?' · №'+latest.number:''),at:new Date(latest.at).toISOString()};
+}
 const photoStages={picked_up:'pickup',delivered:'handover'};
 function showStagePhotos(timeline,receipt,language){
  const rows=[...timeline.children].filter(row=>photoStages[row.dataset.stage]&&row.dataset.state!=='upcoming');
@@ -544,5 +558,5 @@ function open(){
 }
 button.onclick=()=>{if(window.ummaCustomerConnect?.open)window.ummaCustomerConnect.open();else open();};
 if(inHub){button.hidden=true;button.setAttribute('aria-hidden','true');}
-window.addEventListener('umma-menu:languagechange',render);window.ummaOrderInbox={publish,open,renderChatFeed,photoReceipt(find){findPhotoReceipt=find;},reset(){orderPhotoViewer?.close();photoCache=new Map();stagePreferences=new WeakMap();data={states:{},messages:[],readAt:0};save();document.querySelector('dialog[data-umma-inbox]')?.close();}};render();
+window.addEventListener('umma-menu:languagechange',render);window.ummaOrderInbox={publish,open,renderChatFeed,latestOrderUpdate,photoReceipt(find){findPhotoReceipt=find;},reset(){orderPhotoViewer?.close();photoCache=new Map();stagePreferences=new WeakMap();data={states:{},messages:[],readAt:0};save();document.querySelector('dialog[data-umma-inbox]')?.close();}};render();
 })();

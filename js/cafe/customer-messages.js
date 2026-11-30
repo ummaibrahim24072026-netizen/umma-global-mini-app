@@ -107,9 +107,12 @@
     setup.textContent = permissionLabel;
     setup.hidden = !window.ummaCustomerConnect?.canEnableNotifications?.();
     const cafeMessage = window.ummaCustomerConnect?.latestMessage?.();
-    cafePreview.textContent = chat.previewText(cafeMessage);
-    cafeTime.dateTime = cafeMessage?.at || '';
-    cafeTime.textContent = cafeMessage?.at ? chat.timeLabel(cafeMessage.at) : '';
+    const orderUpdate = window.ummaOrderInbox?.latestOrderUpdate?.();
+    const messageAt = Date.parse(cafeMessage?.at) || 0;
+    const latestActivity = orderUpdate && Date.parse(orderUpdate.at) >= messageAt ? orderUpdate : cafeMessage;
+    cafePreview.textContent = chat.previewText(latestActivity);
+    cafeTime.dateTime = latestActivity?.at || '';
+    cafeTime.textContent = latestActivity?.at ? chat.timeLabel(latestActivity.at) : '';
     const orderCount = Number(orderButton?.dataset.unread) || 0;
     showCount(cafeBadge, cafeCount + orderCount);
     showCount(totalBadge, cafeCount + orderCount + courierCount);
