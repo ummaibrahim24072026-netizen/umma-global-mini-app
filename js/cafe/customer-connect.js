@@ -828,6 +828,10 @@ button.addEventListener('click',inspectBrowserPush);
  window.addEventListener('pageshow',inspectBrowserPush);
  button.onclick=open;
  window.ummaCustomerConnect={open,close:()=>dialog?.close(),
+ latestMessage(){
+  const message=state?.messages?.findLast(m=>!hiddenMessages.has(m.id));
+  if(message)return {text:message.media_kind?'':message.body,kind:message.media_kind,at:message.created_at};
+ },
  canEnableNotifications:()=>pushSupported()&&Notification.permission!=='denied'&&(!state?.client?.pushEnabled||!window.ummaOrderAlerts?.enabled()),
  enableNotifications:feedback=>enablePush(feedback,true),
  async sendInquiry(request,beforeOpen,confirmation){

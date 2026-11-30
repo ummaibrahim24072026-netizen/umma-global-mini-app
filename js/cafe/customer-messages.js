@@ -31,14 +31,16 @@
   const orders = () => window.ummaCourierReceipts?.() || [];
   const badge = () => Object.assign(document.createElement('span'), {className: 'messages-unread'});
   const cafeBadge = badge();
+  const cafePreview = document.createElement('small');
+  const cafeTime = document.createElement('time');
   if (cafeButton) {
     const title = document.createElement('strong');
+    title.className = 'delivery-thread-title';
     for (const node of [...cafeButton.childNodes]) title.append(node);
-    const copy = document.createElement('span');
-    copy.className = 'delivery-thread-copy';
-    copy.append(title);
+    cafePreview.className = 'delivery-thread-preview';
+    cafePreview.dir = 'auto';
     cafeButton.classList.add('delivery-thread-row');
-    cafeButton.append(copy, cafeBadge);
+    cafeButton.append(title, cafeTime, cafePreview, cafeBadge);
   }
 
   function showCount(element, count) {
@@ -104,6 +106,10 @@
     empty.hidden = receipts.length > 0;
     setup.textContent = permissionLabel;
     setup.hidden = !window.ummaCustomerConnect?.canEnableNotifications?.();
+    const cafeMessage = window.ummaCustomerConnect?.latestMessage?.();
+    cafePreview.textContent = chat.previewText(cafeMessage);
+    cafeTime.dateTime = cafeMessage?.at || '';
+    cafeTime.textContent = cafeMessage?.at ? chat.timeLabel(cafeMessage.at) : '';
     const orderCount = Number(orderButton?.dataset.unread) || 0;
     showCount(cafeBadge, cafeCount + orderCount);
     showCount(totalBadge, cafeCount + orderCount + courierCount);

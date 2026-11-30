@@ -12,13 +12,28 @@ w.Telegram={WebApp:{initData:'isolated-test',initDataUnsafe:{user:{id:10,languag
 const order=randomUUID(),sent=[],messages=[{id:randomUUID(),seq:1,kind:'text',own:false,text:'<img src=x onerror=alert(1)>',createdAt:new Date().toISOString(),translation:{state:'ready',text:'Я у входа.',attempts:1}},{id:randomUUID(),seq:2,kind:'voice',own:false,text:'',mediaUrl:'https://isolated-chat.invalid/original.webm',createdAt:new Date().toISOString(),translation:{state:'ready',text:'Подойдите ко входу.',transcript:'Come to the entrance.',audioUrl:'https://isolated-chat.invalid/translated.mp3',attempts:1}}];
 let lostResponse=true,uploaded=false,canSend=true,reads=0,stops=0,requestMicrophone;
 let deliveryPhotos=[],closesAt,checkedAt,archived=false;
+let role='customer',resizeThread,scrollSize=980,viewportSize=300;
+w.ResizeObserver=class {
+ constructor(callback){resizeThread=callback;}
+ observe(){}
+ disconnect(){}
+};
+const measureThread=list=>{
+ let top=250;
+ Object.defineProperties(list,{
+  scrollHeight:{get:()=>scrollSize},
+  clientHeight:{get:()=>viewportSize},
+  scrollTop:{get:()=>top,set:value=>{top=Math.max(0,Math.min(value,scrollSize-viewportSize));}}
+ });
+ return list;
+};
 Object.defineProperty(w.navigator,'mediaDevices',{value:{getUserMedia:()=>new Promise(resolve=>{requestMicrophone=resolve;})}});
 class Recorder{static isTypeSupported(){return true;}constructor(){this.state='inactive';this.mimeType='audio/webm;codecs=opus';}start(){this.state='recording';}stop(){this.state='inactive';this.ondataavailable?.({data:new w.Blob(['voice'],{type:'audio/webm'})});this.onstop?.();}}
 w.MediaRecorder=Recorder;
 w.fetch=async(url,options)=>{
  if(url==='https://isolated-chat.invalid/upload'){uploaded=true;return {ok:true};}
  assert.match(url,/\/delivery-chat$/);const body=JSON.parse(options.body);sent.push(body);
- if(body.action==='list'){reads++;return {ok:true,json:async()=>({ok:true,translationConfigured:true,context:{role:'customer',orderNumber:7,canSend,waiting:false,closesAt,checkedAt,archived},messages,deliveryPhotos})};}
+ if(body.action==='list'){reads++;return {ok:true,json:async()=>({ok:true,translationConfigured:true,context:{role,orderNumber:7,canSend,waiting:false,closesAt,checkedAt,archived},messages,deliveryPhotos})};}
  if(body.action==='send'){if(lostResponse){lostResponse=false;throw Error('lost response');}return {ok:true,json:async()=>({ok:true,messageId:randomUUID(),sent:true})};}
  if(body.action==='prepare')return {ok:true,json:async()=>({ok:true,sent:false,messageId:'prepared-message',uploadUrl:'https://isolated-chat.invalid/upload'})};
  if(body.action==='finish')return {ok:uploaded,json:async()=>uploaded?{ok:true,sent:true}:{ok:false,code:'CHAT_UPLOAD',error:'upload pending'}};
@@ -105,5 +120,23 @@ try{
  saved.querySelector('button').click();await tick();
  assert.equal(d.querySelector('.chat-compose').hidden,true);
  w.ummaDeliveryChat.close();d.querySelector('.delivery-inbox-dialog header button').click();
+ // A courier opening a long thread lands on its latest message after the first response.
+ role='courier';canSend=true;archived=false;closesAt=undefined;checkedAt=undefined;
+ w.fetch=oldFetch;
+ w.ummaDeliveryChat.open(order,opener);
+ const courierThread=measureThread(d.querySelector('.chat-messages'));
+ await tick();
+ assert.equal(courierThread.scrollTop,680);
+ // Growing message media and a smaller viewport keep the last bubble visible.
+ scrollSize=1200;viewportSize=250;resizeThread();
+ assert.equal(courierThread.scrollTop,950);
+ courierThread.scrollTop=160;courierThread.dispatchEvent(new w.Event('scroll'));
+ scrollSize=1340;resizeThread();
+ d.dispatchEvent(new w.Event('visibilitychange'));await tick();
+ assert.equal(courierThread.scrollTop,160,'Refresh and resize preserve manual history scrolling');
+ courierThread.scrollTop=1090;courierThread.dispatchEvent(new w.Event('scroll'));
+ scrollSize=1400;resizeThread();
+ assert.equal(courierThread.scrollTop,1150,'Returning to the bottom resumes following');
+ w.ummaDeliveryChat.close();
  console.log('PASS chat UI: safe original/translation rendering, paired voice players, stable media on polling, no-send before explicit confirmation, photo upload, duplicate tap/lost-response replay, microphone consent and late-stream cleanup, native Back/focus, closed-order read-only composer');
 }finally{w.ummaDeliveryChat?.close();w.close();}

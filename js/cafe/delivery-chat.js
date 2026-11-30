@@ -28,16 +28,21 @@
   return new Intl.DateTimeFormat(language(),withDate?{...md,...hm}:
    date.toDateString()===today.toDateString()?hm:md).format(date);
  };
+ function previewText(message){
+  const w=words();
+  return message?.text?.trim()||w[message?.kind]||w.noMessages;
+ }
  function chatRow(onOpen){
   const button=el('button',null,'delivery-thread-row');button.type='button';
-  const copy=el('span',null,'delivery-thread-copy'),title=el('strong'),preview=el('small');preview.dir='auto';
-  const meta=el('span',null,'delivery-thread-meta'),time=el('time'),badge=el('span',null,'messages-unread');
-  copy.append(title,preview);meta.append(time,badge);button.append(copy,meta);
+  const title=el('strong',null,'delivery-thread-title');
+  const preview=el('small',null,'delivery-thread-preview');preview.dir='auto';
+  const time=el('time'),badge=el('span',null,'messages-unread');
+  button.append(title,time,preview,badge);
   button.onclick=()=>onOpen(button);
   return {button,update(order,role){
    const w=words(),message=order.lastMessage;
    title.textContent=w[role]+' · '+w.order+order.orderNumber;
-   preview.textContent=message?(message.text||w[message.kind]||w.noMessages):w.noMessages;
+   preview.textContent=previewText(message);
    time.textContent=message?.at?timeLabel(message.at):'';
    time.dateTime=message?.at||'';
    badge.textContent=String(order.unread||'');
@@ -70,6 +75,7 @@
   clearTimeout(v.deadlineTimer);
   window.speechSynthesis?.cancel();
   window.visualViewport?.removeEventListener('resize',v.resize);
+  v.threadObserver?.disconnect();
   v.composer.close();
   v.composer.clear();
   v.dialog.querySelectorAll('audio,video').forEach(m=>m.pause?.());
@@ -167,7 +173,15 @@
   row.button.onclick=()=>openPhoto(v,photo,row.button,title,closeLabel,unavailable);
   return row;
  }
+ function followLatest(v){
+  if(view!==v||!v.followBottom)return;
+  v.list.scrollTop=v.list.scrollHeight;
+  v.followedTop=v.list.scrollTop;
+ }
  function resetThread(v){
+  v.followBottom=true;
+  v.threadObserver?.disconnect();
+  v.threadObserver?.observe(v.list);
   closePhoto(v);v.messages.clear();v.rows.clear();v.photos.clear();v.photoRows.clear();
   v.list.querySelectorAll('audio,video').forEach(m=>m.pause?.());v.list.replaceChildren();v.historyComplete=false;
  }
@@ -266,7 +280,8 @@
    updateComposer(v);
    v.disclosure.hidden=data.translationProvider!=='mymemory';
    v.translationNote.textContent=t(v.configured?(v.voiceConfigured?'Текст и голос переводятся автоматически. Озвучка перевода создана ИИ.':'Текст переводится автоматически. Для речи используйте микрофон на клавиатуре, затем отправьте текст. Голосовые записи доступны в оригинале.'):'Автоперевод пока недоступен. Сообщения доставляются в оригинале.');
-   const wasBottom=v.list.scrollHeight-v.list.scrollTop-v.list.clientHeight<100;
+   const anchor=before?v.list.firstElementChild:null;
+   const anchorTop=anchor?.getBoundingClientRect().top;
    for(const m of data.messages){v.messages.set(m.id,m);}
    if(Array.isArray(data.deliveryPhotos)){
     v.photos=new Map(data.deliveryPhotos.map(photo=>[photo.id,photo]));
@@ -277,13 +292,20 @@
     ...sorted.map(message=>({at:Date.parse(message.createdAt),row:renderMessage(v,message)})),
     ...[...v.photos.values()].map(photo=>({at:Date.parse(photo.createdAt),row:renderPhoto(v,photo)}))
    ].sort((a,b)=>a.at-b.at);
-   timeline.forEach(({row},i)=>{if(v.list.children[i]!==row)v.list.insertBefore(row,v.list.children[i]||null);});
+   v.threadObserver?.disconnect();
+   v.threadObserver?.observe(v.list);
+   timeline.forEach(({row},i)=>{
+    if(v.list.children[i]!==row)v.list.insertBefore(row,v.list.children[i]||null);
+    v.threadObserver?.observe(row);
+   });
    if(data.messages.length<50)v.historyComplete=true;v.older.hidden=!!v.historyComplete;v.older.disabled=false;
-   if(wasBottom&&!before)v.list.scrollTop=v.list.scrollHeight;
+   if(anchor)v.list.scrollTop+=anchor.getBoundingClientRect().top-anchorTop;
+   if(!v.sending)status(v,'');
+   followLatest(v);
    if(data.context.role==='customer'&&v.requestKey&&!before&&!document.hidden){
     window.dispatchEvent(new CustomEvent('umma:courier-chat-read',{detail:{orderId:v.id}}));
    }
-   if(!v.sending)status(v,'');void translateNext(v,sorted);
+   void translateNext(v,sorted);
    if(!before)window.dispatchEvent(new CustomEvent('umma:delivery-chat-update',{detail:{orderId:v.id,context:v.context}}));
   }catch(e){status(v,e.message);v.note.textContent=e.message;v.retry.hidden=['CHAT_ACCESS','CHAT_SELF','CHAT_CLOSED'].includes(e.code);if(['CHAT_ACCESS','CHAT_SELF'].includes(e.code)){
     if(v.context?.role==='courier'){close();return;}
@@ -308,7 +330,7 @@
      }
     }
    }else await api(v,'send',{requestKey:p.requestKey,text:p.text,kind:'text',language:p.language});
-   if(view!==v)return;v.input.value='';v.composer.clear();v.list.scrollTop=v.list.scrollHeight;status(v,'Отправлено');await poll(v,false);
+   if(view!==v)return;v.input.value='';v.composer.clear();v.followBottom=true;status(v,'Отправлено');followLatest(v);await poll(v,false);
   }catch(e){
    status(v,e.message);
    if(view===v&&e.code==='CHAT_CLOSED'){
@@ -363,7 +385,7 @@
    translationNote:q('.chat-translation-note'),disclosure:q('.chat-privacy'),status:q('.chat-status'),
    list:q('.chat-messages'),older:q('.chat-older'),form:q('form'),input:q('textarea'),send:q('[type="submit"]'),
    rows:new Map(),messages:new Map(),photos:new Map(),photoRows:new Map(),nextTry:new Map(),
-   language:language(),canSend:false,sending:false
+   language:language(),canSend:false,sending:false,followBottom:true,followedTop:0
   };
   v.title.textContent=t('Чат доставки');
   v.note.textContent=t('Загружаем чат…');
@@ -388,14 +410,21 @@
   v.input.addEventListener('input',()=>{v.pending=null;});
   v.older.onclick=()=>{
    const oldest=Math.min(...[...v.messages.values()].map(m=>m.seq));
+   v.followBottom=false;
    v.older.disabled=true;
    void poll(v,false,oldest);
   };
+  if(typeof ResizeObserver==='function')v.threadObserver=new ResizeObserver(()=>followLatest(v));
+  v.list.addEventListener('scroll',()=>{
+   const gap=v.list.scrollHeight-v.list.scrollTop-v.list.clientHeight;
+   if(gap<=2)v.followBottom=true;
+   else if(v.list.scrollTop<v.followedTop-2)v.followBottom=false;
+   v.followedTop=v.list.scrollTop;
+  },{passive:true});
   v.resize=()=>{
    if(!window.visualViewport||window.visualViewport.scale!==1)return;
-   const follow=v.list.scrollHeight-v.list.scrollTop-v.list.clientHeight<100;
    dialog.style.setProperty('--delivery-chat-viewport',Math.round(window.visualViewport.height)+'px');
-   if(follow)v.list.scrollTop=v.list.scrollHeight;
+   followLatest(v);
   };
   window.visualViewport?.addEventListener('resize',v.resize);
   document.body.append(dialog);
@@ -414,8 +443,8 @@
   title.textContent=words().messages;header.append(back,title);
   const content=el('div',null,'delivery-inbox-content'),active=el('div',null,'delivery-thread-list');
   const feedback=el('p',null,'delivery-inbox-feedback');feedback.setAttribute('role','status');
-  content.append(active,feedback);
   const archive=archivePanel(content),rows=new Map();
+  content.append(active,feedback);
   let threads=[],loading=false,loaded=false,failed=false;
   function render(){
    let saved=0,unread=0,openCount=0;
@@ -468,6 +497,6 @@
   async unread(order){return (await api({id:order.id,requestKey:order.requestKey},'receiptUnread')).unread;},
   close(){if(view?.photoViewer)closePhoto(view);else close();},isOpen:()=>!!view,
   preview:order=>api({id:order.id,requestKey:order.requestKey},'preview'),
-  chatRow,archivePanel,sortThreads,localDeadline,
+  chatRow,archivePanel,sortThreads,localDeadline,previewText,timeLabel,
   contact:orderId=>api({id:orderId},'contact')};
 })();

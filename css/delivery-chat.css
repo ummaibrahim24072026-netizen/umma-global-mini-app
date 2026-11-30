@@ -87,23 +87,38 @@ dialog.delivery-chat-dialog.umma-connect-chat[open] {
 .chat-photo-viewer img { display:block; width:100%; max-height:calc(var(--umma-viewport-height,100dvh) - 116px); object-fit:contain; }
 .chat-photo-viewer img[hidden] { display:none; }
 
-/* Conversation lists share UMMA's colors on the customer and courier screens. */
-#customerMessages .customer-message-sections {
-  gap: 0;
-  padding: 0 12px 16px;
+/* Flat conversation rows shared by the customer and courier inboxes. */
+.public-cafe-menu #customerMessages.customer-section[open] {
+  --section-surface: #fff;
+  width: min(680px, 100%);
+  border-radius: 0;
 }
+.public-cafe-menu #customerMessages > .checkout-header {
+  min-height: 64px;
+  padding: 10px 16px;
+  border-block-end: 2px solid #00b8c8;
+}
+.public-cafe-menu #customerMessages .customer-heading h2 { font-size: 22px; }
+#customerMessages .customer-message-sections { gap: 0; padding: 0 0 12px; }
+#customerMessages #customerSavedChats:empty,
+#customerMessages #customerSavedChats:has(> details[hidden]) { display: none; }
 #customerMessages #customerCourierChats { gap: 0; }
-#customerMessages .customer-message-sections button.delivery-thread-row,
+.public-cafe-menu #customerMessages .customer-message-sections button.delivery-thread-row,
 .delivery-inbox-dialog .delivery-thread-row {
-  display: flex;
-  gap: 12px;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-content: center;
   align-items: center;
+  column-gap: 12px;
+  row-gap: 3px;
   width: 100%;
   min-height: 64px;
-  padding: 8px 10px;
+  padding: 10px 16px;
   border: 0;
+  border-block-end: 1px solid #e3efef;
   border-radius: 0;
-  border-block-end: 1px solid #deefee;
   background: #fff;
   color: #174347;
   text-align: start;
@@ -111,64 +126,62 @@ dialog.delivery-chat-dialog.umma-connect-chat[open] {
 }
 .delivery-thread-row::before {
   content: "";
-  flex: 0 0 42px;
+  grid-column: 1;
+  grid-row: 1 / 3;
+  width: 42px;
   height: 42px;
   border-radius: 50%;
   --delivery-thread-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23008089' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 11.5a8 8 0 0 1-8 8 8 8 0 0 1-3.4-.75L4 20l1.25-4.6A8 8 0 1 1 20 11.5ZM9 12h6'/%3E%3C/svg%3E");
-  background: #dff5f5 var(--delivery-thread-icon) center / 24px no-repeat;
+  background: #dff5f5 var(--delivery-thread-icon) center / 22px no-repeat;
 }
 #customerMessages .customer-message-sections button.delivery-thread-row::before {
   border-radius: 50%;
+  background: #dff5f5 var(--message-icon, var(--delivery-thread-icon)) center / 22px no-repeat;
 }
-#customerMessages #customerSavedChats .delivery-thread-row::before {
-  background: #dff5f5 var(--delivery-thread-icon) center / 24px no-repeat;
+#customerMessages #customerConnectHost button.delivery-thread-row::before {
+  background: #fbf1d9 url("../logo/assets/umma-icon-192.png") center / 100% no-repeat;
 }
-#customerMessages .customer-message-sections button.delivery-thread-row::after {
-  display: none;
-}
-.delivery-thread-copy, .delivery-thread-meta {
-  display: grid;
-  gap: 4px;
-}
-.delivery-thread-copy {
-  min-width: 0;
-  flex: 1;
-}
-.delivery-thread-copy strong, .delivery-thread-copy small {
+#customerMessages .customer-message-sections button.delivery-thread-row::after { display: none; }
+.delivery-thread-title, .delivery-thread-preview {
+  grid-column: 2;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.delivery-thread-copy strong { font-size: 15px; }
-.delivery-thread-copy small, .delivery-thread-meta time { color: #506e70; font-size: 12px; }
-.delivery-thread-meta { justify-items: end; }
-.delivery-thread-meta time:empty { display: none; }
+.delivery-thread-title { grid-row: 1; font-size: 15px; line-height: 1.2; }
+.delivery-thread-preview { grid-row: 2; font-size: 13px; line-height: 1.3; color: #506e70; }
+.delivery-thread-row time {
+  grid-area: 1 / 3;
+  justify-self: end;
+  color: #506e70;
+  font-size: 12px;
+}
+.delivery-thread-row .messages-unread { grid-area: 2 / 3; justify-self: end; }
+.delivery-thread-row:has(.messages-unread:not([hidden])) time { color: #006a73; font-weight: 700; }
 .delivery-saved-chats[hidden] { display: none; }
-.delivery-saved-chats { margin-block-start: 10px; }
 .delivery-saved-chats summary {
+  box-sizing: border-box;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 8px;
-  min-height: 46px;
-  padding: 6px 12px;
-  border-radius: 12px;
-  background: #e7f8f8;
+  gap: 12px;
+  min-height: 48px;
+  padding: 6px 16px;
+  border-block-end: 1px solid #e3efef;
   color: #195a5e;
+  font-size: 14px;
   font-weight: 700;
   cursor: pointer;
+  list-style: none;
 }
+.delivery-saved-chats summary::-webkit-details-marker { display: none; }
 .delivery-saved-chats summary::before {
   content: "";
-  flex: 0 0 10px;
-  height: 10px;
-  border-inline-end: 2px solid currentColor;
-  border-block-end: 2px solid currentColor;
-  transform: rotate(-45deg);
+  flex: 0 0 42px;
+  height: 24px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23008089' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='4' rx='1'/%3E%3Cpath d='M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8m-9 5h4'/%3E%3C/svg%3E") center / 21px no-repeat;
 }
-.delivery-saved-chats:dir(rtl) summary::before { transform: rotate(45deg); }
-.delivery-saved-chats[open] summary::before { transform: rotate(45deg); }
 .delivery-saved-chats summary span { flex: 1; }
+.delivery-saved-chats summary small { color: #506e70; }
 .delivery-saved-chats summary .has-unread, .delivery-inbox-dialog .messages-unread:not([hidden]) {
   min-width: 20px;
   padding: 2px 5px;
@@ -178,10 +191,11 @@ dialog.delivery-chat-dialog.umma-connect-chat[open] {
   text-align: center;
   font-size: 12px;
 }
+.delivery-saved-chats[open] summary { background: #edfafa; }
 .delivery-inbox-dialog {
   box-sizing: border-box;
-  width: min(100% - 16px, 520px);
-  max-height: 90dvh;
+  width: min(100%, 560px);
+  max-height: min(90dvh, 720px);
   padding: 0;
   overflow: auto;
   background: #fff;
@@ -197,8 +211,9 @@ dialog.delivery-chat-dialog.umma-connect-chat[open] {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px;
-  background: #e7f8f8;
+  padding: 8px 12px;
+  border-block-end: 2px solid #00b8c8;
+  background: #fff;
 }
 .delivery-inbox-dialog header h2 { margin: 0; font-size: 20px; }
 .delivery-inbox-dialog header button, .courier-chat-inbox-button {
@@ -211,8 +226,22 @@ dialog.delivery-chat-dialog.umma-connect-chat[open] {
   font: inherit;
   font-weight: 700;
 }
+@media (max-width: 560px) {
+  .delivery-inbox-dialog[open] {
+    position: fixed;
+    inset: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
+    margin: 0;
+    width: 100%;
+    max-width: none;
+    max-height: none;
+    height: auto;
+    border: 0;
+    border-radius: 0;
+  }
+}
 .courier-chat-inbox-button { margin-block: 6px; }
-.delivery-inbox-content { padding: 0 12px 12px; }
+.delivery-inbox-content { padding-block-end: 12px; }
+.delivery-chat-dialog .chat-messages { overflow-anchor: none; }
 .delivery-inbox-feedback { padding-inline: 10px; color: #506e70; }
 .delivery-chat-dialog .chat-note {
   align-self: center;
