@@ -139,7 +139,6 @@
     externalLinks,
     syncCourierOrders(activeIds) {
       if (openContact && !activeIds.includes(openContact.orderId)) close();
-      window.ummaDeliveryChat?.syncCourierOrders(activeIds);
     }
   };
 })();

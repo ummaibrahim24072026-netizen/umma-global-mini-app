@@ -7,12 +7,58 @@
  let view=null;
  async function api(v,action,args={}){
   const initData=window.ummaStaffAuth?.credential()||window.Telegram?.WebApp?.initData;
-  const credentials=v.requestKey?{requestKey:v.requestKey}:{initData};
+  const credentials=v.requestKey?{receiptKey:v.requestKey,requestKey:args.requestKey||v.requestKey}:{initData};
   if(!v.requestKey&&!initData)throw Error(t('Войдите в приложение снова.'));
   const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,orderId:v.id,language:language(),...args,...credentials}),signal:AbortSignal.timeout(action==='translate'?100000:20000)});
   const data=await r.json();if(!r.ok||!data.ok){const e=Error(t(data.error||'Не удалось открыть чат.'));e.code=data.code;throw e;}return data;
  }
  function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=t(text);if(cls)e.className=cls;return e;}
+ const chatWords={
+  ru:{archive:'Сохранённые',locked:'Сохранённый чат · только чтение',until:'Можно писать до {time}',empty:'Нет активных чатов',noMessages:'Сообщений пока нет',photo:'Фото',video:'Видео',voice:'Голосовое сообщение',courier:'Курьер',customer:'Клиент',order:'Заказ №',messages:'Сообщения',loadError:'Не удалось загрузить чаты. Повторяем подключение…'},
+  en:{archive:'Saved chats',locked:'Saved chat · read only',until:'You can send messages until {time}',empty:'No active chats',noMessages:'No messages yet',photo:'Photo',video:'Video',voice:'Voice message',courier:'Courier',customer:'Customer',order:'Order #',messages:'Messages',loadError:'Could not load chats. Reconnecting…'},
+  vi:{archive:'Đã lưu',locked:'Cuộc trò chuyện đã lưu · chỉ đọc',until:'Có thể nhắn tin đến {time}',empty:'Không có cuộc trò chuyện đang mở',noMessages:'Chưa có tin nhắn',photo:'Ảnh',video:'Video',voice:'Tin nhắn thoại',courier:'Tài xế',customer:'Khách hàng',order:'Đơn #',messages:'Tin nhắn',loadError:'Không tải được cuộc trò chuyện. Đang kết nối lại…'}
+ };
+ const words=()=>chatWords[language()]||chatWords.en;
+ const remaining=state=>Date.parse(state?.closesAt)-Date.parse(state?.checkedAt);
+ const localDeadline=state=>Date.now()+remaining(state);
+ const timeLabel=(value,withDate=false)=>{
+  const date=new Date(value),today=new Date();
+  const hm={hour:'2-digit',minute:'2-digit'};
+  const md={month:'short',day:'numeric'};
+  return new Intl.DateTimeFormat(language(),withDate?{...md,...hm}:
+   date.toDateString()===today.toDateString()?hm:md).format(date);
+ };
+ function chatRow(onOpen){
+  const button=el('button',null,'delivery-thread-row');button.type='button';
+  const copy=el('span',null,'delivery-thread-copy'),title=el('strong'),preview=el('small');preview.dir='auto';
+  const meta=el('span',null,'delivery-thread-meta'),time=el('time'),badge=el('span',null,'messages-unread');
+  copy.append(title,preview);meta.append(time,badge);button.append(copy,meta);
+  button.onclick=()=>onOpen(button);
+  return {button,update(order,role){
+   const w=words(),message=order.lastMessage;
+   title.textContent=w[role]+' · '+w.order+order.orderNumber;
+   preview.textContent=message?(message.text||w[message.kind]||w.noMessages):w.noMessages;
+   time.textContent=message?.at?timeLabel(message.at):'';
+   time.dateTime=message?.at||'';
+   badge.textContent=String(order.unread||'');
+   badge.hidden=!order.unread;
+  }};
+ }
+ function archivePanel(container){
+  const details=el('details',null,'delivery-saved-chats'),summary=el('summary'),label=el('span'),count=el('small');
+  const list=el('div',null,'delivery-thread-list');
+  summary.append(label,count);details.append(summary,list);container.append(details);
+  return {list,update(total,unread){
+   label.textContent=words().archive;
+   count.textContent=String(unread||total);
+   count.classList.toggle('has-unread',Boolean(unread));
+   details.hidden=!total;
+  }};
+ }
+ function sortThreads(a,b){
+  return (Date.parse(b.lastMessage?.at)||0)-(Date.parse(a.lastMessage?.at)||0)||
+   Number(b.orderNumber)-Number(a.orderNumber);
+ }
  function status(v,s){if(view===v)v.status.textContent=t(s);}
  function closePhoto(v){v.photoViewer?.close();v.photoViewer?.remove();v.photoViewer=null;}
  function close(){
@@ -21,13 +67,16 @@
   view=null;
   closePhoto(v);
   clearTimeout(v.timer);
+  clearTimeout(v.deadlineTimer);
   window.speechSynthesis?.cancel();
   window.visualViewport?.removeEventListener('resize',v.resize);
   v.composer.close();
   v.composer.clear();
   v.dialog.querySelectorAll('audio,video').forEach(m=>m.pause?.());
   v.dialog.remove();
-  v.opener?.focus();
+  const collapsedArchive=v.opener?.closest('.delivery-saved-chats:not([open])');
+  (collapsedArchive?.querySelector('summary')||v.opener)?.focus();
+  window.dispatchEvent(new Event('umma:delivery-chat-close'));
  }
  function busy(v,sending){
   v.sending=sending;
@@ -186,20 +235,37 @@
   catch(e){if(view===v&&['TRANSLATION_UNAVAILABLE','TRANSLATION_FAILED'].includes(e.code)){status(v,e.message);}}
   finally{v.translating=false;}
  }
+ function updateComposer(v){
+  clearTimeout(v.deadlineTimer);
+  const context=v.context;
+  const left=v.deadline-Date.now();
+  const expired=Number.isFinite(left)&&left<=0;
+  v.canSend=context.canSend&&!expired;
+  const archived=context.archived||expired;
+  const w=words();
+  v.note.textContent=archived?w.locked:context.waiting?t('Чат станет доступен после назначения курьера.'):
+   v.canSend&&context.closesAt?w.until.replace('{time}',timeLabel(context.closesAt,true)):
+   v.canSend?'':t('Отправка сообщений в этом чате недоступна.');
+  const showComposer=v.canSend&&!context.waiting;
+  if(!showComposer&&!v.form.hidden)v.composer.close();
+  v.form.hidden=!showComposer;
+  if(!v.sending)busy(v,false);
+  if(showComposer&&Number.isFinite(left))v.deadlineTimer=setTimeout(()=>{
+   if(view!==v)return;
+   updateComposer(v);
+   window.dispatchEvent(new Event('umma:delivery-chat-update'));
+  },left);
+ }
  function schedulePoll(v){if(view!==v)return;clearTimeout(v.timer);v.timer=setTimeout(()=>{if(document.hidden)schedulePoll(v);else void poll(v);},5000);}
  async function poll(v,schedule=true,before){
   if(view!==v||v.polling)return;v.polling=true;
-  try{const data=await api(v,'list',before?{before}:{});if(view!==v)return;if(v.threadKey&&v.threadKey!==data.context.threadKey){resetThread(v);v.pending=null;}v.threadKey=data.context.threadKey;v.retry.hidden=true;v.context=data.context;v.canSend=data.context.canSend;v.configured=data.translationConfigured;v.voiceConfigured=data.translationProvider!=='mymemory'&&data.voiceTranslationConfigured!==false;
+  try{const data=await api(v,'list',before?{before}:{});if(view!==v)return;if(v.threadKey&&v.threadKey!==data.context.threadKey){resetThread(v);v.pending=null;}v.threadKey=data.context.threadKey;v.retry.hidden=true;v.context=data.context;v.deadline=localDeadline(data.context);v.configured=data.translationConfigured;v.voiceConfigured=data.translationProvider!=='mymemory'&&data.voiceTranslationConfigured!==false;
    const nextLanguage=language();if(v.language!==nextLanguage){v.language=nextLanguage;v.nextTry.clear();}
    v.title.textContent=t(data.context.role==='customer'?'Чат с курьером':'Чат с клиентом')+' · №'+data.context.orderNumber;
    v.dialog.setAttribute('aria-label',v.title.textContent);
-   v.note.textContent=data.context.waiting?t('Чат станет доступен после назначения курьера.'):!v.canSend?t('Доставка завершена. Чат доступен для чтения.'):'';
+   updateComposer(v);
    v.disclosure.hidden=data.translationProvider!=='mymemory';
    v.translationNote.textContent=t(v.configured?(v.voiceConfigured?'Текст и голос переводятся автоматически. Озвучка перевода создана ИИ.':'Текст переводится автоматически. Для речи используйте микрофон на клавиатуре, затем отправьте текст. Голосовые записи доступны в оригинале.'):'Автоперевод пока недоступен. Сообщения доставляются в оригинале.');
-   const showComposer=v.canSend&&!data.context.waiting;
-   if(!showComposer&&!v.form.hidden)v.composer.close();
-   v.form.hidden=!showComposer;
-   if(!v.sending)busy(v,false);
    const wasBottom=v.list.scrollHeight-v.list.scrollTop-v.list.clientHeight<100;
    for(const m of data.messages){v.messages.set(m.id,m);}
    if(Array.isArray(data.deliveryPhotos)){
@@ -218,6 +284,7 @@
     window.dispatchEvent(new CustomEvent('umma:courier-chat-read',{detail:{orderId:v.id}}));
    }
    if(!v.sending)status(v,'');void translateNext(v,sorted);
+   if(!before)window.dispatchEvent(new CustomEvent('umma:delivery-chat-update',{detail:{orderId:v.id,context:v.context}}));
   }catch(e){status(v,e.message);v.note.textContent=e.message;v.retry.hidden=['CHAT_ACCESS','CHAT_SELF','CHAT_CLOSED'].includes(e.code);if(['CHAT_ACCESS','CHAT_SELF'].includes(e.code)){
     if(v.context?.role==='courier'){close();return;}
     v.canSend=false;v.form.hidden=true;v.composer.close();v.composer.clear();busy(v,false);resetThread(v);
@@ -226,6 +293,7 @@
  }
  async function send(v){
   if(view!==v||v.sending||!v.canSend||v.form.hidden||v.composer.recording)return;
+  if(Number.isFinite(v.deadline)&&Date.now()>=v.deadline){updateComposer(v);return;}
   const text=v.input.value.trim(),draft=v.composer.draft;
   if(!draft&&!text)return;
   if(!v.pending)v.pending={requestKey:crypto.randomUUID(),text,file:draft?.file,kind:draft?.kind||'text',language:language()};
@@ -241,7 +309,12 @@
     }
    }else await api(v,'send',{requestKey:p.requestKey,text:p.text,kind:'text',language:p.language});
    if(view!==v)return;v.input.value='';v.composer.clear();v.list.scrollTop=v.list.scrollHeight;status(v,'Отправлено');await poll(v,false);
-  }catch(e){status(v,e.message);}
+  }catch(e){
+   status(v,e.message);
+   if(view===v&&e.code==='CHAT_CLOSED'){
+    v.context.canSend=false;updateComposer(v);void poll(v,false);
+   }
+  }
   finally{if(view===v)busy(v,false);}
  }
  function open(id,opener,requestKey){
@@ -332,7 +405,61 @@
   back.focus();
   void poll(v);
  }
- document.addEventListener('click',e=>{const b=e.target.closest?.('[data-delivery-chat]');if(b)open(b.dataset.deliveryChat,b);});
+ function openCourierInbox(opener){
+  const dialog=el('dialog',null,'delivery-inbox-dialog');
+  dialog.dir=language()==='ar'?'rtl':'ltr';
+  dialog.setAttribute('aria-label',words().messages);
+  const header=el('header'),back=el('button'),title=el('h2');
+  back.type='button';back.textContent='←';back.setAttribute('aria-label',t('Назад'));
+  title.textContent=words().messages;header.append(back,title);
+  const content=el('div',null,'delivery-inbox-content'),active=el('div',null,'delivery-thread-list');
+  const feedback=el('p',null,'delivery-inbox-feedback');feedback.setAttribute('role','status');
+  content.append(active,feedback);
+  const archive=archivePanel(content),rows=new Map();
+  let threads=[],loading=false,loaded=false,failed=false;
+  function render(){
+   let saved=0,unread=0,openCount=0;
+   for(const order of threads){
+    let row=rows.get(order.id);
+    if(!row){row=chatRow(button=>open(order.id,button));rows.set(order.id,row);}
+    row.update(order,'customer');
+    const archived=order.archived||Date.now()>=order.deadline;
+    const parent=archived?archive.list:active;
+    const index=archived?saved++:openCount++;
+    if(parent.children[index]!==row.button)parent.insertBefore(row.button,parent.children[index]||null);
+    if(archived)unread+=order.unread;
+   }
+   archive.update(saved,unread);
+   feedback.textContent=failed?words().loadError:!loaded?t('Загружаем чат…'):openCount?'':words().empty;
+   feedback.hidden=!feedback.textContent;
+  }
+  async function refresh(){
+   if(loading||document.hidden||view||!dialog.open)return;
+   loading=true;
+   try{
+    const data=await api({},'courierInbox');if(!dialog.open)return;
+    threads=data.threads.map(order=>({...order,deadline:localDeadline(order)})).sort(sortThreads);
+    const ids=new Set(threads.map(order=>order.id));
+    for(const [id,row] of rows)if(!ids.has(id)){row.button.remove();rows.delete(id);}
+    loaded=true;failed=false;
+   }catch{failed=true;}
+   finally{loading=false;if(dialog.open)render();}
+  }
+  const timer=setInterval(()=>{render();void refresh();},5000);
+  back.onclick=()=>dialog.close();
+  dialog.addEventListener('close',()=>{
+   clearInterval(timer);window.removeEventListener('umma:delivery-chat-close',refresh);
+   dialog.remove();opener.focus();
+  },{once:true});
+  dialog.append(header,content);document.body.append(dialog);dialog.showModal();back.focus();
+  window.addEventListener('umma:delivery-chat-close',refresh);
+  render();void refresh();
+ }
+ document.addEventListener('click',e=>{
+  const b=e.target.closest?.('[data-delivery-chat],[data-courier-chat-inbox]');
+  if(b?.hasAttribute('data-courier-chat-inbox'))openCourierInbox(b);
+  else if(b)open(b.dataset.deliveryChat,b);
+ });
  window.addEventListener('umma:languagechange',()=>{if(view){view.language='';resetThread(view);void poll(view,false);}});
  document.addEventListener('visibilitychange',()=>{if(document.hidden)view?.composer.close();else if(view)void poll(view,false);});
  window.addEventListener('pagehide',()=>view?.composer.close());
@@ -340,6 +467,7 @@
   isOrderOpen:id=>view?.id===id,
   async unread(order){return (await api({id:order.id,requestKey:order.requestKey},'receiptUnread')).unread;},
   close(){if(view?.photoViewer)closePhoto(view);else close();},isOpen:()=>!!view,
-  syncCourierOrders(ids){if(view?.context?.role==='courier'&&!ids.includes(view.id))close();},
+  preview:order=>api({id:order.id,requestKey:order.requestKey},'preview'),
+  chatRow,archivePanel,sortThreads,localDeadline,
   contact:orderId=>api({id:orderId},'contact')};
 })();

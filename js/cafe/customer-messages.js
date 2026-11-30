@@ -10,7 +10,10 @@
   const setup = document.getElementById('customerMessageAlerts');
   const feedback = document.getElementById('customerMessageAlertsStatus');
   const alert = document.getElementById('customerCourierAlert');
+  const chat = window.ummaDeliveryChat;
+  const archive = chat.archivePanel(document.getElementById('customerSavedChats'));
   const rows = new Map();
+  const previews = new Map();
   const counts = new Map();
   let currentAlert = '';
   let lastCafeCount;
@@ -28,7 +31,15 @@
   const orders = () => window.ummaCourierReceipts?.() || [];
   const badge = () => Object.assign(document.createElement('span'), {className: 'messages-unread'});
   const cafeBadge = badge();
-  cafeButton?.append(cafeBadge);
+  if (cafeButton) {
+    const title = document.createElement('strong');
+    for (const node of [...cafeButton.childNodes]) title.append(node);
+    const copy = document.createElement('span');
+    copy.className = 'delivery-thread-copy';
+    copy.append(title);
+    cafeButton.classList.add('delivery-thread-row');
+    cafeButton.append(copy, cafeBadge);
+  }
 
   function showCount(element, count) {
     element.textContent = count ? String(count) : '';
@@ -53,7 +64,7 @@
 
   function render() {
     const receipts = orders();
-    const [title, orderLabel, emptyHint, notice, permissionLabel, cafeNotice] = labels();
+    const [, , emptyHint, notice, permissionLabel, cafeNotice] = labels();
     const cafeCount = Number(cafeButton?.dataset.unread) || 0;
     if (cafeCount > (lastCafeCount ?? 0) && !document.getElementById('customerChatDialog')?.open) cafeAlert = true;
     if (!cafeCount || document.getElementById('customerChatDialog')?.open) cafeAlert = false;
@@ -63,31 +74,33 @@
       if (orderIds.has(id)) continue;
       row.button.remove();
       rows.delete(id);
+      previews.delete(id);
       counts.delete(id);
       readVersions.delete(id);
     }
     let courierCount = 0;
-    receipts.forEach((order, index) => {
+    let archiveCount = 0;
+    let archiveUnread = 0;
+    let activeCount = 0;
+    const threads = receipts.map(order => ({
+      ...order, ...previews.get(order.id), unread: counts.get(order.id) || 0
+    })).sort(chat.sortThreads);
+    for (const order of threads) {
       let row = rows.get(order.id);
       if (!row) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        const label = document.createElement('span');
-        const badgeElement = badge();
-        button.append(label, badgeElement);
-        button.onclick = () => openCourier(order.id, button);
-        row = {button, label, badgeElement};
+        row = chat.chatRow(button => openCourier(order.id, button));
         rows.set(order.id, row);
       }
-      row.label.textContent = title + ' · ' + orderLabel + order.orderNumber;
-      const count = counts.get(order.id) || 0;
-      showCount(row.badgeElement, count);
-      courierCount += count;
-      if (courierList.children[index] !== row.button) {
-        courierList.insertBefore(row.button, courierList.children[index] || null);
-      }
-    });
-    empty.textContent = title + ' · ' + emptyHint;
+      row.update(order, 'courier');
+      courierCount += order.unread;
+      const archived = order.archived || Date.now() >= order.deadline;
+      const parent = archived ? archive.list : courierList;
+      const index = archived ? archiveCount++ : activeCount++;
+      if (parent.children[index] !== row.button) parent.insertBefore(row.button, parent.children[index] || null);
+      if (archived) archiveUnread += order.unread;
+    }
+    archive.update(archiveCount, archiveUnread);
+    empty.textContent = receipts.length ? '' : emptyHint;
     empty.hidden = receipts.length > 0;
     setup.textContent = permissionLabel;
     setup.hidden = !window.ummaCustomerConnect?.canEnableNotifications?.();
@@ -109,12 +122,19 @@
     if (refreshing || document.hidden) return;
     refreshing = true;
     const receipts = orders();
-    window.ummaOrderAlerts?.setDeliveryOrders(receipts);
+    window.ummaOrderAlerts?.setDeliveryOrders(receipts.filter(order => {
+      const created = Date.parse(order.createdAt || order.created_at);
+      return !Number.isFinite(created) || Date.now() - created < 30 * 86400000;
+    }));
     try {
       await Promise.all(receipts.map(async order => {
         try {
           const version = readVersions.get(order.id);
-          const unread = await window.ummaDeliveryChat.unread(order);
+          const cached = previews.get(order.id);
+          if (cached?.archived && counts.has(order.id)) return;
+          const preview = await chat.preview(order);
+          previews.set(order.id, {...preview, deadline: chat.localDeadline(preview)});
+          const unread = preview.unread;
           if (version !== readVersions.get(order.id)) return;
           const previous = counts.get(order.id) || 0;
           counts.set(order.id, unread);
@@ -157,6 +177,13 @@
     if (currentAlert === orderId) currentAlert = '';
     render();
   });
+  window.addEventListener('umma:delivery-chat-update', event => {
+    const {orderId, context} = event.detail || {};
+    if (context?.role === 'customer' && rows.has(orderId)) {
+      previews.set(orderId, {...previews.get(orderId), ...context, deadline: chat.localDeadline(context)});
+    }
+    render();
+  });
   dialog.addEventListener('close', render);
   navigator.serviceWorker?.addEventListener('message', event => {
     if (event.data?.type === 'UMMA_COURIER_PUSH') void refresh();
@@ -173,7 +200,7 @@
     history.replaceState(history.state, '', url);
     openCourier(orderId);
   }
-  setInterval(refresh, 8000);
+  setInterval(() => { if (dialog.open) render(); void refresh(); }, 8000);
   render();
   void refresh();
 })();

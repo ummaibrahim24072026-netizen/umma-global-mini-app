@@ -19,7 +19,8 @@ try{
    create function cron.schedule(text,text,text) returns bigint language sql as 'select 1::bigint';
    create function public.cafe_web_rate_allow(text) returns boolean language sql as 'select true';
    create table umma_private.public_guest_requests(request_key uuid primary key, order_id uuid not null);
-   alter table public.cafe_orders add column green_sm_stage text;
+   alter table public.cafe_orders add column green_sm_stage text, add column customer_received_at timestamptz;
+   create table cafe_delivery_proofs(id uuid primary key, order_id uuid, kind text, verified_at timestamptz, object_path text, courier_telegram_id bigint);
    create table umma_private.cafe_push_subscriptions(id uuid default gen_random_uuid(), order_id uuid, expires_at timestamptz);
    create table umma_private.cafe_push_jobs(subscription_id uuid, payload jsonb);
    create function public.cafe_push_wake() returns void language sql as 'select pg_catalog.pg_sleep(0)';
@@ -29,6 +30,8 @@ try{
  await db.exec(readFileSync('supabase/migrations/'+contactMigration,'utf8'));
  const alertsMigration=readdirSync('supabase/migrations').find(file=>file.endsWith('_cafe_courier_message_alerts.sql'));
  await db.exec(readFileSync('supabase/migrations/'+alertsMigration,'utf8'));
+ const archiveMigration=readdirSync('supabase/migrations').find(file=>file.endsWith('_cafe_delivery_chat_archive.sql'));
+ await db.exec(readFileSync('supabase/migrations/'+archiveMigration,'utf8'));
  await q("insert into telegram_users(telegram_id,role,language_code) values(10,'user','ru'),(20,'employee','vi'),(30,'user','en'),(40,'employee','en')");
  await q("insert into locations(id,name,location_type) values($1,'Isolated test cafe','cafe')",[cafe]);
  await q("insert into cafe_orders(id,location_id,customer_telegram_id,courier_telegram_id,order_type,delivery_status,delivery_address) values($1,$2,10,20,'delivery','courier_assigned','Isolated test address')",[order,cafe]);
@@ -72,7 +75,8 @@ try{
  await q('update cafe_orders set courier_telegram_id=40 where id=$1',[order]);await assert.rejects(action(20,'list'),/CHAT_ACCESS/);assert.equal((await action(40,'list')).messages.length,0,'replacement courier does not inherit private previous conversation');
  await assert.rejects(action(40,'media',{messageId:prepare.message.id}),/CHAT_ACCESS/);
  await q('update cafe_orders set courier_telegram_id=20,status=\'completed\' where id=$1',[order]);
- await assert.rejects(action(20,'list'),/CHAT_ACCESS/);
+ assert.equal((await action(20,'list')).context.archived,true);
+ assert.equal((await action(20,'list')).messages.length,3);
  assert.equal((await action(10,'list')).context.canSend,false);await assert.rejects(action(10,'send',{...payload,requestKey:randomUUID()}),/CHAT_CLOSED/);assert.equal((await action(10,'send',payload)).replayed,true,'acknowledgement replay remains safe after closure');
  for(const role of ['anon','authenticated'])assert.equal((await q("select has_function_privilege($1,'delivery_chat_action(bigint,text,uuid,jsonb)','execute') v",[role])).rows[0].v,false);
  await q("update cafe_orders set status='pending' where id=$1",[order]);
@@ -122,12 +126,33 @@ try{
  assert.equal(await unread(),2);
  assert.equal((await action(guest,'list',{},guestOrder)).messages.at(-1).kind,'voice');
  assert.equal(await unread(),0);
+ const pendingHandover=await action(20,'prepare',{kind:'photo',mime:'image/png',size:8,text:'',requestKey:randomUUID()},guestOrder);
+ await q("insert into storage.objects values('delivery-chat',$1,$2)",[pendingHandover.message.object_path,JSON.stringify({size:8,mimetype:'image/png'})]);
  await q("update cafe_orders set delivery_status='delivered' where id=$1",[guestOrder]);
+ await q("insert into cafe_order_events(order_id,from_status,to_status,created_at) values($1,'picked_up','delivered',clock_timestamp()-interval '11 hours')",[guestOrder]);
  await assert.rejects(contact(20),/CHAT_ACCESS/);
- await assert.rejects(action(20,'list',{},guestOrder),/CHAT_ACCESS/);
- assert.equal((await signal('poll',courierDevice,20)).call,null,'handover ends access even before payment closes the order');
- assert.equal((await action(guest,'list',{},guestOrder)).context.canSend,false);
- console.log('PASS guest order authorization, courier-only phone, two-way chat and voice, call signaling and access removal on handover');
+ assert.equal((await signal('poll',courierDevice,20)).call,null);
+ const beforeDeadline=(await action(20,'list',{},guestOrder)).context;
+ assert.equal(beforeDeadline.canSend,true);
+ assert.equal(beforeDeadline.archived,false);
+ await action(guest,'send',{kind:'text',text:'Post-handover question',requestKey:randomUUID()},guestOrder);
+ await action(20,'send',{kind:'text',text:'Post-handover reply',requestKey:randomUUID()},guestOrder);
+ const courierInbox=async(actor)=>(await q('select cafe_courier_chat_inbox($1) v',[actor])).rows[0].v;
+ assert.equal((await courierInbox(20)).find(t=>t.id===guestOrder).lastMessage.text,'Post-handover reply');
+ assert.ok(!(await courierInbox(40)).some(t=>t.id===guestOrder));
+ await q("update cafe_order_events set created_at=clock_timestamp()-interval '12 hours' where order_id=$1",[guestOrder]);
+ await q("update cafe_orders set status='completed',completed_at=clock_timestamp(),created_at=clock_timestamp()-interval '31 days' where id=$1",[guestOrder]);
+ for(const actor of [guest,20]){
+  const saved=await action(actor,'list',{},guestOrder);
+  assert.equal(saved.context.archived,true);
+  assert.equal(saved.context.canSend,false);
+  assert.equal(saved.messages.length,5);
+  await assert.rejects(action(actor,'send',{kind:'text',text:'Late message',requestKey:randomUUID()},guestOrder),/CHAT_CLOSED/);
+ }
+ await assert.rejects(action(20,'finish',{messageId:pendingHandover.message.id},guestOrder),/CHAT_CLOSED/);
+ assert.ok((await courierInbox(20)).find(t=>t.id===guestOrder).archived);
+ assert.equal(Number(await guestActor(guestKey)),guest);
+ console.log('PASS handover deadline: two-way messaging before 12 hours, locked text and pending uploads at 12 hours, private archive for both participants');
  const calls=[];const provider=async(url,options)=>{calls.push({url,options});if(url.endsWith('/responses'))return new Response(JSON.stringify({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify({translatedText:'Tôi đang ở lối vào.'})}]}]}));if(url.endsWith('/transcriptions'))return new Response(JSON.stringify({text:'Я у входа.'}));return new Response(new Uint8Array([255,251,1]));};
  const original=await transcribeMessage('fake-local-test',new Blob(['synthetic voice']),'voice.webm',provider);assert.equal(await translateMessage('fake-local-test',original,'vi',provider),'Tôi đang ở lối vào.');assert.equal((await speakMessage('fake-local-test','Tôi đang ở lối vào.','vi',provider)).size,3);
  assert.equal(JSON.parse(calls[1].options.body).store,false);assert.equal(JSON.parse(calls[2].options.body).response_format,'mp3');
@@ -144,10 +169,9 @@ try{
  await assert.rejects(freeTranslation('text','xx','vi',freeProvider),/input/);
  // Execute the deployed entrypoint against the isolated SQL engine and provider double.
  let handler,notificationRuns=0,dbCalls=0,serverKey='fake';
- await db.exec('create table cafe_delivery_proofs(id uuid primary key, order_id uuid, kind text, verified_at timestamptz, object_path text)');
  const addProof=async(orderId,kind,verifiedAt)=>{
   const id=randomUUID();
-  await q('insert into cafe_delivery_proofs values($1,$2,$3,$4,$5)',[id,orderId,kind,verifiedAt,orderId+'/'+id+'.jpg']);
+  await q('insert into cafe_delivery_proofs(id,order_id,kind,verified_at,object_path) values($1,$2,$3,$4,$5)',[id,orderId,kind,verifiedAt,orderId+'/'+id+'.jpg']);
   return id;
  };
  const photoTime=new Date().toISOString();
@@ -179,6 +203,11 @@ try{
   }};
   return chain;
  },rpc:async(name,args)=>{
+  if(name==='cafe_courier_chat_inbox')return {data:await courierInbox(args.p_actor)};
+  if(name==='cafe_delivery_chat_preview'){
+   try{return {data:(await q('select cafe_delivery_chat_preview($1,$2) v',[args.p_order,args.p_actor])).rows[0].v};}
+   catch(error){return {error};}
+  }
   if(name==='cafe_delivery_guest_unread')return {data:await unread(args.p_order,args.p_actor)};
   if(name==='cafe_delivery_guest_identity')return {data:args.p_order===guestOrder?await guestActor(args.p_request_key):null};
   if(name==='cafe_delivery_contact'){
@@ -214,6 +243,9 @@ try{
  assert.equal((await post(20,{action:'receiptUnread'})).status,403);
  const photoRequest={initData:undefined,orderId:guestOrder,requestKey:guestKey,action:'receiptPhotos'};
  const callsBeforePhotos=dbCalls;
+ assert.equal(guestListing.data.context.archived,true);
+ assert.equal((await post(20,{action:'courierInbox'})).status,200);
+ assert.equal((await post(20,{...unreadRequest,action:'preview'})).data.lastMessage.text,'Post-handover reply');
  assert.deepEqual((await post(10,photoRequest)).data,{ok:true,kinds:['pickup','handover']});
  assert.equal((await post(10,{...photoRequest,kind:'pickup'})).data.mediaUrl,guestListing.data.deliveryPhotos[0].mediaUrl);
  assert.equal((await post(10,{...photoRequest,kind:'handover'})).data.mediaUrl,guestListing.data.deliveryPhotos[1].mediaUrl);

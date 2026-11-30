@@ -5,7 +5,7 @@ import {dispatchCustomerNotifications} from '../_shared/customer-notifications.t
 const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,x-client-info,apikey,content-type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};
 const reply=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{...cors,'Content-Type':'application/json','Cache-Control':'no-store'}});
 const uuid=(s:unknown)=>typeof s==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(s);
-const errors:Record<string,string>={CHAT_ACCESS:'Чат доступен только клиенту и назначенному курьеру.',CHAT_SELF:'Клиент и курьер в этом заказе используют один Telegram-аккаунт. Для переписки нужны два разных аккаунта.',CHAT_CLOSED:'Отправка недоступна: курьер ещё не назначен или доставка завершена.',CHAT_INPUT:'Проверьте сообщение, размер и формат файла.',CHAT_UPLOAD:'Файл ещё не загружен полностью. Повторите отправку.',CHAT_KEY_REUSED:'Повтор запроса отличается от исходного сообщения.',CHAT_RATE:'Слишком много сообщений. Попробуйте немного позже.',CHAT_LEASE:'Перевод уже обрабатывается.'};
+const errors:Record<string,string>={CHAT_ACCESS:'Чат доступен только клиенту и назначенному курьеру.',CHAT_SELF:'Клиент и курьер в этом заказе используют один Telegram-аккаунт. Для переписки нужны два разных аккаунта.',CHAT_CLOSED:'Отправка сообщений в этом чате недоступна.',CHAT_INPUT:'Проверьте сообщение, размер и формат файла.',CHAT_UPLOAD:'Файл ещё не загружен полностью. Повторите отправку.',CHAT_KEY_REUSED:'Повтор запроса отличается от исходного сообщения.',CHAT_RATE:'Слишком много сообщений. Попробуйте немного позже.',CHAT_LEASE:'Перевод уже обрабатывается.'};
 
 async function customerDeliveryPhotos(db:any,orderId:string,kind?:string,includeUrls=true){
  let query=db.from('cafe_delivery_proofs').select('id,kind,verified_at,object_path')
@@ -32,10 +32,24 @@ Deno.serve(async req=>{
   const raw=await req.text();if(raw.length>16000)return reply({ok:false,error:errors.CHAT_INPUT},413);const body=JSON.parse(raw);
   const token=Deno.env.get('TELEGRAM_BOT_TOKEN'),url=Deno.env.get('SUPABASE_URL'),service=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   if(!token||!url||!service)return reply({ok:false,error:'Server configuration error'},503);
-  if(!body||!uuid(body.orderId)||!['contact','receiptPhotos','receiptUnread','list','send','prepare','finish','translate'].includes(body.action)||
-    (!['contact','receiptPhotos','receiptUnread'].includes(body.action)&&!Object.hasOwn(languageNames,body.language)))return reply({ok:false,error:errors.CHAT_INPUT},400);
+  if(body?.action==='courierInbox'){
+   const db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
+   const actor=await verifyDeliveryContactActor(db,{initData:body.initData});
+   if(!Number.isSafeInteger(actor)||actor<=0)throw Error('CHAT_ACCESS');
+   const {data,error}=await db.rpc('cafe_courier_chat_inbox',{p_actor:actor});
+   if(error)throw Error(error.message);
+   return reply({ok:true,threads:data});
+  }
+  if(!body||!uuid(body.orderId)||!['preview','contact','receiptPhotos','receiptUnread','list','send','prepare','finish','translate'].includes(body.action)||
+    (!['preview','contact','receiptPhotos','receiptUnread'].includes(body.action)&&!Object.hasOwn(languageNames,body.language)))return reply({ok:false,error:errors.CHAT_INPUT},400);
   const db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
-  const actor=await verifyDeliveryContactActor(db,body);
+  const actor=await verifyDeliveryContactActor(db,{...body,requestKey:body.receiptKey??body.requestKey});
+  if(body.action==='preview'){
+   if(actor>=0)throw Error('CHAT_ACCESS');
+   const {data,error}=await db.rpc('cafe_delivery_chat_preview',{p_order:body.orderId,p_actor:actor});
+   if(error)throw Error(error.message);
+   return reply({ok:true,...data});
+  }
   if(body.action==='receiptUnread'){
    if(actor>=0)throw Error('CHAT_ACCESS');
    const {data,error}=await db.rpc('cafe_delivery_guest_unread',{p_order:body.orderId,p_actor:actor});
@@ -74,7 +88,7 @@ Deno.serve(async req=>{
    const signed=paths.length?await bucket.createSignedUrls(paths,data.context.role==='courier'?90:900):{data:[],error:null};if(signed.error)throw Error('Chat media unavailable');
    const urls=new Map((signed.data||[]).map((s:any)=>[s.path,s.signedUrl]));
    const threadKey=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(body.orderId+':'+String(data.context.peer)))),b=>b.toString(16).padStart(2,'0')).join('');
-   return reply({ok:true,context:{threadKey,orderNumber:data.context.orderNumber,role:data.context.role,canSend:data.context.canSend,language:data.context.language,peerLanguage:data.context.peerLanguage,waiting:!data.context.peer},translationConfigured:true,voiceTranslationConfigured:false,translationProvider:'mymemory',deliveryPhotos,messages:data.messages.map((m:any)=>({id:m.id,seq:m.seq,own:m.own,kind:m.kind,text:m.body,language:m.source_language,createdAt:m.created_at,readAt:m.read_at,mediaUrl:urls.get(m.object_path)||null,translation:m.translation?{state:m.translation.state,text:m.translation.body,transcript:m.translation.transcript,audioUrl:urls.get(m.translation.audio_path)||null,attempts:m.translation.attempts}:null}))});
+   return reply({ok:true,context:{threadKey,orderNumber:data.context.orderNumber,role:data.context.role,canSend:data.context.canSend,closesAt:data.context.closesAt,checkedAt:data.context.checkedAt,archived:data.context.archived,language:data.context.language,peerLanguage:data.context.peerLanguage,waiting:!data.context.peer},translationConfigured:true,voiceTranslationConfigured:false,translationProvider:'mymemory',deliveryPhotos,messages:data.messages.map((m:any)=>({id:m.id,seq:m.seq,own:m.own,kind:m.kind,text:m.body,language:m.source_language,createdAt:m.created_at,readAt:m.read_at,mediaUrl:urls.get(m.object_path)||null,translation:m.translation?{state:m.translation.state,text:m.translation.body,transcript:m.translation.transcript,audioUrl:urls.get(m.translation.audio_path)||null,attempts:m.translation.attempts}:null}))});
   }
   if(body.action==='send'||body.action==='prepare'){
    if(!uuid(body.requestKey)||typeof body.text!=='string'||body.text.length>2000||!['text','photo','video','voice'].includes(body.kind))return reply({ok:false,error:errors.CHAT_INPUT},400);

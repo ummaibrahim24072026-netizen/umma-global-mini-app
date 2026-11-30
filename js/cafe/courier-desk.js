@@ -98,7 +98,7 @@
    ? '<p class="courier-cash-balance"><span>Принято наличными сегодня</span><strong>'+esc(money(board.cashReceivedTodayVnd))+'</strong></p>'
    : '';
   const html='<p id="courierConnection" class="courier-connection" role="status" hidden></p>'+shift+cashBalance+
-   '<nav class="courier-desk-tabs" role="tablist" aria-label="Доставки курьера">'+(web?workTab+availableTab:availableTab+workTab)+'<button type="button" role="tab" data-courier-tab="history">История</button></nav>'+
+   '<nav class="courier-desk-tabs" role="tablist" aria-label="Доставки курьера">'+(web?workTab+availableTab:availableTab+workTab)+'<button type="button" role="tab" data-courier-tab="history">История</button></nav><button type="button" class="courier-chat-inbox-button" data-courier-chat-inbox>Сообщения</button>'+
    (web?'':personalOffers)+
    (web?'<p id="courierHistorySummary" hidden>Доставлено сегодня: '+Number(board.completedToday||0)+'</p>':'')+
    (web?'<div id="courierAvailablePool">'+personalOffers+

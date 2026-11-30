@@ -11,14 +11,14 @@ w.HTMLMediaElement.prototype.pause=function(){};w.URL.createObjectURL=()=> 'blob
 w.Telegram={WebApp:{initData:'isolated-test',initDataUnsafe:{user:{id:10,language_code:'ru'}}}};
 const order=randomUUID(),sent=[],messages=[{id:randomUUID(),seq:1,kind:'text',own:false,text:'<img src=x onerror=alert(1)>',createdAt:new Date().toISOString(),translation:{state:'ready',text:'Я у входа.',attempts:1}},{id:randomUUID(),seq:2,kind:'voice',own:false,text:'',mediaUrl:'https://isolated-chat.invalid/original.webm',createdAt:new Date().toISOString(),translation:{state:'ready',text:'Подойдите ко входу.',transcript:'Come to the entrance.',audioUrl:'https://isolated-chat.invalid/translated.mp3',attempts:1}}];
 let lostResponse=true,uploaded=false,canSend=true,reads=0,stops=0,requestMicrophone;
-let deliveryPhotos=[];
+let deliveryPhotos=[],closesAt,checkedAt,archived=false;
 Object.defineProperty(w.navigator,'mediaDevices',{value:{getUserMedia:()=>new Promise(resolve=>{requestMicrophone=resolve;})}});
 class Recorder{static isTypeSupported(){return true;}constructor(){this.state='inactive';this.mimeType='audio/webm;codecs=opus';}start(){this.state='recording';}stop(){this.state='inactive';this.ondataavailable?.({data:new w.Blob(['voice'],{type:'audio/webm'})});this.onstop?.();}}
 w.MediaRecorder=Recorder;
 w.fetch=async(url,options)=>{
  if(url==='https://isolated-chat.invalid/upload'){uploaded=true;return {ok:true};}
  assert.match(url,/\/delivery-chat$/);const body=JSON.parse(options.body);sent.push(body);
- if(body.action==='list'){reads++;return {ok:true,json:async()=>({ok:true,translationConfigured:true,context:{role:'customer',orderNumber:7,canSend,waiting:false},messages,deliveryPhotos})};}
+ if(body.action==='list'){reads++;return {ok:true,json:async()=>({ok:true,translationConfigured:true,context:{role:'customer',orderNumber:7,canSend,waiting:false,closesAt,checkedAt,archived},messages,deliveryPhotos})};}
  if(body.action==='send'){if(lostResponse){lostResponse=false;throw Error('lost response');}return {ok:true,json:async()=>({ok:true,messageId:randomUUID(),sent:true})};}
  if(body.action==='prepare')return {ok:true,json:async()=>({ok:true,sent:false,messageId:'prepared-message',uploadUrl:'https://isolated-chat.invalid/upload'})};
  if(body.action==='finish')return {ok:uploaded,json:async()=>uploaded?{ok:true,sent:true}:{ok:false,code:'CHAT_UPLOAD',error:'upload pending'}};
@@ -79,13 +79,31 @@ try{
  preview.click();assert.match(d.querySelector('.chat-photo-viewer img').src,/pickup\.jpg$/);
  assert.equal(w.ummaNavigation.back(),true);assert.equal(d.querySelector('.chat-photo-viewer'),null);assert.equal(d.activeElement,preview);
  deliveryPhotos.push({id:'handover',kind:'handover',createdAt:new Date(Date.parse(messages[1].createdAt)+1000).toISOString(),mediaUrl:'https://isolated-chat.invalid/handover.jpg'});
- canSend=false;
+ checkedAt=new Date().toISOString();closesAt=new Date(Date.now()+60_000).toISOString();
+ d.dispatchEvent(new w.Event('visibilitychange'));await tick();
+ assert.equal(d.querySelector('.chat-compose').hidden,false);
+ assert.match(d.querySelector('.chat-note').textContent,/Можно писать до/);
+ canSend=false;archived=true;closesAt=checkedAt;
  d.dispatchEvent(new w.Event('visibilitychange'));await tick();
  assert.equal(d.querySelectorAll('.chat-delivery-photo').length,2);
  assert.equal(d.querySelector('[data-delivery-photo-kind="pickup"]'),pickup,'photo cards remain mounted during refresh');
  assert.match(d.querySelector('.chat-messages').lastElementChild.textContent,/Заказ доставлен/);
  assert.equal(d.querySelector('.chat-compose').hidden,true);
- assert.equal(d.querySelector('.chat-compose [type=submit]').disabled,true);assert.match(d.querySelector('.chat-note').textContent,/завершена/);
+ assert.equal(d.querySelector('.chat-compose [type=submit]').disabled,true);assert.match(d.querySelector('.chat-note').textContent,/только чтение/);
  w.ummaDeliveryChat.close();assert.ok(reads>=3);
+ w.fetch=async(url,options)=>{
+  const body=JSON.parse(options.body);
+  if(body.action==='courierInbox')return {ok:true,json:async()=>({ok:true,threads:[
+   {id:order,orderNumber:7,archived:true,lastMessage:{kind:'text',text:'Сохранённое сообщение',at:checkedAt},unread:1}
+  ]})};
+  return oldFetch(url,options);
+ };
+ opener.dataset.courierChatInbox='';opener.click();await tick();
+ const saved=d.querySelector('.delivery-inbox-dialog .delivery-saved-chats');
+ assert.match(saved.textContent,/Сохранённые.*Сохранённое сообщение/);
+ saved.open=true;
+ saved.querySelector('button').click();await tick();
+ assert.equal(d.querySelector('.chat-compose').hidden,true);
+ w.ummaDeliveryChat.close();d.querySelector('.delivery-inbox-dialog header button').click();
  console.log('PASS chat UI: safe original/translation rendering, paired voice players, stable media on polling, no-send before explicit confirmation, photo upload, duplicate tap/lost-response replay, microphone consent and late-stream cleanup, native Back/focus, closed-order read-only composer');
 }finally{w.ummaDeliveryChat?.close();w.close();}

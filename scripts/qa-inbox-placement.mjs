@@ -28,21 +28,22 @@ const staffReplies=[
 ];
 const profileClient={name:'Тест',promotions:true,pushEnabled:true};
 const senderNames=[];
-w.ummaMenuI18n={t:key=>key};
+w.ummaMenuI18n={language:'ru',t:key=>key};
 w.eval(readFileSync('js/cafe/public-menu-profile-name.js','utf8'));
 const receipt={id:'10000000-0000-4000-8000-000000000053',requestKey:'20000000-0000-4000-8000-000000000053',orderNumber:53};
-let photoKinds=['pickup'],courierUnread=0;
+let photoKinds=['pickup'],courierUnread=0,courierArchived=false;
 w.ummaCourierReceipts=()=>[receipt];
 const photoRequests=[];
 w.fetch=async(_url, options)=>{
  const request=JSON.parse(options.body);
  const {action,name,promotions,subscription}=request;
- if(action==='receiptUnread'||(action==='list'&&request.orderId)){
+ if(action==='preview'||(action==='list'&&request.orderId)){
   assert.equal(request.orderId,receipt.id);
   assert.equal(request.requestKey,receipt.requestKey);
-  if(action==='receiptUnread')return new Response(JSON.stringify({ok:true,unread:courierUnread}));
+  if(action==='preview')return new Response(JSON.stringify({ok:true,unread:courierUnread,archived:courierArchived,
+   lastMessage:{kind:'text',text:'Курьер у входа',at:'2026-11-07T12:01:00Z'}}));
   courierUnread=0;
-  return new Response(JSON.stringify({ok:true,context:{role:'customer',orderNumber:53,threadKey:'order-53',canSend:true},
+  return new Response(JSON.stringify({ok:true,context:{role:'customer',orderNumber:53,threadKey:'order-53',canSend:!courierArchived,archived:courierArchived},
    messages:[{id:'courier-reply',seq:1,kind:'text',text:'Курьер у входа',createdAt:'2026-11-07T12:01:00Z',own:false,language:'ru'}]}));
  }
  if(action==='receiptPhotos'){
@@ -215,7 +216,7 @@ courierUnread=1;
 for(const listener of workerListeners)listener({data:{type:'UMMA_COURIER_PUSH'}});
 await flush();
 const courierRow=d.querySelector('#customerCourierChats button');
-assert.match(courierRow.textContent,/Чат с курьером · Заказ №53/);
+assert.match(courierRow.textContent,/Курьер · Заказ №53/);
 assert.equal(badge(courierRow).textContent,'1');
 assert.equal(badge(trigger).textContent,'1');
 assert.equal(d.getElementById('customerCourierAlert').hidden,false);
@@ -229,6 +230,19 @@ w.ummaDeliveryChat.dismiss();
 for(const listener of workerListeners)listener({data:{type:'UMMA_OPEN_COURIER',orderId:receipt.id}});
 await flush();
 assert.match(d.querySelector('.delivery-chat-dialog').textContent,/Курьер у входа/);
+w.ummaDeliveryChat.dismiss();
+courierArchived=true;
+w.dispatchEvent(new w.Event('umma:order-feed-change'));
+await flush();
+const savedChats=d.querySelector('#customerSavedChats details');
+assert.equal(savedChats.hidden,false);
+assert.equal(d.querySelector('#customerCourierChats button'),null);
+assert.equal(savedChats.querySelector('button'),courierRow);
+savedChats.open=true;
+courierRow.click();
+await flush();
+assert.ok(d.querySelector('.chat-compose').hidden);
+assert.match(d.querySelector('.chat-note').textContent,/только чтение/);
 w.ummaDeliveryChat.dismiss();
 w.ummaOrderInbox.open();
 const notifications=d.querySelector('dialog[data-umma-inbox]');
