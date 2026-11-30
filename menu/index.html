@@ -6,7 +6,7 @@
 <link rel="manifest" href="umma-menu.webmanifest"><link rel="icon" href="logo/assets/umma-logo.png">
 <link rel="apple-touch-icon" sizes="180x180" href="logo/assets/umma-apple-touch-icon.png">
 <script src="js/cafe/menu-install.js?v=2"></script>
-<script src="js/cafe/public-menu-i18n.js?v=delivery-cash-label-1"></script>
+<script src="js/cafe/public-menu-i18n.js?v=home-kitchen-1"></script>
 <link rel="stylesheet" href="css/voice-order.css?v=palette-1"><link rel="stylesheet" href="css/brand.css?v=palette-2"><link rel="stylesheet" href="css/cafe-cards.css?v=2">
 <style>
 :root{font-family:Inter,system-ui,-apple-system,sans-serif;--gold:#c4a356;--umma-surface:linear-gradient(155deg,#fff 40%,var(--umma-brand-pale));--umma-shadow-card:0 8px 28px #163d3e0b;--umma-action:var(--umma-brand-primary);color:var(--umma-brand-ink);background:var(--umma-brand-canvas)}
@@ -555,7 +555,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 .public-cafe-menu :is(#menuHeading, .customer-heading h2[tabindex="-1"]):focus {
   outline: none;
 }
-</style><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/public-storefront.css?v=photo-tiles-1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"></head><body class="public-cafe-menu">
+</style><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/public-storefront.css?v=home-kitchen-1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"></head><body class="public-cafe-menu">
 <main id="cafePage">
 <header class="cafe-pinned-header" id="cafePinnedHeader">
 <div class="topbar">
@@ -648,9 +648,10 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
     <span><strong data-i18n="Для семьи">Для семьи</strong><small data-i18n="Подобрать блюда">Подобрать блюда</small></span>
     <img src="assets/menu-category-art/family.webp" alt="" decoding="async">
   </button>
-  <button type="button" class="cafe-category storefront-tile storefront-inquiry-art" data-cafe-section="custom" aria-controls="products" aria-pressed="false">
-    <span><strong data-i18n="На заказ">На заказ</strong><small data-i18n="На праздник или для компании">На праздник или для компании</small></span>
-    <img src="assets/menu-category-art/custom.webp" alt="" decoding="async">
+  <button type="button" class="cafe-category storefront-tile storefront-photo-tile storefront-home-kitchen" data-cafe-section="custom" aria-controls="products" aria-pressed="false">
+    <img src="assets/menu-category-art/home-kitchen.webp" alt="" decoding="async">
+    <strong data-i18n="Домашняя кухня">Домашняя кухня</strong>
+    <small data-i18n="Ваш личный повар">Ваш личный повар</small>
   </button>
 </div>
 <div id="categories" class="cafe-menu-categories" role="group" aria-label="Категории меню" data-i18n-label="Категории меню"></div>
@@ -1073,7 +1074,7 @@ function renderCafeSections(){
  $('cafeFamilyInquiry').hidden=!active.some(([id])=>id==='family');
 
  if(insideCafe){
-  const heading={family:'Для семьи',custom:'На заказ'}[cafeSection]||active.find(([id])=>id===cafeSection)?.[1]||'Меню';
+  const heading={family:'Для семьи',custom:'Домашняя кухня'}[cafeSection]||active.find(([id])=>id===cafeSection)?.[1]||'Меню';
   $('menuHeading').dataset.i18n=heading;
   $('menuHeading').textContent=t(heading);
  }

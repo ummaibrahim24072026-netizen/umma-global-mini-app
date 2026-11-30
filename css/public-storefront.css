@@ -605,6 +605,10 @@
   border-radius: 9px;
 }
 
+.public-cafe-menu #cafePage .storefront-home-kitchen img {
+  inline-size: min(100%, 148px);
+}
+
 .public-cafe-menu #cafePage .storefront-inquiry-art {
   grid-template-columns: minmax(0, 1fr) minmax(0, 41%);
   gap: 3px;

@@ -329,6 +329,8 @@ Object.assign(copy,{
  'Вход для сотрудников':{en:'Staff sign-in',vi:'Đăng nhập cho nhân viên'}
 });
 const storefrontCopy={
+ 'Домашняя кухня':['Home Cooking','Bếp nhà','가정식','家常菜','Hausmannskost','Cuisine maison','อาหารแบบโฮมเมด','Masakan Rumah','Masakan Rumahan','طبخ منزلي','Comida caseira'],
+ 'Ваш личный повар':['Your personal chef','Đầu bếp riêng của bạn','나만의 셰프','您的私人厨师','Ihr persönlicher Koch','Votre chef personnel','เชฟส่วนตัวของคุณ','Tukang masak peribadi anda','Koki pribadi Anda','طاهيك الخاص','Seu chef pessoal'],
  'Цена комбо':['Combo price','Giá combo','세트 가격','套餐价','Kombipreis','Prix du menu combo','ราคาชุดคอมโบ','Harga kombo','Harga paket','سعر الكومبو','Preço do combo'],
  'Выгода {amount}':['Save {amount}','Tiết kiệm {amount}','{amount} 절약','节省 {amount}','{amount} sparen','Économisez {amount}','ประหยัด {amount}','Jimat {amount}','Hemat {amount}','وفّر {amount}','Poupe {amount}'],
  'Дополнения':['Extras','Món thêm','추가 항목','加购','Extras','Suppléments','รายการเพิ่มเติม','Tambahan','Tambahan','إضافات','Extras'],
