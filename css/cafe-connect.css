@@ -143,7 +143,7 @@ audio.connect-media{width:min(100%,300px)}
 
 /* Keep the conversation and its composer in the space above the dock. */
 .public-cafe-menu:has(#customerChatDialog[open]) { overflow:hidden }
-.public-cafe-menu:has(#customerChatDialog[open]) :is(#cafePage, #customerMessages) { visibility:hidden }
+.public-cafe-menu:has(#customerChatDialog[open]) #cafePage { visibility:hidden }
 .public-cafe-menu:has(#customerChatDialog[open]) #customerDock {
   inset-block-end:var(--customer-keyboard-inset, 0px);
 }
@@ -1282,6 +1282,7 @@ body.public-cafe-menu #customerChatDialog .connect-thread[data-follow-bottom="1"
   font-size:12px;
   font-weight:400;
 }
+.public-cafe-menu .umma-connect .umma-chat-order-card .umma-order-courier-chat[hidden],
 .umma-order-courier-chat :is(.umma-order-courier-preview,.messages-unread)[hidden] { display:none; }
 .umma-connect .umma-chat-order-card .umma-chat-order-action {
   display:grid;

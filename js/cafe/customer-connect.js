@@ -55,7 +55,7 @@ const translateCopy={
 };
 const chatTitles={ru:'Чат UMMA',en:'UMMA Chat',vi:'Trò chuyện UMMA'};
 const connectHost=document.getElementById('customerConnectHost');
-const inMessages=!!connectHost?.closest('#customerMessages');
+const inMessages=publicChat&&!!connectHost;
 const chatTitle=()=>publicChat?(chatTitles[lang()]||chatTitles.en):t(0);
 const profileSettingsButton=document.getElementById('openChatSettings');
 const settingsDialog=document.getElementById('customerChatSettings');
@@ -828,12 +828,6 @@ button.addEventListener('click',inspectBrowserPush);
  window.addEventListener('pageshow',inspectBrowserPush);
  button.onclick=open;
  window.ummaCustomerConnect={open,close:()=>dialog?.close(),
- latestMessage(){
-  const message=state?.messages?.findLast(m=>!hiddenMessages.has(m.id));
-  if(message)return {text:message.media_kind?'':message.body,kind:message.media_kind,at:message.created_at};
- },
- canEnableNotifications:()=>pushSupported()&&Notification.permission!=='denied'&&(!state?.client?.pushEnabled||!window.ummaOrderAlerts?.enabled()),
- enableNotifications:feedback=>enablePush(feedback,true),
  async sendInquiry(request,beforeOpen,confirmation){
   if(!publicChat||busy)throw Error(t(16));
   if(!dialog)build();

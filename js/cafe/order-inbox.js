@@ -29,7 +29,7 @@ function greenTracking(value){
  return new URL(value).href;
 }
 const labels={green_booked:'Курьер вызван',green_assigned:'Курьер назначен',green_arrived:'Курьер прибыл',green_picked_up:'Курьер забрал заказ',green_delivered:'Заказ доставлен',batch_ready_unpaid:'Блюда приготовились — оплатите предзаказ',batch_ready:'Блюда приготовились — собираем ваш предзаказ',pending:'Заказ отправлен',confirmed:'Заказ принят',preparing:'Готовится',ready:'Заказ готов',completed:'Заказ выдан',cancelled:'Заказ отменён',waiting_courier:'Ищем курьера',courier_assigned:'Курьер назначен',picked_up:'Курьер в пути',delivered:'Заказ доставлен',paid:'Оплачено',awaiting_payment:'Ожидаем подтверждение оплаты',refunded:'Возвращено'};
-const host=document.getElementById('orderInboxHost'),messagesSection=host?.closest('#customerMessages'),inHub=!!messagesSection;
+const host=document.getElementById('orderInboxHost'),inHub=!!host?.hasAttribute('data-in-messages');
 const inPublicMenu=inHub||!!host?.closest('.customer-actions');
 const inboxTitle=()=>inHub&&document.documentElement.lang.split('-')[0]==='ru'?'Уведомления':ui()[0];
 const button=document.createElement('button');button.type='button';button.className='umma-inbox-button';if(!inPublicMenu)button.style.cssText='min-height:44px;padding:10px 14px;border:1px solid #cfac52;border-radius:12px;background:#007c80;color:white;font:700 14px system-ui;white-space:normal';button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-controls','ummaOrderInboxDialog');(host||document.querySelector('header')||document.body).append(button);
@@ -145,20 +145,11 @@ let stagePreferences=new WeakMap();
 let findPhotoReceipt;
 let photoCache=new Map();
 let orderPhotoViewer;
-function latestOrderUpdate(){
- const latest=data.messages.at(-1);
- if(!latest||!Number.isFinite(latest.at))return;
- const id=latest.orderId;
- const messages=data.messages.filter(message=>message.orderId===id);
- const language=document.documentElement.lang.split('-')[0];
- const {status}=orderProgress(messages,data.states[id]||{},findPhotoReceipt?.(id),
-  chatCopy[language]||chatCopy.en,greenLabels[language]||greenLabels.en);
- return {kind:'order',text:status+(latest.number?' · №'+latest.number:''),at:new Date(latest.at).toISOString()};
-}
 const photoStages={picked_up:'pickup',delivered:'handover'};
 let courierChatSummaries=new Map();
 function renderCourierChip(button){
  const summary=courierChatSummaries.get(button.dataset.courierChatOrder);
+ button.hidden=!button.hasAttribute('data-picked-up')&&!summary?.lastMessage;
  const count=summary?.unread||0;
  const badge=button.querySelector('.messages-unread');
  const preview=button.querySelector('.umma-order-courier-preview');
@@ -172,11 +163,12 @@ function updateCourierChats(threads){
  courierChatSummaries=new Map(threads.map(({id,unread,lastMessage})=>[id,{unread,lastMessage}]));
  for(const button of document.querySelectorAll('#customerChatDialog[open] [data-courier-chat-order]'))renderCourierChip(button);
 }
-function courierChip(receipt,label,card,list){
+function courierChip(receipt,label,card,list,pickedUp){
  const button=document.createElement('button');
  button.type='button';
  button.className='umma-order-courier-chat';
  button.dataset.courierChatOrder=receipt.id;
+ button.toggleAttribute('data-picked-up',pickedUp);
  const title=document.createElement('span');
  title.textContent=label;
  const badge=document.createElement('span');
@@ -267,15 +259,20 @@ function renderChatFeed(list,openOrderId){
   if(!groups.has(message.orderId))groups.set(message.orderId,[]);
   groups.get(message.orderId).push(message);
  }
+ const deliveryReceipts=new Map((window.ummaCourierReceipts?.()||[]).map(receipt=>[String(receipt.orderNumber),receipt]));
+ for(const id of deliveryReceipts.keys())if(!groups.has(id))groups.set(id,[]);
  for(const id of preferences.keys())if(!groups.has(id))preferences.delete(id);
  const chatMessages=[...list.children].map(row=>({row,at:Date.parse(row.dataset.createdAt)}));
  const orders=[...groups].map(([id,messages])=>{
-  const placedAt=messages.find(message=>message.value==='pending')?.at;
-  return {id,messages,placedAt,at:placedAt??messages[0].at};
+  const receipt=deliveryReceipts.get(id)||findPhotoReceipt?.(id);
+  const receiptTime=Date.parse(receipt?.createdAt||receipt?.created_at);
+  const placedAt=messages.find(message=>message.value==='pending')?.at??
+   (Number.isFinite(receiptTime)?receiptTime:undefined);
+  return {id,messages,receipt,placedAt,at:placedAt??messages[0]?.at??0};
  }).sort((a,b)=>a.at-b.at);
- for(const {id,messages,placedAt,at} of orders){
-  const state=data.states[id]||{};
-  const receipt=findPhotoReceipt?.(id);
+ for(const {id,messages,receipt,placedAt,at} of orders){
+  const state={status:receipt?.status,delivery:receipt?.deliveryStatus,payment:receipt?.paymentStatus,...data.states[id]};
+
   const {timeline,status,finished,cancelled}=orderTimeline(messages,state,receipt,copy,greenCopy,clock,id);
   const card=document.createElement('li');
   card.className='umma-chat-order-card';
@@ -286,7 +283,7 @@ function renderChatFeed(list,openOrderId){
   const header=document.createElement('div');
   header.className='umma-chat-order-header';
   const title=document.createElement('strong');
-  title.textContent=copy.order+' №'+(messages.at(-1).number||id);
+  title.textContent=copy.order+' №'+(messages.at(-1)?.number||id);
   const statusLine=document.createElement('span');
   statusLine.className='umma-chat-order-status';
   statusLine.textContent=status;
@@ -310,8 +307,8 @@ function renderChatFeed(list,openOrderId){
   }
 
   const pickupStage=timeline.querySelector('[data-stage="picked_up"]:not([data-state="upcoming"])');
-  const courier=pickupStage&&!cancelled&&receipt?.id&&receipt.requestKey
-   ?courierChip(receipt,copy.courierChat,card,list):null;
+  const courier=!cancelled&&receipt?.id&&receipt.requestKey
+   ?courierChip(receipt,copy.courierChat,card,list,!!pickupStage):null;
   const selected=id===openOrderId;
   if(selected)targetCard=card;
   const toggle=document.createElement('button');
@@ -321,7 +318,7 @@ function renderChatFeed(list,openOrderId){
   card.append(header,toggle,timeline,...actions);
   const showStages=expanded=>{
    if(courier){
-    if(expanded)pickupStage.append(courier);
+    if(expanded&&pickupStage)pickupStage.append(courier);
     else card.insertBefore(courier,timeline);
    }
    toggle.setAttribute('aria-expanded',String(expanded));
@@ -512,6 +509,10 @@ function renderOrders(list){
 }
 
 function open(){
+ if(inHub&&window.ummaCustomerConnect?.open){
+  window.dispatchEvent(new Event('umma:open-cafe-chat'));
+  return window.ummaCustomerConnect.open();
+ }
  if(document.querySelector('dialog[data-umma-inbox][open]'))return;
  const dialog=document.createElement('dialog');
  dialog.dataset.ummaInbox='';
@@ -551,23 +552,6 @@ function open(){
   const brandHeading=brandTemplate.content.firstElementChild.cloneNode(true);
   heading.removeAttribute('style');
   brandHeading.querySelector('.customer-heading-copy').append(heading);
-  // The inbox is a nested screen: Back returns to the Messages hub.
-  if(inHub){
-   const back=document.createElement('button');
-   back.type='button';
-   back.className='umma-notifications-back';
-   back.textContent=document.documentElement.lang.startsWith('ru')?'← Назад':document.documentElement.lang.startsWith('vi')?'← Quay lại':'← Back';
-   back.setAttribute('aria-label',back.textContent.replace(/^←\\s*/, ''));
-   back.onclick=()=>{
-    dialog.close();
-    if(!messagesSection.open){
-     if(window.ummaCustomerConnect?.open)void window.ummaCustomerConnect.open();
-     else messagesSection.show();
-     window.dispatchEvent(new Event('umma:order-inbox-visibility'));
-    }
-   };
-   header.append(back);
-  }
   header.append(brandHeading);
   dialog.classList.add('umma-inbox-fixed-header');
   const body=document.createElement('div');
@@ -585,8 +569,7 @@ function open(){
   if(controls&&dialog.contains(controls))(document.getElementById('syncState')?.parentNode||document.body).append(controls);
   const focus=document.activeElement;
   dialog.remove();
-  if(messagesSection&&!document.querySelector('dialog[data-umma-inbox][open]')){
-   messagesSection.inert=false;
+  if(inHub&&!document.querySelector('dialog[data-umma-inbox][open]')){
    if(focus===document.body||dialog.contains(focus)){
     document.getElementById('customerMessagesButton')?.focus({preventScroll:true});
    }
@@ -595,7 +578,6 @@ function open(){
  });
  if(inPublicMenu&&brandTemplate){
   dialog.show();
-  if(messagesSection)messagesSection.inert=true;
   heading.focus({preventScroll:true});
   if(inHub)window.dispatchEvent(new Event('umma:order-inbox-visibility'));
  }else dialog.showModal();
@@ -604,5 +586,5 @@ function open(){
 }
 button.onclick=()=>{if(window.ummaCustomerConnect?.open)window.ummaCustomerConnect.open();else open();};
 if(inHub){button.hidden=true;button.setAttribute('aria-hidden','true');}
-window.addEventListener('umma-menu:languagechange',render);window.ummaOrderInbox={publish,open,renderChatFeed,latestOrderUpdate,updateCourierChats,photoReceipt(find){findPhotoReceipt=find;},reset(){orderPhotoViewer?.close();photoCache=new Map();stagePreferences=new WeakMap();data={states:{},messages:[],readAt:0};save();document.querySelector('dialog[data-umma-inbox]')?.close();}};render();
+window.addEventListener('umma-menu:languagechange',render);window.ummaOrderInbox={publish,open,renderChatFeed,updateCourierChats,photoReceipt(find){findPhotoReceipt=find;},reset(){orderPhotoViewer?.close();photoCache=new Map();stagePreferences=new WeakMap();data={states:{},messages:[],readAt:0};save();document.querySelector('dialog[data-umma-inbox]')?.close();}};render();
 })();

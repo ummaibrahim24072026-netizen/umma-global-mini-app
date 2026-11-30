@@ -96,23 +96,7 @@ dialog.delivery-chat-dialog.umma-connect-chat[open] {
 .chat-photo-viewer img { display:block; width:100%; max-height:calc(var(--umma-viewport-height,100dvh) - 116px); object-fit:contain; }
 .chat-photo-viewer img[hidden] { display:none; }
 
-/* Flat conversation rows shared by the customer and courier inboxes. */
-.public-cafe-menu #customerMessages.customer-section[open] {
-  --section-surface: #fff;
-  width: min(680px, 100%);
-  border-radius: 0;
-}
-.public-cafe-menu #customerMessages > .checkout-header {
-  min-height: 64px;
-  padding: 10px 16px;
-  border-block-end: 2px solid #00b8c8;
-}
-.public-cafe-menu #customerMessages .customer-heading h2 { font-size: 22px; }
-#customerMessages .customer-message-sections { gap: 0; padding: 0 0 12px; }
-#customerMessages #customerSavedChats:empty,
-#customerMessages #customerSavedChats:has(> details[hidden]) { display: none; }
-#customerMessages #customerCourierChats { gap: 0; }
-.public-cafe-menu #customerMessages .customer-message-sections button.delivery-thread-row,
+/* Courier conversation list. */
 .delivery-inbox-dialog .delivery-thread-row {
   box-sizing: border-box;
   display: grid;
@@ -143,14 +127,6 @@ dialog.delivery-chat-dialog.umma-connect-chat[open] {
   --delivery-thread-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23008089' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 11.5a8 8 0 0 1-8 8 8 8 0 0 1-3.4-.75L4 20l1.25-4.6A8 8 0 1 1 20 11.5ZM9 12h6'/%3E%3C/svg%3E");
   background: #dff5f5 var(--delivery-thread-icon) center / 22px no-repeat;
 }
-#customerMessages .customer-message-sections button.delivery-thread-row::before {
-  border-radius: 50%;
-  background: #dff5f5 var(--message-icon, var(--delivery-thread-icon)) center / 22px no-repeat;
-}
-#customerMessages #customerConnectHost button.delivery-thread-row::before {
-  background: #fbf1d9 url("../logo/assets/umma-icon-192.png") center / 100% no-repeat;
-}
-#customerMessages .customer-message-sections button.delivery-thread-row::after { display: none; }
 .delivery-thread-title, .delivery-thread-preview {
   grid-column: 2;
   overflow: hidden;
