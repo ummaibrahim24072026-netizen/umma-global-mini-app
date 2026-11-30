@@ -590,6 +590,20 @@
   height: 42px;
 }
 
+.public-cafe-menu #cafePage .storefront-combo-tile {
+  gap: 4px;
+  padding: 5px 4px 7px;
+  font-size: .875rem;
+}
+
+.public-cafe-menu #cafePage .storefront-combo-tile img {
+  inline-size: min(100%, 117px);
+  block-size: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: contain;
+  border-radius: 9px;
+}
+
 .public-cafe-menu #cafePage .storefront-inquiry-art {
   grid-template-columns: minmax(0, 1fr) minmax(0, 41%);
   gap: 3px;

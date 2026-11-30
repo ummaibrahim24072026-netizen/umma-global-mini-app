@@ -555,7 +555,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 .public-cafe-menu :is(#menuHeading, .customer-heading h2[tabindex="-1"]):focus {
   outline: none;
 }
-</style><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/public-storefront.css?v=combo-selection-1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"></head><body class="public-cafe-menu">
+</style><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/public-storefront.css?v=combo-tile-1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"></head><body class="public-cafe-menu">
 <main id="cafePage">
 <header class="cafe-pinned-header" id="cafePinnedHeader">
 <div class="topbar">
@@ -993,7 +993,7 @@ const storefrontSections=[
  ['breakfast','Завтраки'],
  ['lunch','Обеды'],
  ['dinner','Ужины'],
- ['combo','Комбо','M3 12h18m-16 0a7 7 0 1 1 14 0M2 16h20M9 20h6'],
+ ['combo','Комбо'],
  ['daily','На каждый день'],
  ['dish-day','Блюдо дня','m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z'],
  ['family','Для семьи','M17 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2m18 0v-2a4 4 0 0 0-3-4M6 8a4 4 0 1 0 8 0 4 4 0 1 0-8 0m11-4a4 4 0 0 1 0 8'],
@@ -1083,6 +1083,9 @@ function renderCafeSections(){
  host.hidden=!visible.length||!insideCafe;
  host.innerHTML=visible.map(([id,label,icon])=>{
   const title=esc(t(label));
+  if(id==='combo')return '<button type="button" class="cafe-category storefront-tile storefront-combo-tile"'+
+   ' data-cafe-section="combo" aria-controls="products" aria-pressed="'+(id===cafeSection)+'">'+
+   '<img src="assets/menu-category-art/combo.webp" width="480" height="320" alt="" decoding="async"><strong>'+title+'</strong></button>';
   const content=icon
    ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icon+'"/></svg>'+title
    : (id==='daily'?'<img src="assets/menu-category-art/daily.webp" alt="" decoding="async"><strong>'+title+'</strong>'
