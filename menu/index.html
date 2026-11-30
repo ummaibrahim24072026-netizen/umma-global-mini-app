@@ -1063,8 +1063,13 @@ function renderCafeSections(){
   $('menuHeading').textContent=t(heading);
  }
  const host=$('cafeSections');
- const visible=['family','custom'].includes(cafeSection)?[]:inCollection&&['breakfast','lunch','dinner'].includes(cafeSection)
-  ?active.filter(([id])=>['breakfast','lunch','dinner'].includes(id)):active.filter(([id])=>id!=='family');
+ const mealSections=['breakfast','lunch','dinner'];
+ const visible=active.filter(([id])=>{
+  if(['family','custom'].includes(cafeSection))return false;
+  if(cafeSection==='combo')return id==='combo';
+  if(inCollection&&mealSections.includes(cafeSection))return mealSections.includes(id);
+  return id!=='family';
+ });
  host.hidden=!visible.length||!insideCafe;
  const comboPrices=combos.filter(p=>stockLeft(p)>0 && Number(p.price_vnd)>0).map(p=>Number(p.price_vnd));
  host.innerHTML=visible.map(([id,label,icon])=>{
