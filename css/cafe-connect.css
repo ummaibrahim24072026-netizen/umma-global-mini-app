@@ -1253,6 +1253,36 @@ body.public-cafe-menu #customerChatDialog .connect-thread[data-follow-bottom="1"
   font-weight:700;
   white-space:normal;
 }
+.public-cafe-menu .umma-connect .umma-chat-order-card .umma-order-courier-chat {
+  display:grid;
+  grid-column:2 / -1;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  justify-self:start;
+  gap:3px 9px;
+  min-block-size:44px;
+  max-inline-size:100%;
+  min-inline-size:0;
+  padding:8px 13px;
+  border:1px solid var(--umma-brand-line);
+  border-radius:16px;
+  background:#e6f8f8;
+  color:var(--umma-brand-deep);
+  font:inherit;
+  font-weight:700;
+  text-align:start;
+  white-space:normal;
+}
+.umma-order-courier-chat .umma-order-courier-preview {
+  grid-column:1 / -1;
+  min-inline-size:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  font-size:12px;
+  font-weight:400;
+}
+.umma-order-courier-chat :is(.umma-order-courier-preview,.messages-unread)[hidden] { display:none; }
 .umma-connect .umma-chat-order-card .umma-chat-order-action {
   display:grid;
   place-items:center;

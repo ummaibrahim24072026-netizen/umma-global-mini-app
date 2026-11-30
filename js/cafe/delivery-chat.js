@@ -81,7 +81,8 @@
   v.dialog.querySelectorAll('audio,video').forEach(m=>m.pause?.());
   v.dialog.remove();
   const collapsedArchive=v.opener?.closest('.delivery-saved-chats:not([open])');
-  (collapsedArchive?.querySelector('summary')||v.opener)?.focus();
+  if(v.restoreFocus)v.restoreFocus();
+  else (collapsedArchive?.querySelector('summary')||v.opener)?.focus();
   window.dispatchEvent(new Event('umma:delivery-chat-close'));
  }
  function busy(v,sending){
@@ -306,7 +307,11 @@
     window.dispatchEvent(new CustomEvent('umma:courier-chat-read',{detail:{orderId:v.id}}));
    }
    void translateNext(v,sorted);
-   if(!before)window.dispatchEvent(new CustomEvent('umma:delivery-chat-update',{detail:{orderId:v.id,context:v.context}}));
+   if(!before){
+    const latest=sorted.at(-1);
+    const lastMessage=latest?{kind:latest.kind,text:latest.text,at:latest.createdAt}:null;
+    window.dispatchEvent(new CustomEvent('umma:delivery-chat-update',{detail:{orderId:v.id,context:v.context,lastMessage}}));
+   }
   }catch(e){status(v,e.message);v.note.textContent=e.message;v.retry.hidden=['CHAT_ACCESS','CHAT_SELF','CHAT_CLOSED'].includes(e.code);if(['CHAT_ACCESS','CHAT_SELF'].includes(e.code)){
     if(v.context?.role==='courier'){close();return;}
     v.canSend=false;v.form.hidden=true;v.composer.close();v.composer.clear();busy(v,false);resetThread(v);
@@ -339,7 +344,7 @@
   }
   finally{if(view===v)busy(v,false);}
  }
- function open(id,opener,requestKey){
+ function open(id,opener,requestKey,restoreFocus){
   close();
   const dialog=el('dialog',null,'umma-connect umma-connect-chat delivery-chat-dialog');
   dialog.setAttribute('aria-label',t('Чат доставки'));
@@ -381,7 +386,7 @@
   const back=q('[data-chat-close]'),menu=q('.connect-chat-menu-toggle');
   back.setAttribute('aria-label',t('Назад'));menu.setAttribute('aria-label',t('О переводе'));
   const v={
-   id,opener,requestKey,dialog,title:q('h2'),retry:q('[data-chat-refresh]'),note:q('.chat-note'),
+   id,opener,requestKey,restoreFocus,dialog,title:q('h2'),retry:q('[data-chat-refresh]'),note:q('.chat-note'),
    translationNote:q('.chat-translation-note'),disclosure:q('.chat-privacy'),status:q('.chat-status'),
    list:q('.chat-messages'),older:q('.chat-older'),form:q('form'),input:q('textarea'),send:q('[type="submit"]'),
    rows:new Map(),messages:new Map(),photos:new Map(),photoRows:new Map(),nextTry:new Map(),

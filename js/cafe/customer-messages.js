@@ -102,6 +102,7 @@
       if (archived) archiveUnread += order.unread;
     }
     archive.update(archiveCount, archiveUnread);
+    window.ummaOrderInbox?.updateCourierChats(threads);
     empty.textContent = receipts.length ? '' : emptyHint;
     empty.hidden = receipts.length > 0;
     setup.textContent = permissionLabel;
@@ -187,9 +188,12 @@
     render();
   });
   window.addEventListener('umma:delivery-chat-update', event => {
-    const {orderId, context} = event.detail || {};
+    const {orderId, context, lastMessage} = event.detail || {};
     if (context?.role === 'customer' && rows.has(orderId)) {
-      previews.set(orderId, {...previews.get(orderId), ...context, deadline: chat.localDeadline(context)});
+      const old = previews.get(orderId);
+      const newest = lastMessage && (!old?.lastMessage || Date.parse(lastMessage.at) >= Date.parse(old.lastMessage.at))
+        ? lastMessage : old?.lastMessage;
+      previews.set(orderId, {...old, ...context, lastMessage: newest, deadline: chat.localDeadline(context)});
     }
     render();
   });

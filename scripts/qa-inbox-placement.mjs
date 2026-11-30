@@ -18,9 +18,16 @@ Object.defineProperty(w.navigator,'serviceWorker',{value:{
 const observedChatRows=new Set();
 let notifyChatResize;
 w.ResizeObserver=class{
- constructor(callback){notifyChatResize=callback;}
- observe(node){observedChatRows.add(node);}
- disconnect(){observedChatRows.clear();}
+ constructor(callback){this.callback=callback;this.nodes=new Set();}
+ observe(node){
+  if(!node.closest('#customerChatDialog'))return;
+  notifyChatResize=this.callback;
+  this.nodes.add(node);observedChatRows.add(node);
+ }
+ disconnect(){
+  for(const node of this.nodes)observedChatRows.delete(node);
+  this.nodes.clear();
+ }
 };
 const staffReplies=[
  {id:'reply-1',direction:'staff',body:'Первый ответ',created_at:'2026-11-07T12:00:00Z'},
@@ -131,7 +138,16 @@ assert.ok([...stages(52).children].every(row=>row.dataset.state==='done'));
 assert.equal(stages(52).querySelector('[data-stage=confirmed] time'),null,'inferred stages have no fabricated time');
 assert.ok(stages(52).querySelector('[data-stage=completed] time'));
 w.ummaOrderInbox.publish({orderNumber:53,orderType:'delivery',status:'pending',deliveryStatus:'waiting_courier'});
+const courierChip=()=>orderCard(53).querySelector('[data-courier-chat-order]');
+assert.equal(courierChip(),null,'the order card has no courier link before pickup');
 w.ummaOrderInbox.publish({orderNumber:53,status:'ready',deliveryStatus:'picked_up'});
+assert.equal(courierChip().parentElement.dataset.stage,'picked_up');
+assert.match(courierChip().textContent,/Чат с курьером/);
+assert.equal(orderCard(52).querySelector('[data-courier-chat-order]'),null);
+orderCard(53).querySelector('.umma-chat-order-toggle').click();
+assert.equal(courierChip().parentElement,orderCard(53),'collapsed stages preserve the order chat shortcut');
+orderCard(53).querySelector('.umma-chat-order-toggle').click();
+assert.equal(courierChip().parentElement.dataset.stage,'picked_up');
 assert.match(orderCard(53).textContent,/Курьер забрал заказ/);
 assert.equal(stages(53).querySelector('[aria-current=step]').dataset.stage,'picked_up');
 assert.equal(stages(53).querySelector('[data-stage=delivered]').dataset.state,'upcoming');
@@ -168,6 +184,22 @@ assert.equal(stages(53).querySelectorAll('[data-stage=delivered]').length,1);
 assert.ok(stages(53).querySelector('[data-stage=delivered] time'));
 assert.ok(stagePhoto('delivered'));
 assert.doesNotMatch(w.localStorage.getItem(inboxStorageKey),/storage\.qa\.invalid/);
+await flush();
+courierUnread=1;
+for(const listener of workerListeners)listener({data:{type:'UMMA_COURIER_PUSH'}});
+await flush();
+assert.equal(badge(courierChip()).textContent,'1');
+assert.equal(courierChip().querySelector('small').textContent,'Курьер у входа');
+courierChip().click();
+await flush();
+assert.ok(chatDialog.open,'the order chat stays open below the courier dialog');
+assert.match(d.querySelector('.delivery-chat-dialog h2').textContent,/№53/);
+assert.ok(badge(courierChip()).hidden);
+const previousChip=courierChip();
+w.ummaOrderInbox.renderChatFeed(chatDialog.querySelector('.connect-thread'));
+assert.notEqual(courierChip(),previousChip,'simulate rebuilding the order card while viewing the courier chat');
+w.ummaDeliveryChat.dismiss();
+assert.equal(d.activeElement,courierChip(),'back returns focus to the same order shortcut');
 w.ummaOrderInbox.publish({orderNumber:54,status:'confirmed',paymentStatus:'paid'});
 w.ummaOrderInbox.publish({orderNumber:54,status:'cancelled'});
 w.ummaOrderInbox.publish({orderNumber:54,status:'cancelled',paymentStatus:'refunded',eventAt:new Date(Date.now()+1000).toISOString()});

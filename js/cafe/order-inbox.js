@@ -35,15 +35,15 @@ const inboxTitle=()=>inHub&&document.documentElement.lang.split('-')[0]==='ru'?'
 const button=document.createElement('button');button.type='button';button.className='umma-inbox-button';if(!inPublicMenu)button.style.cssText='min-height:44px;padding:10px 14px;border:1px solid #cfac52;border-radius:12px;background:#007c80;color:white;font:700 14px system-ui;white-space:normal';button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-controls','ummaOrderInboxDialog');(host||document.querySelector('header')||document.body).append(button);
 function save(feedChanged=true){data.messages=data.messages.slice(-100);const ids=new Set(data.messages.map(m=>m.orderId));for(const id of Object.keys(data.states))if(!ids.has(id))delete data.states[id];try{localStorage.setItem(storeKey,JSON.stringify(data));}catch{}render(feedChanged);}
 const chatCopy={
- ru:{order:'Заказ',detail:'Детали заказа',expand:'Показать этапы',collapse:'Скрыть этапы',timeline:'Этапы заказа',done:'Пройден',upcoming:'Впереди',
+ ru:{order:'Заказ',detail:'Детали заказа',courierChat:'Чат с курьером',expand:'Показать этапы',collapse:'Скрыть этапы',timeline:'Этапы заказа',done:'Пройден',upcoming:'Впереди',
   pending:'Заказ оформлен',confirmed:'Кафе приняло заказ',preparing:'Готовится на кухне',ready:'Заказ готов',completed:'Заказ выдан',
   waiting_courier:'Ищем курьера',courier_assigned:'Курьер назначен',picked_up:'Курьер забрал заказ',delivered:'Заказ доставлен',
   cancelled:'Заказ отменён',paid:'Оплата подтверждена',awaiting_payment:'Ожидается оплата',refunded:'Оплата возвращена'},
- en:{order:'Order',detail:'Order details',expand:'Show stages',collapse:'Hide stages',timeline:'Order stages',done:'Complete',upcoming:'Upcoming',
+ en:{order:'Order',detail:'Order details',courierChat:'Chat with the courier',expand:'Show stages',collapse:'Hide stages',timeline:'Order stages',done:'Complete',upcoming:'Upcoming',
   pending:'Order placed',confirmed:'Accepted by the cafe',preparing:'In the kitchen',ready:'Order ready',completed:'Order collected',
   waiting_courier:'Finding a courier',courier_assigned:'Courier assigned',picked_up:'Courier picked up the order',delivered:'Order delivered',
   cancelled:'Order cancelled',paid:'Payment confirmed',awaiting_payment:'Awaiting payment',refunded:'Payment refunded'},
- vi:{order:'Đơn hàng',detail:'Chi tiết đơn',expand:'Xem các bước',collapse:'Ẩn các bước',timeline:'Các bước của đơn hàng',done:'Đã xong',upcoming:'Sắp tới',
+ vi:{order:'Đơn hàng',detail:'Chi tiết đơn',courierChat:'Chat với tài xế',expand:'Xem các bước',collapse:'Ẩn các bước',timeline:'Các bước của đơn hàng',done:'Đã xong',upcoming:'Sắp tới',
   pending:'Đã đặt hàng',confirmed:'Quán đã nhận đơn',preparing:'Đang chuẩn bị',ready:'Đơn đã sẵn sàng',completed:'Đã nhận hàng',
   waiting_courier:'Đang tìm tài xế',courier_assigned:'Đã có tài xế',picked_up:'Tài xế đã lấy hàng',delivered:'Đã giao hàng',
   cancelled:'Đơn đã hủy',paid:'Đã xác nhận thanh toán',awaiting_payment:'Chờ thanh toán',refunded:'Đã hoàn tiền'}
@@ -156,6 +156,45 @@ function latestOrderUpdate(){
  return {kind:'order',text:status+(latest.number?' · №'+latest.number:''),at:new Date(latest.at).toISOString()};
 }
 const photoStages={picked_up:'pickup',delivered:'handover'};
+let courierChatSummaries=new Map();
+function renderCourierChip(button){
+ const summary=courierChatSummaries.get(button.dataset.courierChatOrder);
+ const count=summary?.unread||0;
+ const badge=button.querySelector('.messages-unread');
+ const preview=button.querySelector('.umma-order-courier-preview');
+ const text=summary?.lastMessage?window.ummaDeliveryChat?.previewText(summary.lastMessage)||'':'';
+ if(badge.textContent!==(count?String(count):''))badge.textContent=count?String(count):'';
+ badge.hidden=!count;
+ if(preview.textContent!==text)preview.textContent=text;
+ preview.hidden=!text;
+}
+function updateCourierChats(threads){
+ courierChatSummaries=new Map(threads.map(({id,unread,lastMessage})=>[id,{unread,lastMessage}]));
+ for(const button of document.querySelectorAll('#customerChatDialog[open] [data-courier-chat-order]'))renderCourierChip(button);
+}
+function courierChip(receipt,label,card,list){
+ const button=document.createElement('button');
+ button.type='button';
+ button.className='umma-order-courier-chat';
+ button.dataset.courierChatOrder=receipt.id;
+ const title=document.createElement('span');
+ title.textContent=label;
+ const badge=document.createElement('span');
+ badge.className='messages-unread';
+ badge.setAttribute('aria-live','polite');
+ const preview=document.createElement('small');
+ preview.className='umma-order-courier-preview';
+ preview.dir='auto';
+ button.append(title,badge,preview);
+ renderCourierChip(button);
+ button.onclick=()=>window.ummaDeliveryChat?.open(receipt.id,button,receipt.requestKey,()=>{
+  if(!list.closest('#customerChatDialog[open]'))return;
+  const current=[...list.children].find(row=>row.dataset.orderId===card.dataset.orderId);
+  current?.querySelector('[data-courier-chat-order]')?.focus({preventScroll:true});
+ });
+ return button;
+}
+
 function showStagePhotos(timeline,receipt,language){
  const rows=[...timeline.children].filter(row=>photoStages[row.dataset.stage]&&row.dataset.state!=='upcoming');
  const photos=window.ummaReceiptPhotos;
@@ -270,13 +309,21 @@ function renderChatFeed(list,openOrderId){
    actions.push(tracking);
   }
 
+  const pickupStage=timeline.querySelector('[data-stage="picked_up"]:not([data-state="upcoming"])');
+  const courier=pickupStage&&!cancelled&&receipt?.id&&receipt.requestKey
+   ?courierChip(receipt,copy.courierChat,card,list):null;
   const selected=id===openOrderId;
   if(selected)targetCard=card;
   const toggle=document.createElement('button');
   toggle.type='button';
   toggle.className='umma-chat-order-toggle';
   toggle.setAttribute('aria-controls',timeline.id);
+  card.append(header,toggle,timeline,...actions);
   const showStages=expanded=>{
+   if(courier){
+    if(expanded)pickupStage.append(courier);
+    else card.insertBefore(courier,timeline);
+   }
    toggle.setAttribute('aria-expanded',String(expanded));
    toggle.textContent=expanded?copy.collapse:copy.expand;
    timeline.hidden=!expanded;
@@ -290,7 +337,6 @@ function renderChatFeed(list,openOrderId){
    preferences.set(id,expanded);
    showStages(expanded);
   };
-  card.append(header,toggle,timeline,...actions);
   // Order updates belong in the chronological chat stream, never in a pinned footer.
   if(Number.isFinite(placedAt))card.dataset.timelineAt=String(placedAt);
   const nextMessage=chatMessages.find(message=>message.at>at);
@@ -558,5 +604,5 @@ function open(){
 }
 button.onclick=()=>{if(window.ummaCustomerConnect?.open)window.ummaCustomerConnect.open();else open();};
 if(inHub){button.hidden=true;button.setAttribute('aria-hidden','true');}
-window.addEventListener('umma-menu:languagechange',render);window.ummaOrderInbox={publish,open,renderChatFeed,latestOrderUpdate,photoReceipt(find){findPhotoReceipt=find;},reset(){orderPhotoViewer?.close();photoCache=new Map();stagePreferences=new WeakMap();data={states:{},messages:[],readAt:0};save();document.querySelector('dialog[data-umma-inbox]')?.close();}};render();
+window.addEventListener('umma-menu:languagechange',render);window.ummaOrderInbox={publish,open,renderChatFeed,latestOrderUpdate,updateCourierChats,photoReceipt(find){findPhotoReceipt=find;},reset(){orderPhotoViewer?.close();photoCache=new Map();stagePreferences=new WeakMap();data={states:{},messages:[],readAt:0};save();document.querySelector('dialog[data-umma-inbox]')?.close();}};render();
 })();
