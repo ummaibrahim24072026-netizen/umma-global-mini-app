@@ -44,7 +44,7 @@ async function storeHistory(value){const cache=await caches.open(PUSH_CACHE);awa
 const callId=value=>typeof value==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
 const orderNumber=value=>/^\d{1,20}$/.test(String(value))?String(value):'';
 const callTag=id=>'umma-call:'+id;
-const badgeCount=saved=>Math.min(999,(saved.count||0)+(saved.connectCount||0));
+const badgeCount=saved=>Math.min(999,(saved.count||0)+(saved.connectCount||0)+(saved.courierCount||0));
 async function setBadge(count){try{if(count)await self.navigator.setAppBadge?.(count);else await self.navigator.clearAppBadge?.();}catch{}}
 self.addEventListener('push',event=>event.waitUntil(serial(async()=>{
  let payload;try{payload=event.data.json();}catch{payload={title:'UMMA Cafe',body:'Order update'};}
@@ -66,11 +66,30 @@ self.addEventListener('push',event=>event.waitUntil(serial(async()=>{
   return;
  }
  const saved=await history();
+ const kind=payload.kind;
+ const courier=kind==='courier_chat'&&callId(payload.orderId);
+ const connect=kind==='connect';
  const duplicate=!!payload.eventId&&saved.messages.some(m=>m.eventId===payload.eventId);
- if((payload.order||payload.kind==='connect')&&!duplicate){saved.messages.push(payload);saved.messages=saved.messages.slice(-100);const key=payload.kind==='connect'?'connectCount':'count';saved[key]=Math.min(999,(saved[key]||0)+1);await storeHistory(saved);}
- await self.registration.showNotification(payload.title||'UMMA Cafe',{body:payload.body||'Order update',icon:new URL('./logo/assets/umma-icon-192.png',self.registration.scope).href,badge:new URL('./logo/assets/umma-icon-192.png',self.registration.scope).href,tag:payload.eventId||'umma-order-update',silent:duplicate,...(payload.kind==='connect'&&!duplicate?{vibrate:[200,100,200]}:{}),data:{umma:true,kind:payload.kind,orderNumber:orderNumber(payload.order?.orderNumber)}});
+ if((payload.order||connect||courier)&&!duplicate){
+  saved.messages.push(payload);
+  saved.messages=saved.messages.slice(-100);
+  const key=courier?'courierCount':connect?'connectCount':'count';
+  saved[key]=Math.min(999,(saved[key]||0)+1);
+  await storeHistory(saved);
+ }
+ await self.registration.showNotification(payload.title||'UMMA Cafe',{
+  body:payload.body||'Order update',
+  icon:new URL('./logo/assets/umma-icon-192.png',base).href,
+  badge:new URL('./logo/assets/umma-icon-192.png',base).href,
+  tag:payload.eventId||'umma-order-update',
+  silent:duplicate,
+  ...((connect||courier)&&!duplicate?{vibrate:[200,100,200]}:{}),
+  data:{umma:true,kind,orderNumber:orderNumber(payload.order?.orderNumber),...(courier?{orderId:payload.orderId}:{})}
+ });
  await setBadge(badgeCount(saved));
- const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});for(const client of windows)client.postMessage({type:payload.kind==='connect'?'UMMA_CONNECT_PUSH':'UMMA_ORDER_PUSH',payload});
+ const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+ const type=courier?'UMMA_COURIER_PUSH':connect?'UMMA_CONNECT_PUSH':'UMMA_ORDER_PUSH';
+ for(const client of windows)client.postMessage({type,payload});
 })));
 self.addEventListener('message',event=>{const data=event.data||{};
  if(data.type==='UMMA_CLOSE_CALL'&&callId(data.callId)){
@@ -80,16 +99,17 @@ self.addEventListener('message',event=>{const data=event.data||{};
   }));
   return;
  }
- if(!['UMMA_GET_HISTORY','UMMA_BADGE','UMMA_CONNECT_BADGE','UMMA_RESET'].includes(data.type))return;event.waitUntil(serial(async()=>{
+ if(!['UMMA_GET_HISTORY','UMMA_BADGE','UMMA_CONNECT_BADGE','UMMA_COURIER_BADGE','UMMA_RESET'].includes(data.type))return;event.waitUntil(serial(async()=>{
  const saved=await history();
- if(data.type==='UMMA_RESET'){saved.messages=[];saved.count=0;saved.connectCount=0;await storeHistory(saved);await setBadge(0);const notifications=await self.registration.getNotifications();for(const n of notifications)if(n.data?.umma)n.close();event.source?.postMessage({type:'UMMA_PUSH_RESET'});return;}
+ if(data.type==='UMMA_RESET'){saved.messages=[];saved.count=0;saved.connectCount=0;saved.courierCount=0;await storeHistory(saved);await setBadge(0);const notifications=await self.registration.getNotifications();for(const n of notifications)if(n.data?.umma)n.close();event.source?.postMessage({type:'UMMA_PUSH_RESET'});return;}
  if(data.type==='UMMA_GET_HISTORY'){event.source?.postMessage({type:'UMMA_PUSH_HISTORY',messages:saved.messages});return;}
- const connect=data.type==='UMMA_CONNECT_BADGE',key=connect?'connectCount':'count';
+ const courier=data.type==='UMMA_COURIER_BADGE',connect=data.type==='UMMA_CONNECT_BADGE';
+ const key=courier?'courierCount':connect?'connectCount':'count';
  saved[key]=Math.max(0,Math.min(999,Number(data.count)||0));
  await storeHistory(saved);await setBadge(badgeCount(saved));
  if(!saved[key]){
   const notifications=await self.registration.getNotifications();
-  for(const n of notifications)if(n.data?.umma&&n.data.kind!=='call'&&(n.data.kind==='connect')===connect)n.close();
+  for(const n of notifications)if(n.data?.umma&&n.data.kind!=='call'&&(n.data.kind==='connect')===connect&&(n.data.kind==='courier_chat')===courier)n.close();
  }
 }));});
 self.addEventListener('notificationclick',event=>{event.notification.close();event.waitUntil((async()=>{
@@ -110,8 +130,12 @@ self.addEventListener('notificationclick',event=>{event.notification.close();eve
   return;
  }
  const connect=data.kind==='connect';
+ const courier=data.kind==='courier_chat'&&callId(data.orderId);
  const url=new URL(connect?'./menu/?connect=1':'./menu/?messages=1',base);
- if(!connect){
+ if(courier){
+  url.searchParams.delete('messages');
+  url.searchParams.set('courierChat',data.orderId);
+ }else if(!connect){
   let number=orderNumber(data.orderNumber);
   if(!number&&event.notification.tag){
    // Notifications displayed by an older worker only carry the event ID in their tag.

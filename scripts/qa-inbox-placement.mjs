@@ -6,8 +6,9 @@ w.localStorage.setItem('umma:connect:token:v1','a'.repeat(64));
 w.AbortSignal=AbortSignal;
 w.Notification=class {static permission='granted';};
 w.PushManager=class {};
+const workerListeners=[];
 Object.defineProperty(w.navigator,'serviceWorker',{value:{
- addEventListener(){},
+ addEventListener(type, listener){if(type==='message')workerListeners.push(listener);},
  async getRegistration(){
   return {pushManager:{async getSubscription(){
    return {async unsubscribe(){throw Error('Order notifications share the browser subscription');}};
@@ -29,12 +30,21 @@ const profileClient={name:'Тест',promotions:true,pushEnabled:true};
 const senderNames=[];
 w.ummaMenuI18n={t:key=>key};
 w.eval(readFileSync('js/cafe/public-menu-profile-name.js','utf8'));
-const receipt={id:'10000000-0000-4000-8000-000000000053',requestKey:'20000000-0000-4000-8000-000000000053'};
-let photoKinds=['pickup'];
+const receipt={id:'10000000-0000-4000-8000-000000000053',requestKey:'20000000-0000-4000-8000-000000000053',orderNumber:53};
+let photoKinds=['pickup'],courierUnread=0;
+w.ummaCourierReceipts=()=>[receipt];
 const photoRequests=[];
 w.fetch=async(_url, options)=>{
  const request=JSON.parse(options.body);
  const {action,name,promotions,subscription}=request;
+ if(action==='receiptUnread'||(action==='list'&&request.orderId)){
+  assert.equal(request.orderId,receipt.id);
+  assert.equal(request.requestKey,receipt.requestKey);
+  if(action==='receiptUnread')return new Response(JSON.stringify({ok:true,unread:courierUnread}));
+  courierUnread=0;
+  return new Response(JSON.stringify({ok:true,context:{role:'customer',orderNumber:53,threadKey:'order-53',canSend:true},
+   messages:[{id:'courier-reply',seq:1,kind:'text',text:'Курьер у входа',createdAt:'2026-11-07T12:01:00Z',own:false,language:'ru'}]}));
+ }
  if(action==='receiptPhotos'){
   assert.equal(request.orderId,receipt.id);
   assert.equal(request.requestKey,receipt.requestKey);
@@ -60,27 +70,29 @@ const flush=()=>new Promise(resolve=>setTimeout(resolve,0));
 await flush();
 assert.equal(badge(trigger).textContent,'2');
 assert.equal(badge(chat).textContent,'2');
-assert.ok(badge(button).hidden);
+assert.equal(button.hidden,true);
 assert.equal(button.parentElement.id,'orderInboxHost');
 assert.equal(button.closest('dialog'),inbox);
 assert.equal(trigger.closest('.customer-actions').querySelectorAll('button[aria-controls="customerMessages"]').length,1);
 w.ummaOrderInbox.publish({id:'demo',orderNumber:52,status:'pending'});
-assert.equal(badge(button).textContent,'1');
+assert.equal(badge(chat).textContent,'3');
 assert.equal(badge(trigger).textContent,'3');
 w.ummaOrderInbox.publish({id:'demo',orderNumber:52,status:'preparing',paymentStatus:'paid'});
-assert.equal(badge(button).textContent,'3');
+assert.equal(badge(chat).textContent,'5');
 assert.equal(badge(trigger).textContent,'5');
 trigger.click();
+assert.ok(inbox.open);
+chat.click();
 await flush();
 const chatDialog=d.getElementById('customerChatDialog');
-assert.equal(inbox.open,false);
+assert.equal(inbox.open,true);
 assert.ok(chatDialog.open);
 assert.equal(chatDialog.dataset.testModal,undefined);
 assert.equal(w.sessionStorage.getItem('umma:chat:open'),'1');
 assert.equal(d.querySelector('.umma-connect-chat .connect-settings'),null);
 assert.equal(d.querySelector('.connect-settings-toggle'),null);
 assert.ok(badge(chat).hidden);
-assert.ok(badge(button).hidden, 'Order updates shown in the chat are marked read there.');
+assert.equal(button.dataset.unread,'0','Order updates shown in the chat are marked read there.');
 assert.ok(badge(trigger).hidden, 'Opening Messages clears both kinds of unread updates.');
 assert.equal(badge(trigger).textContent,'');
 const inboxStorageKey='umma:order-inbox:v1';
@@ -171,6 +183,8 @@ w.ummaOrderInbox.publish({
 });
 assert.equal(badge(trigger).textContent,'1','An update arriving after closing Messages has a badge.');
 trigger.click();
+assert.ok(inbox.open);
+chat.click();
 await flush();
 assert.ok(badge(trigger).hidden,'Reopening Messages clears the new update.');
 assert.equal(thread.scrollTop,600,'Opening the chat shows the end of the thread.');
@@ -195,7 +209,27 @@ notifyChatResize();
 assert.equal(thread.scrollTop,850,'Returning to the bottom resumes following the latest card.');
 chatDialog.close();
 assert.equal(w.sessionStorage.getItem('umma:chat:open'),null);
-assert.equal(inbox.open,false);
+assert.equal(inbox.open,true);
+inbox.close();
+courierUnread=1;
+for(const listener of workerListeners)listener({data:{type:'UMMA_COURIER_PUSH'}});
+await flush();
+const courierRow=d.querySelector('#customerCourierChats button');
+assert.match(courierRow.textContent,/Чат с курьером · Заказ №53/);
+assert.equal(badge(courierRow).textContent,'1');
+assert.equal(badge(trigger).textContent,'1');
+assert.equal(d.getElementById('customerCourierAlert').hidden,false);
+d.getElementById('customerCourierAlert').click();
+await flush();
+const courierDialog=d.querySelector('.delivery-chat-dialog');
+assert.match(courierDialog.textContent,/Курьер у входа/);
+assert.ok(badge(courierRow).hidden);
+assert.ok(badge(trigger).hidden);
+w.ummaDeliveryChat.dismiss();
+for(const listener of workerListeners)listener({data:{type:'UMMA_OPEN_COURIER',orderId:receipt.id}});
+await flush();
+assert.match(d.querySelector('.delivery-chat-dialog').textContent,/Курьер у входа/);
+w.ummaDeliveryChat.dismiss();
 w.ummaOrderInbox.open();
 const notifications=d.querySelector('dialog[data-umma-inbox]');
 assert.ok(notifications.open);
@@ -203,7 +237,7 @@ assert.ok(notifications.matches('.customer-section'));
 assert.equal(notifications.dataset.testModal,undefined);
 assert.equal(inbox.inert,true);
 assert.equal(d.activeElement.id,'ummaOrderInboxTitle');
-assert.ok(badge(button).hidden);
+assert.equal(button.hidden,true);
 assert.ok(badge(trigger).hidden);
 notifications.close();
 assert.equal(button.parentElement.id,'orderInboxHost');

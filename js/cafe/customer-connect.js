@@ -64,13 +64,16 @@ const settingsCopy={
  en:['Offers and new dishes','Get news and offers from the cafe','Cafe push notifications','Receive messages, order updates and incoming call alerts even when the app is closed. Open the app to answer a call.'],
  vi:['Ưu đãi và món mới','Nhận tin tức và ưu đãi từ quán','Thông báo đẩy của quán','Nhận tin nhắn, thông báo đơn hàng và cuộc gọi đến ngay cả khi ứng dụng đã đóng. Mở ứng dụng để trả lời cuộc gọi.']
 };
-const button=el('button',chatTitle(),'umma-connect-button');button.type='button';button.setAttribute('aria-haspopup','dialog');
+const hubTitle=()=>({ru:'Чат с UMMA',en:'Chat with UMMA',vi:'Chat với UMMA'})[lang()]||'Chat with UMMA';
+const button=el('button',inMessages?hubTitle():chatTitle(),'umma-connect-button');
+const buttonLabel=document.createTextNode(inMessages?hubTitle():chatTitle());
+button.replaceChildren(buttonLabel);button.type='button';button.setAttribute('aria-haspopup','dialog');
 (connectHost||document.querySelector('.menu-tools')||document.getElementById('cafeNotificationBar')||document.querySelector('header')||document.body).append(button);
 async function api(action,data={}){const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',signal:AbortSignal.timeout(action==='voice'?115000:15000),body:JSON.stringify({action,token,...data})});const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||t(16));return d;}
 function unread(){return (state?.messages||[]).filter(m=>m.direction!=='customer'&&!m.read_at);}
 function badge(){
  const count=unread().length;
- button.textContent=chatTitle()+(count&&!inMessages?' · '+count:'');
+ buttonLabel.data=(inMessages?hubTitle():chatTitle())+(count&&!inMessages?' · '+count:'');
  if(inMessages){
   button.dataset.unread=String(count);
   window.dispatchEvent(new Event('umma:messages-count'));
@@ -824,7 +827,10 @@ function openOrderNotification(number){
 button.addEventListener('click',inspectBrowserPush);
  window.addEventListener('pageshow',inspectBrowserPush);
  button.onclick=open;
- window.ummaCustomerConnect={open,close:()=>dialog?.close(),async sendInquiry(request,beforeOpen,confirmation){
+ window.ummaCustomerConnect={open,close:()=>dialog?.close(),
+ canEnableNotifications:()=>pushSupported()&&Notification.permission!=='denied'&&(!state?.client?.pushEnabled||!window.ummaOrderAlerts?.enabled()),
+ enableNotifications:feedback=>enablePush(feedback,true),
+ async sendInquiry(request,beforeOpen,confirmation){
   if(!publicChat||busy)throw Error(t(16));
   if(!dialog)build();
   let sent=false;
@@ -868,10 +874,13 @@ if(profileSettingsButton&&settingsDialog)profileSettingsButton.onclick=async()=>
  await refresh();
  if(settingsDialog.open)dialog?.update();
 };
-window.addEventListener('umma-menu:languagechange',()=>{button.textContent=chatTitle();if(dialog&&!dialog.open){dialog.releaseDraft();window.ummaConnectMedia.releaseAlbums(list);dialog.remove();dialog=null;}else if(dialog){window.ummaConnectMedia.releaseAlbums(list);list.replaceChildren();renderThread();}badge();renderSetup();});
+window.addEventListener('umma-menu:languagechange',()=>{if(dialog&&!dialog.open){dialog.releaseDraft();window.ummaConnectMedia.releaseAlbums(list);dialog.remove();dialog=null;}else if(dialog){window.ummaConnectMedia.releaseAlbums(list);list.replaceChildren();renderThread();}badge();renderSetup();});
 navigator.serviceWorker?.addEventListener('message',e=>{
  if(e.data?.type==='UMMA_CONNECT_PUSH')void refresh();
- if(e.data?.type==='UMMA_OPEN_CONNECT')void open();
+ if(e.data?.type==='UMMA_OPEN_CONNECT'){
+  window.dispatchEvent(new Event('umma:open-cafe-chat'));
+  void open();
+ }
  if(publicChat&&e.data?.type==='UMMA_OPEN_INBOX')openOrderNotification();
 });
 navigator.serviceWorker?.addEventListener('controllerchange',badge);
@@ -891,5 +900,5 @@ if(orderFromLink||openFromLink){
  history.replaceState(history.state,'',launchURL);
 }
 if(orderFromLink)openOrderNotification(linkedOrder);
-else if(openFromLink||resumeChat)void open();
+else if(openFromLink||(resumeChat&&!launchURL.searchParams.has('courierChat')))void open();
 })();

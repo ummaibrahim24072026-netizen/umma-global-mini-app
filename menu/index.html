@@ -503,7 +503,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   .public-cafe-menu #checkout #success[data-cash-pending="true"] #paymentState:before{flex-basis:36px;width:36px;height:36px}
   .public-cafe-menu #checkout #success[data-cash-pending="true"] #receiptHint{margin-left:45px!important}
 }
-</style><script defer src="js/core/screen-awake.js?v=profile-screen-1"></script><link rel="stylesheet" href="css/interface-polish.css?v=palette-1"><link rel="stylesheet" href="css/cafe-connect.css?v=courier-chat-layout-1"><link rel="stylesheet" href="css/connect-video-circles.css?v=palette-1"><script defer src="js/core/pwa-registration.js?v=1"></script><link rel="stylesheet" href="css/customer-cafe.css?v=install-2"><link rel="stylesheet" href="css/connect-calls.css?v=call-stability-1"><link rel="stylesheet" href="css/delivery-chat.css?v=courier-chat-layout-1">
+</style><script defer src="js/core/screen-awake.js?v=profile-screen-1"></script><link rel="stylesheet" href="css/interface-polish.css?v=palette-1"><link rel="stylesheet" href="css/cafe-connect.css?v=courier-chat-layout-1"><link rel="stylesheet" href="css/connect-video-circles.css?v=palette-1"><script defer src="js/core/pwa-registration.js?v=1"></script><link rel="stylesheet" href="css/customer-cafe.css?v=messages-hub-1"><link rel="stylesheet" href="css/connect-calls.css?v=call-stability-1"><link rel="stylesheet" href="css/delivery-chat.css?v=courier-chat-layout-1">
 <style id="umma-receipt-status-v49">
 /* Critical payment status styling: last in head to beat stale theme rules. */
 #checkout[data-stage="receipt"] .checkout-header {
@@ -772,8 +772,13 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   <div class="checkout-body customer-message-sections">
     <div id="orderInboxHost"></div>
     <div id="customerConnectHost"></div>
+    <div id="customerCourierChats"></div>
+    <p id="customerCourierEmpty" class="orders-empty" hidden></p>
+    <button type="button" id="customerMessageAlerts" hidden></button>
+    <p id="customerMessageAlertsStatus" role="status"></p>
   </div>
 </dialog>
+<button type="button" id="customerCourierAlert" hidden></button>
 <dialog id="nearbyCafe" class="customer-section" closedby="closerequest" aria-labelledby="nearbyCafeTitle">
   <div class="nearby-cafe-header">
     <div class="customer-heading"><img src="logo/assets/umma-icon-192.png" alt="" width="42" height="42"><div class="customer-heading-copy"><span class="customer-heading-brand">UMMA CAFE</span><h2 id="nearbyCafeTitle" tabindex="-1" autofocus data-i18n="Кафе рядом">Кафе рядом</h2></div></div>
@@ -919,7 +924,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 </section><p id="syncState" class="guest-hint" role="status"></p><button type="button" id="newOrder" class="primary" data-i18n="Вернуться в меню">Вернуться к меню</button></section>
 </div></dialog>
 <script src="js/vendor/qrcode-generator.js?v=1"></script>
-<script src="js/maps/delivery-zone.js"></script><script src="js/maps/umma-maps.js?v=5"></script><script src="js/vendor/libphonenumber-1.13.17.min.js"></script><script src="js/cafe/delivery-phone.js?v=1"></script><script src="js/cafe/public-menu-delivery.js?v=12"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/delivery-chat.js?v=courier-chat-layout-1"></script><script src="js/cafe/delivery-contact.js?v=1"></script><script src="js/cafe/public-menu-nearby.js?v=6"></script><script src="js/cafe/data-epoch.js?v=2"></script><script src="js/cafe/order-alerts.js?v=8"></script><script src="js/cafe/order-inbox.js?v=order-stage-photos-2"></script><script src="js/cafe/public-menu-extras.js?v=combo-configurator-1"></script>
+<script src="js/maps/delivery-zone.js"></script><script src="js/maps/umma-maps.js?v=5"></script><script src="js/vendor/libphonenumber-1.13.17.min.js"></script><script src="js/cafe/delivery-phone.js?v=1"></script><script src="js/cafe/public-menu-delivery.js?v=12"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/delivery-chat.js?v=messages-hub-1"></script><script src="js/cafe/delivery-contact.js?v=1"></script><script src="js/cafe/public-menu-nearby.js?v=6"></script><script src="js/cafe/data-epoch.js?v=2"></script><script src="js/cafe/order-alerts.js?v=messages-hub-1"></script><script src="js/cafe/order-inbox.js?v=order-stage-photos-2"></script><script src="js/cafe/public-menu-extras.js?v=combo-configurator-1"></script>
 <script src="js/cafe/product-photo.js?v=1"></script>
 <script src="js/cafe/public-menu-carousel.js?v=spotlight-compact-1"></script>
 <script src="js/cafe/combo-configurator.js?v=customer-selection-1"></script>
@@ -1899,6 +1904,11 @@ customerDock.addEventListener('click', event => {
   syncCustomerNavigation();
 }, true);
 window.addEventListener('umma:order-chat-open', () => closeCustomerSections('customerChatDialog', true));
+window.addEventListener('umma:courier-chat-open', () => closeCustomerSections('customerMessages'));
+window.addEventListener('umma:open-cafe-chat', () => {
+  if(window.ummaDeliveryChat?.isOpen())window.ummaDeliveryChat.dismiss();
+  closeCustomerSections('customerMessages',true);
+});
 customerDock.addEventListener('click', syncCustomerNavigation);
 window.addEventListener('umma:chat-visibility', syncCustomerNavigation);
 window.addEventListener('umma:order-inbox-visibility', syncCustomerNavigation);
@@ -2249,6 +2259,10 @@ function canReadCourierChat(order){
   return Boolean(order?.id&&order.requestKey&&(order.orderType||order.order_type)==='delivery'&&
     order.status!=='cancelled'&&!order.greenSmStage&&!order.isGreenSm);
 }
+window.ummaCourierReceipts=()=>[...receipts.values()].reverse().filter(order=>{
+  const created=Date.parse(order.createdAt||order.created_at);
+  return canReadCourierChat(order)&&(!Number.isFinite(created)||Date.now()-created<30*86400000);
+});
 function canContactCourier(order){
   return canReadCourierChat(order)&&!terminal(order)&&order.deliveryStatus!=='delivered';
 }
@@ -2560,4 +2574,4 @@ marketStorefront?.start();
 syncMenuHeaderHeight();
 if (location.hash === '#orders') $('receiptButton').click();
 load();
-</script><script src="js/cafe/connect-local-translation.js?v=6"></script><script src="js/cafe/connect-media.js?v=23"></script><script src="js/cafe/connect-composer.js?v=courier-chat-layout-1"></script><script src="js/cafe/connect-realtime.js?v=fulfillment-1" data-fulfillment-realtime></script><script src="js/cafe/customer-connect.js?v=storefront-order-1"></script><script src="js/cafe/customer-messages.js?v=5"></script><script src="js/cafe/menu-news.js?v=2"></script></body></html>
+</script><script src="js/cafe/connect-local-translation.js?v=6"></script><script src="js/cafe/connect-media.js?v=23"></script><script src="js/cafe/connect-composer.js?v=courier-chat-layout-1"></script><script src="js/cafe/connect-realtime.js?v=fulfillment-1" data-fulfillment-realtime></script><script src="js/cafe/customer-connect.js?v=messages-hub-1"></script><script src="js/cafe/customer-messages.js?v=messages-hub-1"></script><script src="js/cafe/menu-news.js?v=2"></script></body></html>

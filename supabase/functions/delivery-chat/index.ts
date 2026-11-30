@@ -32,10 +32,16 @@ Deno.serve(async req=>{
   const raw=await req.text();if(raw.length>16000)return reply({ok:false,error:errors.CHAT_INPUT},413);const body=JSON.parse(raw);
   const token=Deno.env.get('TELEGRAM_BOT_TOKEN'),url=Deno.env.get('SUPABASE_URL'),service=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   if(!token||!url||!service)return reply({ok:false,error:'Server configuration error'},503);
-  if(!body||!uuid(body.orderId)||!['contact','receiptPhotos','list','send','prepare','finish','translate'].includes(body.action)||
-    (!['contact','receiptPhotos'].includes(body.action)&&!Object.hasOwn(languageNames,body.language)))return reply({ok:false,error:errors.CHAT_INPUT},400);
+  if(!body||!uuid(body.orderId)||!['contact','receiptPhotos','receiptUnread','list','send','prepare','finish','translate'].includes(body.action)||
+    (!['contact','receiptPhotos','receiptUnread'].includes(body.action)&&!Object.hasOwn(languageNames,body.language)))return reply({ok:false,error:errors.CHAT_INPUT},400);
   const db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
   const actor=await verifyDeliveryContactActor(db,body);
+  if(body.action==='receiptUnread'){
+   if(actor>=0)throw Error('CHAT_ACCESS');
+   const {data,error}=await db.rpc('cafe_delivery_guest_unread',{p_order:body.orderId,p_actor:actor});
+   if(error)throw Error(error.message);
+   return reply({ok:true,unread:data});
+  }
   if(body.action==='receiptPhotos'){
    // A negative actor is issued only after validating this order's private guest receipt.
    if(actor>=0)throw Error('CHAT_ACCESS');

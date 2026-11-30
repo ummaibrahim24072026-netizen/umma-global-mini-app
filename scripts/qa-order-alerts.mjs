@@ -149,6 +149,15 @@ const opened=out.length;
 await event('notificationclick',{notification:{data:shown[0].o.data,close(){}}});
 assert.deepEqual(navigation,[orderURL,'focus']);
 assert.equal(out.length,opened);
+const orderId='abcf1234-1000-4000-8000-100000000001';
+const courier={eventId:'courier-1',title:'UMMA',body:'New message',kind:'courier_chat',orderId};
+windows=[];
+await event('push',{data:{json:()=>courier}});
+assert.equal(shown.at(-1).o.data.orderId,orderId);
+await event('notificationclick',{notification:{data:shown.at(-1).o.data,close(){}}});
+assert.equal(out.at(-1),menuURL+'?courierChat='+orderId);
+await event('message',{data:{type:'UMMA_COURIER_BADGE',count:0}});
+assert.equal(badge,0);
 }
 // Actual library generates encrypted Web Push request and VAPID signature; no network send.
 const keys=webpush.generateVAPIDKeys(),receiver=webpush.generateVAPIDKeys();const subscription={endpoint:'https://fcm.googleapis.com/fcm/send/synthetic',keys:{p256dh:receiver.publicKey,auth:Buffer.alloc(16,9).toString('base64url')}};
@@ -165,6 +174,9 @@ const request={action:'subscribe',orderId:'a'.repeat(8)+'-aaaa-4aaa-8aaa-'+ 'a'.
 assert.equal((await call(request)).status,200);assert.equal(registered,1);assert.equal((await call({...request,subscription:{...subscription,endpoint:'https://127.0.0.1/private'}})).status,400);
 assert.equal((await call({...request,requestKey:'c'.repeat(8)+'-cccc-4ccc-8ccc-'+ 'c'.repeat(12)})).status,400);
 await call({action:'dispatch'},'server-only');assert.equal(finished[0].p_success,true);gone=true;await call({action:'dispatch'},'server-only');assert.equal(finished[1].p_gone,true);gone=false;job.payload={orderNumber:8,status:'pending',paymentStatus:'pending',changes:{preorder:'batch_ready'}};await call({action:'dispatch'},'server-only');assert.match(payloads.at(-1).body,/оплатите предзаказ/);job.payload={orderNumber:8,status:'preparing',paymentStatus:'paid',changes:{status:'preparing',preorder:'batch_ready'}};await call({action:'dispatch'},'server-only');assert.equal(payloads.at(-1).body,'Блюда приготовились — собираем ваш предзаказ');
+job.payload={kind:'courier_chat',orderId:request.orderId,orderNumber:391};
+await call({action:'dispatch'},'server-only');
+assert.deepEqual(payloads.at(-1),{eventId:'j',kind:'courier_chat',title:'UMMA · №391',body:'Новое сообщение от курьера',orderId:request.orderId});
 }
 // Real PostgreSQL engine: guest ownership, trigger/no-op/rollback, leases, stale ack, RLS.
 {

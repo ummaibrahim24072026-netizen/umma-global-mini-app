@@ -214,6 +214,9 @@
    timeline.forEach(({row},i)=>{if(v.list.children[i]!==row)v.list.insertBefore(row,v.list.children[i]||null);});
    if(data.messages.length<50)v.historyComplete=true;v.older.hidden=!!v.historyComplete;v.older.disabled=false;
    if(wasBottom&&!before)v.list.scrollTop=v.list.scrollHeight;
+   if(data.context.role==='customer'&&v.requestKey&&!before&&!document.hidden){
+    window.dispatchEvent(new CustomEvent('umma:courier-chat-read',{detail:{orderId:v.id}}));
+   }
    if(!v.sending)status(v,'');void translateNext(v,sorted);
   }catch(e){status(v,e.message);v.note.textContent=e.message;v.retry.hidden=['CHAT_ACCESS','CHAT_SELF','CHAT_CLOSED'].includes(e.code);if(['CHAT_ACCESS','CHAT_SELF'].includes(e.code)){
     if(v.context?.role==='courier'){close();return;}
@@ -333,7 +336,10 @@
  window.addEventListener('umma:languagechange',()=>{if(view){view.language='';resetThread(view);void poll(view,false);}});
  document.addEventListener('visibilitychange',()=>{if(document.hidden)view?.composer.close();else if(view)void poll(view,false);});
  window.addEventListener('pagehide',()=>view?.composer.close());
- window.ummaDeliveryChat={open,close(){if(view?.photoViewer)closePhoto(view);else close();},isOpen:()=>!!view,
+ window.ummaDeliveryChat={open,dismiss:close,
+  isOrderOpen:id=>view?.id===id,
+  async unread(order){return (await api({id:order.id,requestKey:order.requestKey},'receiptUnread')).unread;},
+  close(){if(view?.photoViewer)closePhoto(view);else close();},isOpen:()=>!!view,
   syncCourierOrders(ids){if(view?.context?.role==='courier'&&!ids.includes(view.id))close();},
   contact:orderId=>api({id:orderId},'contact')};
 })();

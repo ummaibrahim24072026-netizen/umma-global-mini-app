@@ -20,10 +20,15 @@ try{
    create function public.cafe_web_rate_allow(text) returns boolean language sql as 'select true';
    create table umma_private.public_guest_requests(request_key uuid primary key, order_id uuid not null);
    alter table public.cafe_orders add column green_sm_stage text;
+   create table umma_private.cafe_push_subscriptions(id uuid default gen_random_uuid(), order_id uuid, expires_at timestamptz);
+   create table umma_private.cafe_push_jobs(subscription_id uuid, payload jsonb);
+   create function public.cafe_push_wake() returns void language sql as 'select pg_catalog.pg_sleep(0)';
  `);
  await db.exec(readFileSync('supabase/migrations/20261122135000_verify_guest_delivery_request.sql','utf8'));
  const contactMigration=readdirSync('supabase/migrations').find(file=>file.endsWith('_cafe_delivery_contact.sql'));
  await db.exec(readFileSync('supabase/migrations/'+contactMigration,'utf8'));
+ const alertsMigration=readdirSync('supabase/migrations').find(file=>file.endsWith('_cafe_courier_message_alerts.sql'));
+ await db.exec(readFileSync('supabase/migrations/'+alertsMigration,'utf8'));
  await q("insert into telegram_users(telegram_id,role,language_code) values(10,'user','ru'),(20,'employee','vi'),(30,'user','en'),(40,'employee','en')");
  await q("insert into locations(id,name,location_type) values($1,'Isolated test cafe','cafe')",[cafe]);
  await q("insert into cafe_orders(id,location_id,customer_telegram_id,courier_telegram_id,order_type,delivery_status,delivery_address) values($1,$2,10,20,'delivery','courier_assigned','Isolated test address')",[order,cafe]);
@@ -79,6 +84,7 @@ try{
  await q('insert into umma_private.public_guest_requests values($1,$2)',[guestKey,guestOrder]);
  const guestActor=async(key)=>(await q('select cafe_delivery_guest_identity($1,$2) v',[guestOrder,key])).rows[0].v;
  assert.equal(await guestActor(randomUUID()),null);
+ await q("insert into umma_private.cafe_push_subscriptions(order_id,expires_at) values($1,now()+interval '1 day'),($1,now()-interval '1 day'),($2,now()+interval '1 day')",[guestOrder,order]);
  const guest=Number(await guestActor(guestKey));assert.ok(guest<0);assert.equal(Number(await guestActor(guestKey)),guest);
  const contact=async actor=>(await q('select cafe_delivery_contact($1,$2) v',[guestOrder,actor])).rows[0].v;
  assert.deepEqual(await contact(20),{phone:'+84912345678',chat:true});
@@ -94,10 +100,28 @@ try{
  assert.equal((await signal('poll',randomUUID(),20)).call,null);
  const fromGuest=await action(guest,'send',{kind:'text',text:'Guest text',requestKey:randomUUID()},guestOrder);
  assert.equal((await action(20,'list',{},guestOrder)).messages[0].id,fromGuest.message.id);
+ const unread=async(id=guestOrder,actor=guest)=>(await q('select cafe_delivery_guest_unread($1,$2) v',[id,actor])).rows[0].v;
+ const pushJobs=async()=>(await q('select payload from umma_private.cafe_push_jobs')).rows.map(row=>row.payload);
+ assert.equal(await unread(),0);
+ assert.deepEqual(await pushJobs(),[]);
+ const textFromCourier={kind:'text',text:'I am at the entrance',requestKey:randomUUID()};
+ await action(20,'send',textFromCourier,guestOrder);
+ await action(20,'send',textFromCourier,guestOrder);
+ assert.equal(await unread(),1);
+ assert.equal(await unread(order),0);
+ assert.equal(await unread(guestOrder,30),0);
+ assert.equal(await unread(),1,'Checking the count never marks the message read');
+ assert.equal((await pushJobs()).length,1);
+ assert.deepEqual((await pushJobs())[0],{kind:'courier_chat',orderId:guestOrder,orderNumber:(await action(20,'list',{},guestOrder)).context.orderNumber});
  const guestVoice=await action(20,'prepare',{kind:'voice',mime:'audio/webm',size:8,text:'',requestKey:randomUUID()},guestOrder);
  await q("insert into storage.objects values('delivery-chat',$1,$2)",[guestVoice.message.object_path,JSON.stringify({size:8,mimetype:'audio/webm'})]);
+ assert.equal((await pushJobs()).length,1);
  await action(20,'finish',{messageId:guestVoice.message.id},guestOrder);
+ await action(20,'finish',{messageId:guestVoice.message.id},guestOrder);
+ assert.equal((await pushJobs()).length,2);
+ assert.equal(await unread(),2);
  assert.equal((await action(guest,'list',{},guestOrder)).messages.at(-1).kind,'voice');
+ assert.equal(await unread(),0);
  await q("update cafe_orders set delivery_status='delivered' where id=$1",[guestOrder]);
  await assert.rejects(contact(20),/CHAT_ACCESS/);
  await assert.rejects(action(20,'list',{},guestOrder),/CHAT_ACCESS/);
@@ -155,6 +179,7 @@ try{
   }};
   return chain;
  },rpc:async(name,args)=>{
+  if(name==='cafe_delivery_guest_unread')return {data:await unread(args.p_order,args.p_actor)};
   if(name==='cafe_delivery_guest_identity')return {data:args.p_order===guestOrder?await guestActor(args.p_request_key):null};
   if(name==='cafe_delivery_contact'){
    try{return {data:await contact(args.p_actor)};}catch(error){return {error};}
@@ -183,6 +208,10 @@ try{
  assert.equal(guestListing.status,200);assert.equal(guestListing.data.context.role,'customer');
  assert.equal(guestListing.data.context.canSend,false);
  assert.deepEqual(guestListing.data.deliveryPhotos.map(p=>p.id),[guestPickup,guestHandover]);
+ const unreadRequest={initData:undefined,orderId:guestOrder,requestKey:guestKey,action:'receiptUnread'};
+ assert.equal((await post(10,unreadRequest)).data.unread,0);
+ assert.equal((await post(10,{...unreadRequest,requestKey:randomUUID()})).status,403);
+ assert.equal((await post(20,{action:'receiptUnread'})).status,403);
  const photoRequest={initData:undefined,orderId:guestOrder,requestKey:guestKey,action:'receiptPhotos'};
  const callsBeforePhotos=dbCalls;
  assert.deepEqual((await post(10,photoRequest)).data,{ok:true,kinds:['pickup','handover']});
