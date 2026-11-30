@@ -32,7 +32,7 @@
     const exclusiveGroups = new Set();
     for (const [id, quantity] of Object.entries(selection.extras)) {
       const option = config.extras.find(row => row.id === id);
-      if (!option || !Number.isInteger(quantity) || quantity < 1 || quantity > (option.maxQuantity || 1)) return null;
+      if (!option || !Number.isInteger(quantity) || quantity < 1 || (!option.repeatable && quantity > (option.maxQuantity || 1))) return null;
       if (option.exclusiveGroup) {
         if (quantity!==1 || exclusiveGroups.has(option.exclusiveGroup)) return null;
         exclusiveGroups.add(option.exclusiveGroup);
@@ -41,6 +41,7 @@
       components.push({...option, extra:true, quantity, amount:option.amount * quantity, portions:option.portions * quantity,
         pieceCount:option.pieceCount ? option.pieceCount * quantity : null});
     }
+    if (!Number.isSafeInteger(subtotal + extrasVnd) || subtotal + extrasVnd > 100000000) return null;
     const demand = new Map();
     for (const option of components) {
       const portions = Math.round(option.portions * 1000);
@@ -82,9 +83,8 @@
   function optionPhoto(option, view) {
     const photo = view.photo?.(option);
     if (!photo) return '';
-    const crop = photo.crop ? ' storefront-combo-thumb-' + view.escape(photo.crop) : '';
-    return '<span class="storefront-combo-thumb' + crop + '"><img src="' +
-      view.escape(photo.src) + '" alt="" loading="lazy" decoding="async"></span>';
+    return '<span class="storefront-combo-thumb"><img src="' + view.escape(photo) +
+      '" alt="" loading="lazy" decoding="async"></span>';
   }
 
   function groupControl(group, selection, view) {
@@ -110,6 +110,35 @@
         ' <select data-combo-choice="' + groupId + '">' + options + '</select></label></p>';
   }
 
+  function extraControl(option, count, view) {
+    const {escape, money} = view;
+    const caption = label(option, view) + ' +' + money(option.surchargeVnd);
+    const id = escape(option.id);
+    const photo = optionPhoto(option, view);
+    if (option.repeatable) {
+      return '<div class="storefront-combo-repeatable"><span class="storefront-combo-extra-label">' +
+        photo + '<span>' + escape(caption) + '</span></span>' +
+        '<div class="storefront-combo-stepper" role="group" aria-label="' + escape(caption) + '">' +
+        '<button type="button" data-combo-step="-1" aria-label="' + escape('− ' + label(option, view)) + '">−</button>' +
+        '<output data-combo-extra="' + id + '">' + count + '</output>' +
+        '<button type="button" data-combo-step="1" aria-label="' + escape('+ ' + label(option, view)) + '">+</button></div></div>';
+    }
+    return '<p class="storefront-combo-field"><label><span class="storefront-combo-extra-label">' + photo +
+      '<span>' + escape(caption) + '</span></span><select data-combo-extra="' + id + '"' +
+      (hasStock(option) ? '' : ' disabled') + '>' +
+      Array.from({length:(option.maxQuantity || 1) + 1}, (_, quantity) =>
+        '<option value="' + quantity + '"' + (count === quantity ? ' selected' : '') +
+        '>' + escape(view.number(quantity)) + '</option>').join('') + '</select></label></p>';
+  }
+
+  function canAddExtra(option, currentQuote) {
+    if (!currentQuote || currentQuote.price_vnd + option.surchargeVnd > 100000000) return false;
+    const used = currentQuote.comboComponents
+      .filter(component => component.productId === option.productId)
+      .reduce((sum, component) => sum + Math.round(component.portions * 1000), 0);
+    return used + Math.round(option.portions * 1000) <= Math.round(option.availablePortions * 1000);
+  }
+
   function mount(container, config, selection, view, save) {
     const {escape, t, money} = view;
     const priceMarkup = '<div data-combo-price aria-live="polite"></div>';
@@ -121,17 +150,23 @@
       '</ul></div>' : '') +
       config.groups.map(group => groupControl(group, selection, view)).join('') +
       (config.extras.length ? '<details class="storefront-combo-extras"' + (Object.keys(selection.extras).length ? ' open' : '') + '><summary>' +
-        escape(t("Дополнения")) + '</summary>' + config.extras.map(option =>
-          '<p class="storefront-combo-field"><label><span class="storefront-combo-extra-label">' +
-          optionPhoto(option, view) + '<span>' + escape(label(option, view) + ' +' + money(option.surchargeVnd)) + '</span></span>' +
-          ' <select data-combo-extra="' + escape(option.id) + '"' + (hasStock(option) ? '' : ' disabled') + '>' +
-          Array.from({length:(option.maxQuantity || 1) + 1}, (_, quantity) =>
-           '<option value="' + quantity + '"' + ((selection.extras[option.id] || 0) === quantity ? ' selected' : '') +
-            '>' + escape(view.number(quantity)) + '</option>').join('') + '</select></label></p>').join('') + '</details>' : '') +
+        escape(t("Дополнения")) + '</summary>' +
+        config.extras.map(option => extraControl(option, selection.extras[option.id] || 0, view)).join('') +
+        '</details>' : '') +
       (view.customer ? '' : priceMarkup) + '<button type="button" class="primary" data-combo-submit></button>';
     const price = container.querySelector('[data-combo-price]');
     const button = container.querySelector('[data-combo-submit]');
+    const steppers = [...container.querySelectorAll('.storefront-combo-stepper')].map(control => {
+      const output = control.querySelector('output');
+      const [minus, plus] = control.querySelectorAll('button');
+      const option = config.extras.find(row => row.id === output.dataset.comboExtra);
+      return {output, minus, plus, option};
+    });
     let draft, currentQuote;
+    for (const {output, minus, plus} of steppers) {
+      minus.onclick = () => { output.value = Number(output.value) - 1; update(); };
+      plus.onclick = () => { output.value = Number(output.value) + 1; update(); };
+    }
     function update() {
       draft = {
         choices:Object.fromEntries([...container.querySelectorAll('select[data-combo-choice], input[data-combo-choice]:checked')]
@@ -140,6 +175,10 @@
           .map(select => [select.dataset.comboExtra, Number(select.value)])),
       };
       currentQuote = quote(config,draft);
+      for (const {output, minus, plus, option} of steppers) {
+        minus.disabled = Number(output.value) === 0;
+        plus.disabled = !canAddExtra(option, currentQuote);
+      }
       const available = currentQuote?.available > 0;
       const saving = currentQuote?.savingVnd > 0
         ? '<p class="storefront-combo-saving">' + escape(t("Выгода {amount}", {amount:money(currentQuote.savingVnd)})) + '</p>' : '';

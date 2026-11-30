@@ -50,10 +50,13 @@
         {min:.001,max:20,step:.001,required:true});
       const amount = input(row,"Количество в наборе","number",option.amount,{min:.01,max:99999,step:.01,required:true});
       const unit = select(row,"Единица",units,option.unit);
-      const reference = kind==="extra"?null:input(row,"Обычная цена этой порции, ₫","number",option.referenceVnd,{min:1,max:9999999});
+      const reference = kind==="extra"?null:input(row,"Обычная цена этой порции, ₫","number",option.referenceVnd,{min:0,max:9999999});
       const surcharge = kind==="fixed"?null:input(row,kind==="extra"?"Цена дополнения, ₫":"Доплата, ₫","number",
         option.surchargeVnd??(kind==="extra"?10000:0),{min:kind==="extra"?1:0,max:9999999,required:true});
-      const max = kind==="extra"?input(row,"Максимум на набор","number",option.maxQuantity??1,{min:1,max:9,required:true}):null;
+      const repeatable = kind==="extra"?input(row,"Количество по наличию","checkbox",option.repeatable):null;
+      const max = kind==="extra"?input(row,"Максимум на набор","number",option.maxQuantity??1,
+        {min:1,max:9,required:true,disabled:repeatable.checked}):null;
+      if(repeatable)repeatable.onchange=()=>{max.disabled=repeatable.checked;};
       const pieceCount = input(row,"Штук в указанной порции","number",option.pieceCount,{min:1,max:999});
       const labels = ["ru","en","vi"].map(lang=>[lang,input(row,"Название в комбо ("+lang.toUpperCase()+")","text",option.labels?.[lang],{maxLength:120})]);
       const exclusiveGroup = kind==="extra"?input(row,"Группа, из которой можно добавить одну позицию","text",option.exclusiveGroup,
@@ -66,7 +69,10 @@
       const id = option.id || crypto.randomUUID();
       rows.set(row,{recommended,read:()=>({id,productId:product.value,portions:portions.valueAsNumber,amount:amount.valueAsNumber,unit:unit.value,
         ...(reference?.value?{referenceVnd:reference.valueAsNumber}:{}),
-        ...(surcharge?{surchargeVnd:surcharge.valueAsNumber}:{}),...(max?{maxQuantity:max.valueAsNumber}:{}),
+        ...(surcharge?{surchargeVnd:surcharge.valueAsNumber}:{}),...(repeatable?.checked?{repeatable:true}:max?{maxQuantity:max.valueAsNumber}:{}),
+        ...(option.hidePhoto?{hidePhoto:true}:{}),
+        ...(option.photoUrl&&product.value===option.productId&&amount.valueAsNumber===option.amount&&unit.value===option.unit
+          ?{photoUrl:option.photoUrl}:{}),
         ...(pieceCount.value?{pieceCount:pieceCount.valueAsNumber}:{}),
         ...(exclusiveGroup?.value?{exclusiveGroup:exclusiveGroup.value}:{}),
         labels:Object.fromEntries(labels.filter(([,field])=>field.value.trim()).map(([lang,field])=>[lang,field.value.trim()]))})});
@@ -130,6 +136,7 @@
     root.append(recommendations);
     return ()=>({mode:mode.value,discount:discount.valueAsNumber,position:position.valueAsNumber,
       startsAt:start.value||null,endsAt:end.value||null,archived:archived.checked,
+      ...(config.legacySauceChoice?{legacySauceChoice:true}:{}),
       fixed:fixedOptions.read(),groups:[...groups.values()].map(read=>read()),extras:extraOptions.read(),
       recommendations:[...recommendedDishes.selectedOptions].map(option=>option.value),
       ...Object.fromEntries(localized.flatMap(({lang,name,description})=>[

@@ -903,22 +903,35 @@
   object-fit: contain;
 }
 
-/* These menu items use close-ups from the published combo photo. */
-.public-cafe-menu .storefront-combo-thumb-herb-ayran img,
-.public-cafe-menu .storefront-combo-thumb-garlic-sauce img {
-  position: absolute;
-  width: auto;
-  max-width: none;
+.public-cafe-menu .storefront-combo-repeatable {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-block-start: 10px;
 }
 
-.public-cafe-menu .storefront-combo-thumb-herb-ayran img {
-  height: 96px;
-  inset: -2px auto auto -98px;
+.public-cafe-menu .storefront-combo-stepper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
-.public-cafe-menu .storefront-combo-thumb-garlic-sauce img {
-  height: 192px;
-  inset: -95px auto auto -85px;
+.public-cafe-menu .storefront-combo-stepper button {
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--umma-brand-line-strong);
+  border-radius: 10px;
+  background: var(--umma-brand-primary);
+  color: white;
+  font-weight: 700;
+}
+
+.public-cafe-menu .storefront-combo-stepper output {
+  min-width: 2ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .public-cafe-menu .storefront-combo-choices {

@@ -17,12 +17,12 @@ const drinks = [
 ];
 const combo = {id,sku:'UMMA-COMBO-'+id,name_ru:'COMBO №1',name_en:'COMBO №1',name_vi:'COMBO №1',price_vnd:80000,stockManaged:true,image_url:'assets/combo.webp',
  comboConfiguration:{mode:'fixed',basePriceVnd:80000,recommendations:[dishId],
-  fixed:[option('plov',dishId,'Плов',150,'g',60000)],
+  fixed:[{...option('plov',dishId,'Плов',150,'g',60000),hidePhoto:true}],
   groups:[{id:'drink',kind:'drink',defaultId:'regular',options:[
    option('regular',drinkId,'Айран',300,'ml',30000),option('large',thirdId,'Айран',500,'ml',40000,10000),
    option('sold-out','77777777-7777-4777-8777-777777777777','Компот',500,'ml',40000,10000,0),
   ]}],
-  extras:[option('sauce',dishId,'Соус',1,'pcs',10000,10000)]}};
+  extras:[{...option('sauce',dishId,'Соус',1,'pcs',10000,10000),repeatable:true}]}};
 const calls = [];
 const dom = new JSDOM(read('menu/index.html'),{url:'https://qa.invalid/menu/',runScripts:'dangerously',pretendToBeVisual:true,
  beforeParse(window){
@@ -58,7 +58,7 @@ try {
  click(comboButton);
  assert.equal(card.querySelectorAll('img').length,1);
  assert.ok(d.querySelector('#dishDetails .dish-detail-photo').src.endsWith('/assets/combo.webp'));
- assert.ok(d.querySelector('.storefront-combo-included img').src.endsWith('/plov-white-v2.webp'));
+ assert.equal(d.querySelector('.storefront-combo-included img'),null);
  assert.equal(d.querySelector('[data-combo-choice="drink"]:checked').value,'regular');
  assert.equal(d.querySelector('[data-combo-choice="drink"][value="sold-out"]').disabled,true);
  assert.ok(d.querySelector('[data-combo-choice="drink"][value="large"]').closest('label').querySelector('img').src.endsWith('/assets/large.webp'));
@@ -71,8 +71,12 @@ try {
  click(comboButton);
  click('[data-combo-choice="drink"][value="large"]');
  const extra=d.querySelector('[data-combo-extra="sauce"]');
- extra.value='1';
- extra.dispatchEvent(new window.Event('change',{bubbles:true}));
+ const stepper=extra.closest('.storefront-combo-stepper');
+ for(let quantity=0;quantity<3;quantity++)stepper.querySelector('[data-combo-step="1"]').click();
+ assert.equal(extra.value,'3');
+ assert.match(d.querySelector('[data-combo-submit]').textContent,/120\s*000/);
+ for(let quantity=0;quantity<2;quantity++)stepper.querySelector('[data-combo-step="-1"]').click();
+ assert.equal(extra.value,'1');
  assert.match(d.querySelector('[data-combo-submit]').textContent,/100\s*000/);
  click('[data-combo-submit]');
  click('#openCart');
