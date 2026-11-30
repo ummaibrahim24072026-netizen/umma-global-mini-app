@@ -1075,7 +1075,8 @@ function renderCafeSections(){
  host.innerHTML=visible.map(([id,label,icon])=>{
   const title=esc(t(label));
   const stackedPhoto=id==='breakfast'||id==='combo';
-  const image='<img src="assets/menu-category-art/'+id+'.webp" alt="" decoding="async">';
+  const imageVersion=id==='combo'?'?v=cutout-1':'';
+  const image='<img src="assets/menu-category-art/'+id+'.webp'+imageVersion+'" alt="" decoding="async">';
   const detail=id==='combo'&&comboPrices.length
    ?t('от {amount}',{amount:money(Math.min(...comboPrices))}):t('Смотреть меню');
   const caption='<strong>'+title+'</strong>'+(stackedPhoto?'<small>'+esc(detail)+'</small>':'');
