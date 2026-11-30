@@ -284,6 +284,38 @@ dialog.delivery-inbox-dialog[open] {
   font: inherit;
   font-weight: 700;
 }
+.courier-chat-alerts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.courier-chat-inbox-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.courier-chat-inbox-button .messages-unread:not([hidden]) {
+  min-width: 20px;
+  padding: 3px 6px;
+  border-radius: 999px;
+  background: #007780;
+  color: #fff;
+  font-size: 12px;
+}
+.courier-chat-notice[hidden] { display: none; }
+.courier-chat-notice {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 8px 12px;
+  border: 1px solid #b9e4e5;
+  border-radius: 12px;
+  background: #e1f7f7;
+  color: #155356;
+  font: inherit;
+  font-weight: 700;
+  text-align: start;
+}
 @media (max-width: 560px) {
   dialog.delivery-inbox-dialog[open] {
     position: fixed;

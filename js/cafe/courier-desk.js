@@ -8,6 +8,49 @@
  let board=null,tab='available',tabChosen=false,watch=null,position=null,lastPositionSent=0,positionSending=false,shiftBusy=false,gpsError='',generation=0,heartbeat=null,heartbeatRequest=null;
  async function api(body){const initData=(window.ummaStaffAuth?.credential()||window.Telegram?.WebApp?.initData);if(!initData)throw Error('Откройте приложение через Telegram');const r=await fetch('https://zwzojugspldexyyljwpr.supabase.co/functions/v1/cafe-kitchen',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,initData}),signal:AbortSignal.timeout(12000)});const data=await r.json();if(!r.ok||!data.ok)throw Error(data.error||'Не удалось обновить рабочий статус');return data;}
  let lastNotice='';
+ let chatThreads=[],chatSession='',chatRequest=null;
+ const staffSession=()=>window.ummaStaffAuth?.credential()||'';
+ function renderChatAlerts(){
+  const inbox=$('courierChatInbox'),notice=$('courierChatNotice');
+  if(!inbox||!notice)return;
+  const threads=chatSession===staffSession()?chatThreads:[];
+  const badge=inbox.querySelector('.messages-unread');
+  const unread=threads.reduce((total,thread)=>total+thread.unread,0);
+  badge.textContent=unread?String(unread):'';
+  badge.hidden=!unread;
+  const chat=window.ummaDeliveryChat;
+  const latest=threads.find(thread=>thread.unread&&!chat?.isOrderOpen(thread.id));
+  notice.hidden=!latest;
+  if(!latest){notice.removeAttribute('data-delivery-chat');return;}
+  notice.dataset.deliveryChat=latest.id;
+  const title='Новое сообщение · заказ №'+latest.orderNumber;
+  if(notice.textContent!==title)notice.textContent=title;
+ }
+ async function refreshChatAlerts(){
+  const session=staffSession(),root=$('courierOffers'),chat=window.ummaDeliveryChat;
+  if(chatSession!==session){chatSession=session;chatThreads=[];renderChatAlerts();}
+  if(!web||!session||document.hidden||!root?.querySelector('#courierChatInbox')||root.closest('[hidden]')||
+     !chat?.courierThreads||chatRequest||document.querySelector('.delivery-inbox-dialog[open]'))return;
+  const request=chat.courierThreads();
+  chatRequest=request;
+  try{
+   const threads=await request;
+   if(staffSession()!==session)return;
+   chatThreads=threads;renderChatAlerts();
+  }catch{/* Keep unread indicators through brief connection failures. */ }
+  finally{if(chatRequest===request)chatRequest=null;}
+ }
+ if(web){
+  setInterval(()=>void refreshChatAlerts(),4000);
+  document.addEventListener('visibilitychange',()=>void refreshChatAlerts());
+  window.addEventListener('online',()=>void refreshChatAlerts());
+  window.addEventListener('umma:delivery-chat-close',()=>void refreshChatAlerts());
+  window.addEventListener('umma:courier-inbox-refresh',event=>{
+   const session=staffSession();if(!session)return;
+   chatSession=session;chatThreads=event.detail.threads;renderChatAlerts();
+  });
+ }
+
  function notice(text){lastNotice=text;const el=$('courierDeskMessage');if(el)el.textContent=text;}
  function connection(){const el=$('courierConnection');if(el){el.hidden=navigator.onLine!==false;el.textContent='Нет связи. Подключитесь к интернету перед изменением заказа.';}}
  function stopGeo(){generation++;if(watch!==null)navigator.geolocation?.clearWatch(watch);watch=null;position=null;lastPositionSent=0;}
@@ -98,7 +141,7 @@
    ? '<p class="courier-cash-balance"><span>Принято наличными сегодня</span><strong>'+esc(money(board.cashReceivedTodayVnd))+'</strong></p>'
    : '';
   const html='<p id="courierConnection" class="courier-connection" role="status" hidden></p>'+shift+cashBalance+
-   '<nav class="courier-desk-tabs" role="tablist" aria-label="Доставки курьера">'+(web?workTab+availableTab:availableTab+workTab)+'<button type="button" role="tab" data-courier-tab="history">История</button></nav><button type="button" class="courier-chat-inbox-button" data-courier-chat-inbox>Сообщения</button>'+
+   '<nav class="courier-desk-tabs" role="tablist" aria-label="Доставки курьера">'+(web?workTab+availableTab:availableTab+workTab)+'<button type="button" role="tab" data-courier-tab="history">История</button></nav><div class="courier-chat-alerts"><button type="button" id="courierChatInbox" class="courier-chat-inbox-button" data-courier-chat-inbox>Сообщения<span class="messages-unread" hidden></span></button><button type="button" id="courierChatNotice" class="courier-chat-notice" hidden></button></div>'+
    (web?'':personalOffers)+
    (web?'<p id="courierHistorySummary" hidden>Доставлено сегодня: '+Number(board.completedToday||0)+'</p>':'')+
    (web?'<div id="courierAvailablePool">'+personalOffers+
@@ -107,8 +150,10 @@
   if(root._deskMarkup!==html){
    const feedback=$('courierDeskMessage')?.textContent??lastNotice;
    root.innerHTML=html;root._deskMarkup=html;
+   renderChatAlerts();
    if(web)notice(feedback);
   }
+  if(web&&chatSession!==staffSession())void refreshChatAlerts();
   applyTab(previousTab!==tab);updateGpsLabel();updateDeadlines();connection();
   if(!web)notice(lastNotice);
   if(board.online){startHeartbeat();startGeo();if(!previousOnline)void pulse();}else if(previousOnline)stopGeo();

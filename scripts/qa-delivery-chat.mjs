@@ -12,7 +12,7 @@ const q=(s,a=[])=>db.query(s,a);
 try{
  await db.exec(readFileSync('tests/fixtures/supabase-public-schema.sql','utf8'));
  await db.exec('create role anon;create role authenticated;create role service_role;create schema storage;create table storage.objects(bucket_id text,name text,metadata jsonb);');
- await db.exec("create schema umma_private; create table umma_private.cafe_notifications(id uuid default gen_random_uuid(),order_id uuid,recipient bigint,workspace text,kind text,title text,send_to_bot boolean);");
+ await db.exec("create schema umma_private; create table umma_private.cafe_notifications(id uuid default gen_random_uuid(),order_id uuid,recipient bigint,workspace text,kind text,title text,send_to_bot boolean,sent_at timestamptz);");
  await db.exec(readFileSync('supabase/proposals/delivery-chat.sql','utf8'));
  await db.exec(`
    create schema cron;
@@ -32,6 +32,13 @@ try{
  await db.exec(readFileSync('supabase/migrations/'+alertsMigration,'utf8'));
  const archiveMigration=readdirSync('supabase/migrations').find(file=>file.endsWith('_cafe_delivery_chat_archive.sql'));
  await db.exec(readFileSync('supabase/migrations/'+archiveMigration,'utf8'));
+ await q("insert into umma_private.cafe_notifications(workspace,kind,send_to_bot) values('courier','chat',true),('courier','offer',true)");
+ const webNotifications=readdirSync('supabase/migrations').find(file=>file.endsWith('_delivery_chat_web_notifications.sql'));
+ await db.exec(readFileSync('supabase/migrations/'+webNotifications,'utf8'));
+ assert.deepEqual((await q("select kind,send_to_bot from umma_private.cafe_notifications order by kind")).rows,
+  [{kind:'chat',send_to_bot:false},{kind:'offer',send_to_bot:true}]);
+ await q("delete from umma_private.cafe_notifications");
+
  await q("insert into telegram_users(telegram_id,role,language_code) values(10,'user','ru'),(20,'employee','vi'),(30,'user','en'),(40,'employee','en')");
  await q("insert into locations(id,name,location_type) values($1,'Isolated test cafe','cafe')",[cafe]);
  await q("insert into cafe_orders(id,location_id,customer_telegram_id,courier_telegram_id,order_type,delivery_status,delivery_address) values($1,$2,10,20,'delivery','courier_assigned','Isolated test address')",[order,cafe]);
@@ -140,6 +147,9 @@ try{
  const courierInbox=async(actor)=>(await q('select cafe_courier_chat_inbox($1) v',[actor])).rows[0].v;
  assert.equal((await courierInbox(20)).find(t=>t.id===guestOrder).lastMessage.text,'Post-handover reply');
  assert.ok(!(await courierInbox(40)).some(t=>t.id===guestOrder));
+ assert.equal((await courierInbox(20)).find(t=>t.id===guestOrder).unread,1);
+ assert.equal((await q("select count(*)::int v from umma_private.cafe_notifications where kind='chat' and send_to_bot")).rows[0].v,0);
+
  await q("update cafe_order_events set created_at=clock_timestamp()-interval '12 hours' where order_id=$1",[guestOrder]);
  await q("update cafe_orders set status='completed',completed_at=clock_timestamp(),created_at=clock_timestamp()-interval '31 days' where id=$1",[guestOrder]);
  for(const actor of [guest,20]){
@@ -269,7 +279,7 @@ try{
  assert.equal((await post(20,{action:'finish',messageId:pending.id})).status,200);
  const callsBefore=calls.length;assert.equal((await post(10,{action:'translate',messageId:pending.id})).data.state,'ready');assert.equal(calls.length,callsBefore+3,'real entrypoint invokes transcription, translation and speech once');
  assert.equal((await post(10,{action:'translate',messageId:pending.id})).data.state,'ready');assert.equal(calls.length,callsBefore+3,'ready translation cache prevents repeat provider billing');
- const listing=(await post(10,{action:'list'})).data;const rendered=listing.messages.find(m=>m.id===pending.id);assert.ok(rendered.mediaUrl);assert.ok(rendered.translation.audioUrl);assert.equal(rendered.object_path,undefined);assert.equal(rendered.sender,undefined);assert.equal(rendered.translation.lease,undefined);assert.ok(notificationRuns>0);
+ const listing=(await post(10,{action:'list'})).data;const rendered=listing.messages.find(m=>m.id===pending.id);assert.ok(rendered.mediaUrl);assert.ok(rendered.translation.audioUrl);assert.equal(rendered.object_path,undefined);assert.equal(rendered.sender,undefined);assert.equal(rendered.translation.lease,undefined);assert.equal(notificationRuns,0,'chat requests never dispatch Telegram notifications');
  serverKey='';
  const keylessMessage=await post(20,{action:'send',requestKey:randomUUID(),kind:'text',text:'Synthetic keyless message',language:'vi'});assert.equal(keylessMessage.status,200);
  const beforeFree=freeCalls.length;const keyless=await post(10,{action:'translate',messageId:keylessMessage.data.messageId});assert.equal(keyless.data.state,'ready','authenticated keyless text uses saved sender language and free provider');

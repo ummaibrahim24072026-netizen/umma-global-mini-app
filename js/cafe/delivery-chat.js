@@ -439,6 +439,10 @@
   v.title.focus({preventScroll:true});
   void poll(v);
  }
+ async function courierThreads(){
+  const data=await api({},'courierInbox');
+  return data.threads.map(order=>({...order,deadline:localDeadline(order)})).sort(sortThreads);
+ }
  function openCourierInbox(opener){
   const dialog=el('dialog',null,'delivery-inbox-dialog');
   dialog.dir=language()==='ar'?'rtl':'ltr';
@@ -495,8 +499,11 @@
    if(loading||document.hidden||view||!dialog.open)return;
    loading=true;
    try{
-    const data=await api({},'courierInbox');if(!dialog.open)return;
-    threads=data.threads.map(order=>({...order,deadline:localDeadline(order)})).sort(sortThreads);
+    const session=window.ummaStaffAuth?.credential();
+    const next=await courierThreads();if(!dialog.open)return;
+    if(session!==window.ummaStaffAuth?.credential()){dialog.close();return;}
+    threads=next;
+    window.dispatchEvent(new CustomEvent('umma:courier-inbox-refresh',{detail:{threads}}));
     const ids=new Set(threads.map(order=>order.id));
     for(const [id,row] of rows)if(!ids.has(id)){row.button.remove();rows.delete(id);}
     loaded=true;failed=false;
@@ -526,6 +533,6 @@
   async unread(order){return (await api({id:order.id,requestKey:order.requestKey},'receiptUnread')).unread;},
   close(){if(view?.photoViewer)closePhoto(view);else close();},isOpen:()=>!!view,
   preview:order=>api({id:order.id,requestKey:order.requestKey},'preview'),
-  chatRow,archivePanel,sortThreads,localDeadline,previewText,timeLabel,
+  chatRow,archivePanel,sortThreads,localDeadline,previewText,timeLabel,courierThreads,
   contact:orderId=>api({id:orderId},'contact')};
 })();

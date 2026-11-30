@@ -1,7 +1,6 @@
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.99.1';
 import {verifyDeliveryContactActor} from '../_shared/delivery-contact-auth.ts';
 import {translateMessage,transcribeMessage,speakMessage,validMedia,languageNames} from './translation.ts';
-import {dispatchCustomerNotifications} from '../_shared/customer-notifications.ts';
 const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,x-client-info,apikey,content-type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};
 const reply=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{...cors,'Content-Type':'application/json','Cache-Control':'no-store'}});
 const uuid=(s:unknown)=>typeof s==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(s);
@@ -30,8 +29,8 @@ Deno.serve(async req=>{
  if(req.method!=='POST')return reply({ok:false,error:'Method not allowed'},405);
  try{
   const raw=await req.text();if(raw.length>16000)return reply({ok:false,error:errors.CHAT_INPUT},413);const body=JSON.parse(raw);
-  const token=Deno.env.get('TELEGRAM_BOT_TOKEN'),url=Deno.env.get('SUPABASE_URL'),service=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-  if(!token||!url||!service)return reply({ok:false,error:'Server configuration error'},503);
+  const url=Deno.env.get('SUPABASE_URL'),service=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if(!url||!service)return reply({ok:false,error:'Server configuration error'},503);
   if(body?.action==='courierInbox'){
    const db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
    const actor=await verifyDeliveryContactActor(db,{initData:body.initData});
@@ -77,7 +76,6 @@ Deno.serve(async req=>{
   }
   const bucket=db.storage.from('delivery-chat');
   async function rpc(action:string,args:any={}){const r=await db.rpc('delivery_chat_action',{p_actor:actor,p_action:action,p_order:body.orderId,p_body:{...args,language:body.language==='ms'?'en':body.language}});if(r.error){if(r.error.message==='CHAT_ACCESS'&&action==='list'){const own=await db.from('cafe_orders').select('id').eq('id',body.orderId).eq('customer_telegram_id',actor).eq('courier_telegram_id',actor).maybeSingle();if(own.data)throw Error('CHAT_SELF');}throw Error(r.error.message);}return r.data;}
-  async function notify(){try{await dispatchCustomerNotifications(db,token!);}catch{console.error('Chat notification deferred');}}
   if(body.action==='list'){
    if(body.before!==undefined&&(!Number.isSafeInteger(body.before)||body.before<1))return reply({ok:false,error:errors.CHAT_INPUT},400);
    const data=await rpc('list',{before:body.before});const paths=[...new Set(data.messages.flatMap((m:any)=>[m.object_path,m.translation?.audio_path].filter(Boolean)))];
@@ -95,7 +93,7 @@ Deno.serve(async req=>{
    if(body.action==='send'&&(body.kind!=='text'||!body.text.trim()))return reply({ok:false,error:errors.CHAT_INPUT},400);
    if(body.action==='prepare'&&(!Number.isInteger(body.size)||body.size<1||body.size>20971520||typeof body.mime!=='string'||body.mime.length>80))return reply({ok:false,error:errors.CHAT_INPUT},400);
    const data=await rpc(body.action,{requestKey:body.requestKey,kind:body.kind,text:body.text,size:body.action==='prepare'?body.size:0,mime:body.action==='prepare'?body.mime:undefined});
-   if(data.message.sent_at){await notify();return reply({ok:true,messageId:data.message.id,sent:true,replayed:!!data.replayed});}
+   if(data.message.sent_at)return reply({ok:true,messageId:data.message.id,sent:true,replayed:!!data.replayed});
    const upload=await bucket.createSignedUploadUrl(data.message.object_path,{upsert:false});if(upload.error)throw Error('Chat upload unavailable');
    return reply({ok:true,messageId:data.message.id,sent:false,uploadUrl:upload.data.signedUrl});
   }
@@ -110,7 +108,7 @@ Deno.serve(async req=>{
     try{while(bytes.length<64){const chunk=await reader.read();if(chunk.done)break;const next=new Uint8Array(Math.min(512,bytes.length+chunk.value.length));next.set(bytes);next.set(chunk.value.subarray(0,next.length-bytes.length),bytes.length);bytes=next;}}finally{await reader.cancel();}
     if(!validMedia(bytes,m.mime))throw Error('CHAT_INPUT');
    }
-   await rpc('finish',{messageId:body.messageId});await notify();return reply({ok:true,messageId:body.messageId,sent:true});
+   await rpc('finish',{messageId:body.messageId});return reply({ok:true,messageId:body.messageId,sent:true});
   }
   const key=Deno.env.get('OPENAI_API_KEY')||'';if(!key&&(await rpc('media',{messageId:body.messageId})).message.kind==='voice'){return reply({ok:false,code:'TRANSLATION_UNAVAILABLE',error:'Автоперевод пока не подключён. Доступен оригинал сообщения.'},503);}
   const claimed=await rpc('claim',{messageId:body.messageId,forceRetry:body.retry===true});if(!claimed.claimed)return reply({ok:true,state:claimed.state});
