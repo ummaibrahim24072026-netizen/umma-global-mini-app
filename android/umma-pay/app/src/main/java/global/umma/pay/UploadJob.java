@@ -105,7 +105,7 @@ public class UploadJob extends JobService {
  }
 
  @Override public boolean onStopJob(JobParameters parameters) {
-  if (runningUpload == parameters) {
+  if (runningUpload != null && runningUpload.getJobId() == parameters.getJobId()) {
    runningUpload = null;
    uploadThread.interrupt();
    uploadThread = null;
