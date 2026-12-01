@@ -259,6 +259,24 @@ const canFinishCounterDelivery=order=>order.order_type==='delivery'&&counterCanI
  order.status==='preparing'&&canPrepareCounterOrder(order)&&!order.preorder_waiting&&
  String(order.accepted_by_telegram_id)===String(auth.actorId());
 const locationId=()=>$('posLocation').value;
+const internalIssueItems=()=>[...cart.entries()].map(([id,{product,quantity}])=>({
+ productId:product.productId||id,label:product.name_ru||product.name_en||product.name_vi,quantity,
+ combo:Boolean(product.comboComponents?.length||product.comboSelection),
+ planned:Boolean(product.preorderRevision)
+}));
+window.ummaCounterIssues?.setup({
+ api,location:locationId,items:internalIssueItems,order:()=>payOrder,
+ clearCart(key,location){
+  if(location!==locationId()||internalIssueItems().map(item=>item.productId+':'+item.quantity).join(',')!==key)return;
+  cart.clear();resetSaleService();renderCart();
+ },
+ notice(message){result(message);counterStatus(message);},
+ stockChanged(){document.dispatchEvent(new Event('umma:stock-changed'));}
+});
+$('counterOrderList').addEventListener('click',event=>{
+ const button=event.target.closest('[data-counter-payer]');
+ if(button)window.ummaCounterIssues?.payer({id:button.dataset.counterPayer});
+});
 const foreignMethods=new Set(['rub','tenge','kaspi','sber','usdt']);
 const fxMethods=new Set(['usd','eur']);
 let fxQuote=null,fxLoading=false;
@@ -387,6 +405,7 @@ function updateCartJump(){
  $('posCartJump').hidden=!cart.size||currentTab!=='pos'||counterView!=='sale'||$('counterSale').dataset.basket==='open';
 }
 function paymentFields(){
+ window.ummaCounterIssues?.stock(locationId(),cart.size>0,busy);
  const cash=paymentMethod()==='cash',fx=fxCash()&&!switchingPayment,due=paymentDue(),received=Number($('posCash').value);
  const draft=!payOrder&&cart.size>0;
  const isDelivery=saleService==='delivery';
@@ -499,6 +518,7 @@ function showPayment(order,payment=null){
   $('counterPaymentReference').value='';
  }
  payOrder=order;
+ window.ummaCounterIssues?.payment(order);
  updateProofAction(order);
  if(order?.paymentMethod==='bank_transfer'&&payment)order.foreignPayment=payment;
  $('posReceipt').hidden=!order;
@@ -724,7 +744,10 @@ function counterOrderMarkup(order){
   (Number.isFinite(createdAt)?' · <time datetime="'+esc(order.created_at)+'">'+counterOrderDate.format(createdAt)+'</time>':'')+'</p>'+
   (items.length?itemsMarkup(items):'')+(delivery?counterDeliveryDetails(order):'')+
   (order.customer_note?'<p class="counter-order-note"><strong>Комментарий</strong> '+esc(order.customer_note)+'</p>':'')+
-  actor+(start?issue:'')+'</div></details>'+
+  actor+(start?issue:'')+
+  (window.ummaCounterIssues&&(mayPay||order.payment_status==='paid')
+    ?'<button type="button" data-counter-payer="'+esc(order.id)+'">Указать, кто оплатил</button>':'')+
+  '</div></details>'+
   (action||green||transfer?'<div class="counter-order-actions">'+action+green+transfer+'</div>':'')+'</article>';
 }
 function setCounterBadge(id,label,count,description){
@@ -1019,6 +1042,7 @@ counterCategoryButtons.onclick=event=>{
  menu();
 };
 $('posLocation').onchange=()=>{
+ window.ummaCounterIssues?.location();
  counterOrdersRevision++;
  cart.clear();resetSaleService();counterOrders=[];loadedLocation='';result('');counterStatus('');
  $('pickupPairStatus').textContent='';
