@@ -1,4 +1,4 @@
-<!doctype html><html lang="ru" class="web-work-root"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#00B8C8"><title>UMMA · Работа кафе</title><link rel="manifest" href="umma-staff.webmanifest"><link rel="stylesheet" href="css/brand.css?v=palette-2"><link rel="stylesheet" href="css/app.css?v=38"><link rel="stylesheet" href="css/cafe-comfort.css?v=palette-1"><link rel="stylesheet" href="css/cafe-payment.css?v=palette-1"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><link rel="stylesheet" href="css/web-operations.css?v=device-login-1"><link rel="stylesheet" href="css/workspace-layout.css?v=campaign-1"><script defer src="js/core/screen-awake.js?v=1"></script><link rel="stylesheet" href="css/interface-polish.css?v=palette-1"><link rel="stylesheet" href="css/cafe-connect.css?v=courier-chat-layout-1"><link rel="stylesheet" href="css/connect-video-circles.css?v=palette-1"><script defer src="js/core/pwa-registration.js?v=1"></script><link rel="stylesheet" href="css/connect-calls.css?v=call-stability-1"><link rel="stylesheet" href="css/staff-operations.css?v=palette-1"><link rel="stylesheet" href="css/staff-messages-client-theme.css?v=palette-1"><link rel="stylesheet" href="css/staff-chat-fullscreen.css?v=palette-1"><link rel="stylesheet" href="css/delivery-chat.css?v=courier-web-alerts-1"><link rel="stylesheet" href="css/staff-quick-counter.css?v=customer-display-1"><link rel="stylesheet" href="css/courier-workspace.css?v=2"><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/cafe-owner-manager.css?v=1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"></head><body class="web-work-app">
+<!doctype html><html lang="ru" class="web-work-root"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#00B8C8"><title>UMMA · Работа кафе</title><link rel="manifest" href="umma-staff.webmanifest"><link rel="stylesheet" href="css/brand.css?v=palette-2"><link rel="stylesheet" href="css/app.css?v=38"><link rel="stylesheet" href="css/cafe-comfort.css?v=palette-1"><link rel="stylesheet" href="css/cafe-payment.css?v=palette-1"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><link rel="stylesheet" href="css/web-operations.css?v=device-login-1"><link rel="stylesheet" href="css/workspace-layout.css?v=campaign-1"><script defer src="js/core/screen-awake.js?v=1"></script><link rel="stylesheet" href="css/interface-polish.css?v=palette-1"><link rel="stylesheet" href="css/cafe-connect.css?v=courier-chat-layout-1"><link rel="stylesheet" href="css/connect-video-circles.css?v=palette-1"><script defer src="js/core/pwa-registration.js?v=1"></script><link rel="stylesheet" href="css/connect-calls.css?v=call-stability-1"><link rel="stylesheet" href="css/staff-operations.css?v=palette-1"><link rel="stylesheet" href="css/staff-messages-client-theme.css?v=palette-1"><link rel="stylesheet" href="css/staff-chat-fullscreen.css?v=palette-1"><link rel="stylesheet" href="css/delivery-chat.css?v=courier-web-alerts-1"><link rel="stylesheet" href="css/staff-quick-counter.css?v=customer-display-1"><link rel="stylesheet" href="css/courier-workspace.css?v=2"><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/cafe-owner-manager.css?v=1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"><link rel="stylesheet" href="css/counter-issues.css?v=1"></head><body class="web-work-app">
 <header id="webMainHeader" class="web-header"><a href="staff.html" class="web-brand"><img src="logo/assets/umma-icon-192.png" alt=""><span>UMMA <small>Работа кафе</small></span></a><div class="work-identity"><span id="webIdentity"></span><small id="webRole"></small></div><details class="web-account-menu"><summary>Аккаунт</summary><div><a id="webOwnerManagerLink" href="staff.html?work=owner-manager" hidden>AI Управляющий</a><a id="webStockLink" href="staff.html?work=stock" hidden>Склад</a><a href="menu/" target="_blank" rel="noopener">Открыть меню клиента</a><button id="webInstall" type="button">Добавить на главный экран</button><button id="webCallAlerts" type="button" hidden>Включить уведомления о звонках</button><small id="webCallAlertStatus" role="status"></small><button id="webAddDevice" type="button" hidden>Добавить устройство</button><button id="webLogout" type="button" hidden>Выйти из аккаунта</button></div></details></header>
 <main id="webLogin" class="web-login"><p class="eyebrow">UMMA FAMILY</p><h1 id="loginTitle">Вход для сотрудников</h1><p id="loginHint">Касса, кухня и доставка в одном приложении.</p><form id="webLoginForm"><label>Логин или email<input id="webLoginName" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="ibrahim или name@gmail.com" required></label><label>Пароль<input id="webPassword" type="password" autocomplete="current-password" minlength="10" maxlength="128" required></label><button class="primary" id="webLoginSubmit">Войти</button><p id="webLoginError" role="alert" aria-live="assertive"></p><p>Можно указать email или короткий логин. Пароль — от 10 символов.</p><a id="webExistingLogin" href="staff.html" hidden>Уже создали доступ? Войти</a></form>
 <button id="webScanDevice" type="button" hidden>Войти по QR-коду</button>
@@ -254,6 +254,7 @@
           </div>
         </fieldset>
         <button id="counterCheckout" class="primary" type="button" disabled>К оплате</button>
+        <button id="counterIssueOpen" type="button" hidden>Выдать или списать</button>
       </aside>
     </div>
   </div>
@@ -298,6 +299,7 @@
             <button id="counterOpenProof" type="button" aria-haspopup="dialog">Чек клиента</button>
           </div>
           <p id="posPaymentHint"></p>
+          <button id="counterIssuePayer" type="button" hidden>Указать, кто оплатил</button>
           <div id="counterPaymentVerification" hidden>
             <label id="counterPaymentReferenceLabel" hidden>Номер операции<input id="counterPaymentReference" type="text" maxlength="100" autocomplete="off" autocapitalize="off"></label>
             <label class="counter-confirm-check"><input id="counterPaymentVerified" type="checkbox"> Поступление и сумма сверены</label>
@@ -335,6 +337,18 @@
         </div>
       </details>
     </div>
+    <details id="counterIssueJournal" class="counter-issue-journal">
+      <summary>Выдачи, списания и счета</summary>
+      <div class="counter-issue-tools">
+        <label>С <input id="counterIssueDay" type="date" required></label>
+        <label>По <input id="counterIssueEndDay" type="date" required></label>
+        <button id="counterIssueRefresh" type="button">Обновить</button>
+        <button id="counterIssueManual" type="button">Выдать или списать</button>
+      </div>
+      <div id="counterIssueReport"></div>
+      <p id="counterIssueStatus" role="status"></p>
+      <div id="counterIssueRows" class="counter-issue-rows"></div>
+    </details>
     <div id="counterOrderList" class="counter-board"></div>
     <dialog id="counterPreorderHandover" class="web-fulfillment-dialog" aria-labelledby="counterPreorderHandoverTitle">
       <h2 id="counterPreorderHandoverTitle">Подтвердить выдачу заказа</h2>
@@ -421,6 +435,12 @@
       <label id="webCashSearchLabel" hidden>Номер заказа<input id="webCashSearch" type="search" inputmode="numeric" placeholder="Например, 165"></label>
       <p id="webBoardConnection" class="work-board-connection" role="status" hidden></p>
       <div id="cafeKitchenMessage" class="cafe-message">Загружаем заказы…</div>
+      <section id="kitchenInternalIssues" class="counter-issue-journal" hidden aria-labelledby="kitchenIssueTitle">
+        <h2 id="kitchenIssueTitle">Внутренние выдачи</h2>
+        <label>Кафе <select id="kitchenIssueCafe"></select></label>
+        <p id="kitchenIssueStatus" role="status"></p>
+        <div id="kitchenIssueRows" class="counter-issue-rows"></div>
+      </section>
       <div id="cafeKitchenOrders" class="cafe-kitchen-orders"></div>
       <details id="courierOwnerSetup" hidden><summary>Настройки курьера</summary><section id="selfCourierControls" class="cafe-message" hidden><label>Кафе<select id="selfCourierLocation"></select></label><p id="selfCourierStatus" role="status"></p><button type="button" id="selfCourierEnable" class="kitchen-action">Я доступен как курьер</button><button type="button" id="selfCourierDisable" class="kitchen-cancel">Завершить работу курьером</button></section></details>
     </div>
@@ -444,4 +464,15 @@
   <form method="dialog"><button type="submit">Понятно</button></form>
 </dialog>
 <script src="js/cafe/counter-fullscreen.js?v=1"></script>
-<script src="js/vendor/libphonenumber-1.13.17.min.js"></script><script src="js/cafe/delivery-phone.js?v=1"></script><script src="js/cafe/web-operations.js?v=counter-preorder-handover-1"></script><script src="js/cafe/connect-local-translation.js?v=6"></script><script src="js/cafe/connect-media.js?v=staff-mobile-1"></script><script src="js/cafe/connect-composer.js?v=courier-chat-layout-1"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/connect-admin.js?v=counter-reply-1"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/connect-realtime.js?v=staff-inbox-1" data-fulfillment-realtime></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script></body></html>
+<script src="js/vendor/libphonenumber-1.13.17.min.js"></script><script src="js/cafe/delivery-phone.js?v=1"></script><dialog id="counterIssueDialog" class="web-fulfillment-dialog counter-issue-dialog" aria-labelledby="counterIssueTitle">
+  <h2 id="counterIssueTitle">Выдать или списать</h2>
+  <form id="counterIssueForm">
+    <div id="counterIssueFields"></div>
+    <p id="counterIssueFeedback" role="status"></p>
+    <div class="counter-issue-choices">
+      <button type="button" id="counterIssueClose">Закрыть</button>
+      <button type="submit" class="primary" id="counterIssueSubmit">Подтвердить</button>
+    </div>
+  </form>
+</dialog>
+<script src="js/cafe/counter-issues.js?v=1"></script><script src="js/cafe/web-operations.js?v=counter-issues-1"></script><script src="js/cafe/connect-local-translation.js?v=6"></script><script src="js/cafe/connect-media.js?v=staff-mobile-1"></script><script src="js/cafe/connect-composer.js?v=courier-chat-layout-1"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/connect-admin.js?v=counter-reply-1"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/connect-realtime.js?v=staff-inbox-1" data-fulfillment-realtime></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script></body></html>

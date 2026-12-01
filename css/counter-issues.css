@@ -1,0 +1,115 @@
+.counter-issue-journal {
+  margin-block: .75rem;
+  border: 1px solid #00b8c8;
+  border-radius: 1rem;
+  padding: .75rem;
+  background: #fff;
+}
+.counter-issue-journal > summary {
+  min-height: 2.5rem;
+  cursor: pointer;
+  font-weight: 700;
+  align-content: center;
+}
+.counter-issue-journal h2,
+.counter-issue-dialog h2 {
+  margin-block: 0 .65rem;
+}
+.counter-issue-tools,
+.counter-issue-choices,
+.counter-issue-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .5rem;
+}
+.counter-issue-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: .6rem;
+}
+.counter-internal-issue {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: .75rem;
+  background: #ecfafc;
+  border-radius: .8rem;
+}
+.counter-internal-issue p {
+  margin-block: .35rem;
+}
+.counter-internal-issue ul {
+  margin-block: .5rem;
+  padding-inline-start: 1.1rem;
+}
+.counter-issue-dialog {
+  width: min(36rem, calc(100% - 1.25rem));
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+}
+.counter-issue-dialog form,
+#counterIssueFields,
+#counterIssueReasonFields,
+#counterIssueItems {
+  display: grid;
+  gap: .7rem;
+}
+.counter-issue-dialog fieldset {
+  min-width: 0;
+  border: 1px solid #94e0e8;
+  border-radius: .6rem;
+  padding: .5rem;
+}
+.counter-issue-dialog label,
+.counter-issue-tools label {
+  min-width: 0;
+}
+.counter-issue-item > :first-child {
+  flex: 1 1 11rem;
+}
+.counter-issue-item > :nth-child(2) {
+  width: 5rem;
+}
+.counter-issue-dialog input:not([type="radio"], [type="checkbox"]),
+.counter-issue-dialog select,
+.counter-issue-tools input {
+  display: block;
+  width: 100%;
+  min-height: 2.6rem;
+  padding: .4rem;
+  font-size: 1rem;
+}
+.counter-issue-choices label {
+  padding: .45rem .55rem;
+  border-radius: .6rem;
+  background: #ecfafc;
+}
+.counter-issue-journal button,
+.counter-issue-dialog button,
+#counterIssueOpen,
+#counterIssuePayer,
+[data-counter-payer] {
+  min-height: 2.65rem;
+  padding: .4rem .7rem;
+  border: 1px solid #86dbe4;
+  border-radius: .65rem;
+  background: #fff;
+  color: #234154;
+  font: inherit;
+}
+.counter-issue-dialog button.primary {
+  background: #00b8c8;
+  color: #fff;
+  font-weight: 750;
+}
+#counterIssueReport dl > div {
+  display: flex;
+  gap: .5rem;
+  justify-content: space-between;
+  border-bottom: 1px solid #dcecef;
+  padding-block: .35rem;
+}
+#counterIssueReport dd {
+  margin: 0;
+  text-align: end;
+}

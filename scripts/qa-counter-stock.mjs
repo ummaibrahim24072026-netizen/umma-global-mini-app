@@ -12,7 +12,8 @@ const dishes=[{id:'plov',name_ru:'Плов',price_vnd:120000},{id:'manti',name_r
 let stock=[{id:'plov',available:3,plannedQuantity:12,plannedAvailable:7,plannedReadyAt:'2026-11-11T11:30:00Z',planRevision:'batch-1'},
  {id:'manti',available:0,plannedQuantity:8,plannedAvailable:6,plannedReadyAt:'2026-11-11T12:00:00Z',planRevision:'batch-2'}];
 let catalogCalls=0;
-let created, settled, handover;
+let created, settled, handover, internalIssue;
+const counterIssues=[];
 const paidPreorder={id:'counter-preorder',order_number:456,order_type:'pickup',location_id:'cafe',
  status:'pending',payment_status:'paid',created_via:'staff',staffRole:'cashier',canAcceptPayments:true,
  preorder_waiting:true,total_vnd:270000,cafe_order_items:[{product_name_ru:'Манты',quantity:1},{product_name_ru:'Плов',quantity:1}]};
@@ -28,6 +29,12 @@ w.fetch=async(url,o)=>{
   settled=b;
   out={ok:true,order:{id:'counter-preorder',status:'pending',paymentStatus:'paid'}};
  }
+ else if(url.endsWith('cafe-counter-issues')){
+  counterIssues.push(b);
+  if(b.action==='catalog')out={ok:true,manager:false,products:dishes.map(p=>({id:p.id,label:p.name_ru,quantity:3})),staff:[]};
+  if(b.action==='create')internalIssue=b;
+  if(b.action==='list')out={ok:true,manager:false,operations:[]};
+ }
  else if(b.action==='list'&&settled)out.orders=[
   {...paidPreorder,...(handover?{status:'completed',preorder_waiting:false}:{})},
   {...paidPreorder,id:'client-preorder',created_via:'customer'},
@@ -37,7 +44,7 @@ w.fetch=async(url,o)=>{
  else if(b.action==='me')out={ok:true,user:{id:100,role:'employee',name:'Кассир'},assignments:[{location_id:'cafe',staff_role:'cashier',can_accept_payments:true}],locations:[{id:'cafe',name:'HALAL UMMA',ready_stock_enabled:true}]};
  return new Response(JSON.stringify(out));
 };
-w.eval(read('js/cafe/web-session.js'));w.ummaStaffAuth.save('a'.repeat(64));w.eval(read('js/cafe/order-requests.js'));w.eval(read('js/cafe/web-operations.js'));
+w.eval(read('js/cafe/web-session.js'));w.ummaStaffAuth.save('a'.repeat(64));w.eval(read('js/cafe/order-requests.js'));w.eval(read('js/cafe/counter-issues.js'));w.eval(read('js/cafe/web-operations.js'));
 await tick();await tick();
 d.querySelector('[data-cash-view=pos]').click();
 const card=id=>d.querySelector('[data-pos-product="'+id+'"]');
@@ -99,5 +106,29 @@ assert.equal(handover.note,'counter_preorder_handover');
 assert.equal(d.querySelector('[data-counter-order=counter-preorder]'),null);
 d.querySelector('[data-counter-filter=closed]').click();
 assert.match(d.querySelector('[data-counter-order=counter-preorder]').textContent,/Выдан/);
+const internalDialog=d.getElementById('counterIssueDialog');
+internalDialog.showModal=()=>{internalDialog.open=true;};
+internalDialog.close=()=>{internalDialog.open=false;};
+d.querySelector('[data-counter-view=sale]').click();
+card('plov').querySelector('[data-pos-add]').click();
+d.getElementById('counterIssueOpen').click();
+await tick();
+const internalForm=d.getElementById('counterIssueForm');
+assert.equal(internalDialog.open,true);
+assert.equal(internalForm.elements.productId.value,'plov');
+assert.equal([...internalForm.elements.kind.options].some(o=>o.value==='credit'),false,'cashiers cannot open personal accounts');
+internalForm.elements.kind.value='family';
+internalForm.elements.kind.dispatchEvent(new w.Event('change',{bubbles:true}));
+assert.deepEqual([...internalForm.querySelectorAll('[name=destination]')].map(radio=>radio.value),['cafe','school','home']);
+internalForm.querySelector('[name=destination][value=home]').checked=true;
+internalForm.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
+await tick();
+assert.equal(internalIssue.kind,'family');
+assert.equal(internalIssue.destination,'home');
+assert.deepEqual(internalIssue.items,[{productId:'plov',quantity:1}]);
+assert.equal(internalIssue.prepare,false);
+assert.equal(internalDialog.open,false);
+assert.equal(d.getElementById('counterIssueOpen').hidden,true);
+assert.equal(counterIssues.filter(r=>r.action==='create').length,1);
 w.close();
 console.log('PASS counter stock: same public availability, reserved future capacity, Nha Trang date/time, mixed ready/preorder checkout, cash settlement, confirmed early handover, live refresh and cart preservation.');
