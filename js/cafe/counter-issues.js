@@ -294,7 +294,7 @@
       await api(current.action,current.location,payload);
       if(current.action==='create'){
         resume=null;
-        if(current.useCart)hooks.clearCart(current.key,current.location);
+        if(current.useCart)hooks.removeIssuedItems(current.key,current.location,payload.items);
         hooks.notice(payload.prepare?'Выдача отправлена на кухню.':payload.kind==='waste'?'Порции списаны.':'Выдача сохранена.');
       }
       if(current.action==='payer')hooks.notice('Плательщик сохранён: '+payload.recipient);

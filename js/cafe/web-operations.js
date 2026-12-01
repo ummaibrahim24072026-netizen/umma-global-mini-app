@@ -266,9 +266,20 @@ const internalIssueItems=()=>[...cart.entries()].map(([id,{product,quantity}])=>
 }));
 window.ummaCounterIssues?.setup({
  api,location:locationId,items:internalIssueItems,order:()=>payOrder,
- clearCart(key,location){
+ removeIssuedItems(key,location,items){
   if(location!==locationId()||internalIssueItems().map(item=>item.productId+':'+item.quantity).join(',')!==key)return;
-  cart.clear();resetSaleService();renderCart();
+  const issued=new Map();
+  for(const {productId,quantity} of items)issued.set(productId,(issued.get(productId)||0)+quantity);
+  for(const [id,line] of cart){
+   const productId=line.product.productId||id;
+   const quantity=Math.min(line.quantity,issued.get(productId)||0);
+   if(!quantity)continue;
+   issued.set(productId,issued.get(productId)-quantity);
+   if(quantity===line.quantity)cart.delete(id);
+   else cart.set(id,{...line,quantity:line.quantity-quantity});
+  }
+  if(!cart.size)resetSaleService();
+  renderCart();
  },
  notice(message){result(message);counterStatus(message);},
  stockChanged(){document.dispatchEvent(new Event('umma:stock-changed'));}
