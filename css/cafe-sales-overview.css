@@ -1,0 +1,29 @@
+.work-sales{margin-bottom:16px}
+.work-sales-period{display:flex;align-items:center;gap:8px;font-size:.875rem;color:var(--work-muted)}
+.work-sales-period select,.work-sales-dates input{min-height:44px;max-width:100%;padding:8px;border:1px solid var(--work-line);border-radius:10px;background:#fff;color:inherit;font:inherit}
+.work-sales-dates:not([hidden]){display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin-bottom:12px}
+.work-sales-dates label{flex:1 1 132px;min-width:0;display:grid;gap:4px}
+.work-sales-muted{margin:6px 0 10px;color:var(--work-muted);font-size:.875rem}
+.work-sales-muted:empty{display:none}
+.work-sales-total{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 14px}
+.work-sales-total strong{font-size:clamp(1.65rem,5vw,2.5rem);font-variant-numeric:tabular-nums}
+.work-sales-totals:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:6px 0}
+.work-sales-orders{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px;margin:12px 0}
+.work-sales-orders div{background:#ecf9fa;border-radius:12px;padding:8px 10px}
+.work-sales-orders dt{font-size:.875rem;color:var(--work-muted)}
+.work-sales-orders dd{margin:0;font-size:1.2rem;font-weight:750}
+.work-sales h3{margin:0 0 8px;font-size:1rem}
+.work-sales-methods{display:grid;gap:6px}
+.web-work-app .work-sales-method{width:100%;min-height:52px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;text-align:left;padding:8px 12px;border:1px solid var(--work-line);border-radius:12px;background:#fff}
+.work-sales-method span{display:block}
+.work-sales-method small,.work-sales-entry small{display:block;font-size:.875rem;color:var(--work-muted);font-weight:400}
+.work-sales-method strong{white-space:nowrap;font-variant-numeric:tabular-nums}
+.work-sales-dialog{width:min(580px,calc(100vw - 24px))}
+.work-sales-dialog .work-overview-card-heading form{margin:0}
+.work-sales-details-list{display:grid;gap:8px}
+.work-sales-entry{border:1px solid var(--work-line);border-radius:12px;padding:10px}
+.work-sales-entry summary{cursor:pointer;padding-block:5px}
+.work-sales-entry summary strong{display:inline-block;margin-inline-start:8px}
+.work-sales-entry ul{padding-inline-start:20px}
+.work-sales-entry a{display:block;margin-block:6px}
+@media(max-width:460px){.work-sales-period{display:grid;gap:2px}.work-sales-method{gap:4px 8px}}

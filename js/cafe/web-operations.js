@@ -1424,6 +1424,9 @@ $('webInviteForm').onsubmit=async e=>{e.preventDefault();const button=e.target.q
 setInterval(()=>{if(me&&currentTab==='admin'&&!document.hidden&&!$('webStaffList').querySelector('[data-role-dirty]')&&!$('webStaffList').contains(document.activeElement))void staffList().catch(e=>$('webStaffStatus').textContent=e.message);},10000);
 const overview = $('webOverview');
 const overviewLocation = $('webOverviewLocation');
+const salesOverview = window.ummaCafeSales?.({
+ api, money, locationId: () => overviewLocation.value, visible: () => currentTab === 'overview',
+});
 let overviewRequest, overviewHasMetrics = false;
 function setOverviewCounter(field, label, hasItems) {
  field.textContent = label;
@@ -1438,6 +1441,7 @@ function clearOverview() {
 }
 async function loadOverview() {
  if (currentTab !== 'overview' || !overviewLocation.value || document.hidden) return;
+ void salesOverview?.refresh();
  const id = overviewLocation.value;
  if (overviewRequest?.id === id) return;
  const request = {id};

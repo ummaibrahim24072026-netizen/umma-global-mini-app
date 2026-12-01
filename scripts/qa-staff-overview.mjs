@@ -135,6 +135,18 @@ w.ummaStaffAuth = { credential: () => 'web:' + 'a'.repeat(64), setActor() {} };
 let cancellation;
 w.fetch = async (url, options) => {
   const request = JSON.parse(options?.body || '{}');
+  if (url.endsWith('cafe-manager-sales')) {
+    assert.equal(request.locationId, first);
+    assert.match(request.from, /^\d{4}-\d{2}-\d{2}$/);
+    return Response.json({
+      ok: true, orders: {total: 2, paid: 1, pending: 1, cancelled: 0},
+      payments: [{order_id: firstOrder, order_number: 165, at: '2026-12-01T03:00:00Z',
+        amount_vnd: 25000, method: 'usdt', currency: 'USDT', original_amount: 1,
+        items: [{name: '<QA Манты>', quantity: 1, total: 25000}]}],
+      refunds: [{order_id: secondOrder, order_number: 201, at: '2026-12-01T04:00:00Z',
+        amount_vnd: 10000, reason: 'QA возврат'}]
+    });
+  }
   if (url.endsWith('cafe-menu')) return Response.json({ ok: true, products: [], inventory: [] });
   if (request.action === 'me') return Response.json({ ok: true, user: { id: 11, role: 'employee', name: 'QA' }, locations: locations.slice(0, 1), assignments: assignments.slice(0, 1) });
   if (request.action === 'list') return Response.json({
@@ -148,9 +160,31 @@ w.fetch = async (url, options) => {
   return request.action === 'managerOrderHistory' ? kitchen(request.action, request) : web(request.action, request);
 };
 const settle = () => new Promise(resolve => setTimeout(resolve, 30));
-for (const name of ['kitchen','web-operations']) w.eval(read('js/cafe/' + name + '.js'));
+for (const name of ['kitchen','sales-overview','web-operations']) w.eval(read('js/cafe/' + name + '.js'));
 await settle();
 assert.equal(document.body.dataset.workspace, 'overview');
+assert.equal(document.getElementById('webSalesReport').hidden, false);
+assert.equal(document.querySelector('[data-sales-order=total]').textContent, '2');
+assert.match(document.getElementById('webSalesGross').textContent, /25[.\s]000/);
+assert.match(document.getElementById('webSalesNet').textContent, /15[.\s]000/);
+assert.match(document.querySelector('[data-method=usdt]').textContent, /1 заказ/);
+document.querySelector('[data-method=usdt]').click();
+const salesDialog = document.getElementById('webSalesDetails');
+assert.equal(salesDialog.open, true);
+assert.match(salesDialog.textContent, /№165.*1 USDT/s);
+assert.match(salesDialog.textContent, /<QA Манты>/);
+assert.equal(salesDialog.querySelector('qa'), null);
+salesDialog.close();
+const salesPeriod = document.getElementById('webSalesPeriod');
+salesPeriod.value = 'custom';
+salesPeriod.dispatchEvent(new w.Event('change'));
+const salesDates = document.getElementById('webSalesDates');
+assert.equal(salesDates.hidden, false);
+salesDates.elements.start.value = '2026-11-20';
+salesDates.elements.end.value = '2026-11-21';
+salesDates.dispatchEvent(new w.Event('submit', {cancelable: true}));
+await settle();
+assert.match(document.getElementById('webSalesDay').textContent, /20.*21/);
 assert.equal(document.querySelector('[data-overview=payment]').textContent, '1');
 assert.equal(document.getElementById('webOverviewCafeName').textContent, locations[0].name);
 assert.equal(document.querySelector('[data-order-filter=payment]').hasAttribute('data-has-items'), true);
