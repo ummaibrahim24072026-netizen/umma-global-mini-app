@@ -115,10 +115,13 @@ function available(){
   return {...p,price_vnd:!ready&&stockControl&&i?.price_vnd!=null?Number(i.price_vnd):Number(p.price_vnd),stockManaged:ready||stockControl,available:c?Math.max(0,Number(c.available)||0):quantity,plannedQuantity:c?.plannedQuantity||0,plannedAvailable:Math.max(0,Number(c?.plannedAvailable)||0),plannedReadyAt:c?.plannedReadyAt,planRevision:c?.planRevision};
  });
 }
+const hasPlannedBatch=p=>Boolean(p?.planRevision&&p.plannedQuantity>0&&Number.isFinite(Date.parse(p.plannedReadyAt)));
+const plannedLineId=id=>id+':planned';
+const batchTime=new Intl.DateTimeFormat('ru-RU',{timeZone:'Asia/Ho_Chi_Minh',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 function stockLabel(p){
  const ready=p.stockManaged?'<small class="pos-stock-ready">В наличии: '+p.available+'</small>':'';
- const planned=p.planRevision&&p.plannedQuantity>0&&Number.isFinite(Date.parse(p.plannedReadyAt));
- const time=planned?new Intl.DateTimeFormat('ru-RU',{timeZone:'Asia/Ho_Chi_Minh',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date(p.plannedReadyAt)):'';
+ const planned=hasPlannedBatch(p);
+ const time=planned?batchTime.format(new Date(p.plannedReadyAt)):'';
  return '<div class="pos-stock-info">'+ready+(planned?'<small class="pos-stock-plan">Следующая партия: '+p.plannedAvailable+' · '+esc(time)+' · время Нячанга</small>':'')+'</div>';
 }
 const counterCategories=[
@@ -128,7 +131,7 @@ const counterCategories=[
   {id:'grill',label:'Мангал',sku:/^(GRILL(?:ED)?|SHASHLIK|KEBAB|LYULYA)(-|$)/},
   {id:'breakfast',label:'Завтраки',sku:/^(FRIED-EGGS|OMELET|OATMEAL|PANCAKES?)(-|$)/},
   {id:'salads',label:'Салаты',sku:/^(SALAD|CRUNCHY-SALAD|OLIVIER|VINAIGRETTE)(-|$)/},
-  {id:'bakery',label:'Выпечка',sku:/^(FLATBREAD|KULCHA|SAMSA|CROISSANT|KHACHAPURI|CHEESE-KHACHAPURI)(-|$)/},
+  {id:'bakery',label:'Выпечка',sku:/^(FLATBREAD|KULCHA|SAMSA|CHEBUREK|CROISSANT|KHACHAPURI|CHEESE-KHACHAPURI)(-|$)/},
   {id:'desserts',label:'Десерты',sku:/^(BAKLAVA|DESSERT)(-|$)/},
   {id:'drinks',label:'Напитки',sku:/^(AYRAN|TURKISH-AYRAN|GREEN-TEA|BLACK-TEA|BLACKBERRY-COMPOTE|COMPOTE|WATER|COFFEE|JUICE)(-|$)/},
   {id:'sauces',label:'Соусы',sku:/^(ADJIKA|GARLIC-SAUCE|SAUCE)(-|$)/},
@@ -169,7 +172,10 @@ function renderCounterProduct(p){
     '<strong>'+esc(name)+'</strong>'+
     (volume?'<small class="pos-product-volume">'+esc(volume)+'</small>':'')+
     (details?'<details class="pos-product-description"><summary>Состав и описание</summary><p>'+esc(details)+'</p></details>':'')+
-    stockLabel(p)+'<div class="pos-product-bottom"><b>'+money(p.price_vnd)+'</b>'+
+    stockLabel(p)+(hasPlannedBatch(p)?
+      '<button type="button" class="plain-btn" data-pos-preorder="'+esc(p.id)+'"'+(p.plannedAvailable<=0?' disabled':'')+
+      ' aria-label="Предзаказ: '+esc(itemLabel)+'">Предзаказ</button>':'')+
+    '<div class="pos-product-bottom"><b>'+money(p.price_vnd)+'</b>'+
     '<div class="pos-product-quantity"><button type="button" data-pos-remove="'+esc(p.id)+'" aria-label="Убрать '+esc(itemLabel)+'" hidden>−</button>'+
     '<b data-pos-count hidden></b><button type="button" class="primary pos-product-add" data-pos-add="'+esc(p.id)+'"'+(p.available<=0&&!p.comboConfiguration?' disabled':'')+
     ' aria-label="Добавить '+esc(itemLabel)+'">+</button></div></div></article>';
@@ -180,7 +186,7 @@ function menu(){
   const groups=new Map();
   for(const product of available()){
     if(!product.comboConfiguration&&!(product.available>0)&&
-       !(product.planRevision&&product.plannedQuantity>0&&Number.isFinite(Date.parse(product.plannedReadyAt))))continue;
+       !hasPlannedBatch(product))continue;
     const group=categoryForCounterProduct(product);
     if(!groups.has(group))groups.set(group,[]);
     groups.get(group).push(product);
@@ -216,8 +222,9 @@ $('posProducts').addEventListener('error',event=>{
 },true);
 const amount=()=>[...cart.values()].reduce((sum,line)=>sum+line.quantity*line.product.price_vnd,0);
 const cartItems=()=>[...cart.values()].map(({product,quantity})=>({product_name_ru:product.name_ru||product.name_en||product.name_vi,quantity,
- combo_components:product.comboComponents}));
+ combo_components:product.comboComponents,preorder_ready_at:product.preorderRevision?product.plannedReadyAt:null}));
 const itemsMarkup=items=>'<ul>'+items.map(item=>'<li>'+esc(item.product_name_ru)+' × '+esc(item.quantity)+
+ (item.preorder_ready_at?'<small> · Предзаказ к '+esc(batchTime.format(new Date(item.preorder_ready_at)))+'</small>':'')+
  (item.combo_components?.length?'<ul>'+item.combo_components.map(option=>'<li>'+
    esc(option.unit?window.ummaCafeCombo.label(option,posComboView()):option.name_ru+' · '+option.weightG+' г')+'</li>').join('')+'</ul>':'')+
  '</li>').join('')+'</ul>';
@@ -361,7 +368,8 @@ function renderCart(){
  renderProductCounts();
  $('posCart').innerHTML=cart.size?[...cart].map(([id,{product,quantity}])=>{
   const name=product.name_ru||product.name_en||product.name_vi;
-  return '<div class="pos-row"><strong>'+esc(name)+'</strong>'+
+  return '<div class="pos-row"><strong>'+esc(name)+(product.preorderRevision?
+    ' · Предзаказ к '+esc(batchTime.format(new Date(product.plannedReadyAt))):'')+'</strong>'+
     (product.comboSelection?'<details><summary>Состав</summary><ul>'+product.comboComponents.map(option=>'<li>'+
        esc(window.ummaCafeCombo.label(option,posComboView()))+'</li>').join('')+'</ul></details>'+
        '<button type="button" class="plain-btn" data-pos-combo-edit="'+esc(id)+'">Изменить</button>':'')+'<span>'+money(product.price_vnd*quantity)+'</span><div><button type="button" data-pos-delta="-1" data-id="'+esc(id)+'" aria-label="Уменьшить количество: '+esc(name)+'">−</button><b>'+quantity+'</b><button type="button" data-pos-delta="1" data-id="'+esc(id)+'" aria-label="Добавить: '+esc(name)+'">+</button></div></div>';
@@ -391,6 +399,7 @@ function paymentFields(){
  const currentProducts=new Map(available().map(product=>[product.id,product]));
  const unavailable=[...cart].some(([id,line])=>{
    const base=currentProducts.get(line.product.productId||id);
+   if(line.product.preorderRevision)return !hasPlannedBatch(base)||base.planRevision!==line.product.preorderRevision||line.quantity>base.plannedAvailable;
    if(!line.product.comboSelection)return line.quantity>(base?.available||0);
    const price=window.ummaCafeCombo.quote(base?.comboConfiguration,line.product.comboSelection);
    return !price||line.quantity>price.available||price.price_vnd!==line.product.price_vnd;
@@ -631,6 +640,7 @@ async function sell(event){
    }
    const common={initData:auth.credential(),staffOrder:true,locationId:locationId(),...fulfillment,
     items:[...cart].map(([id,{product,quantity}])=>({productId:product.productId||id,quantity,
+     ...(product.preorderRevision?{planRevision:product.preorderRevision}:{}),
      ...(product.comboSelection?{comboSelection:product.comboSelection,expectedUnitPriceVnd:product.price_vnd}:{})}))};
    const response=await window.ummaCafeRequests.request(base+(foreign?'cafe-counter-payment':'create-cafe-order'),foreign
     ? {...common,action:'create',method}
@@ -992,10 +1002,20 @@ $('posLocation').onchange=()=>{
  void loadAvailability().then(()=>{menu();paymentFields();}).catch(error=>counterStatus(error.message));
  void refreshCounterOrders();
 };
-function changeQuantity(id,delta){
+function changeQuantity(id,delta,plannedProductId){
  if(busy)return;
  const current=cart.get(id);
- const base=available().find(item=>item.id===(current?.product.productId||id));
+ const base=available().find(item=>item.id===(plannedProductId||current?.product.productId||id));
+ const plannedRevision=current?.product.preorderRevision||(plannedProductId&&base?.planRevision);
+ if(plannedProductId||plannedRevision){
+  const quantity=(current?.quantity||0)+delta;
+  if(delta>0&&(!hasPlannedBatch(base)||base.planRevision!==plannedRevision||quantity>Math.min(99,base.plannedAvailable)))return;
+  if(delta>0&&!cart.size&&payOrder)showPayment(null);
+  if(quantity<=0)cart.delete(id);
+  else cart.set(id,{product:current?.product||{...base,productId:base.id,preorderRevision:plannedRevision},quantity});
+  renderCart();
+  return;
+ }
  const price=current?.product.comboSelection
    ? window.ummaCafeCombo.quote(base?.comboConfiguration,current.product.comboSelection) : null;
  const product=current?.product.comboSelection
@@ -1048,8 +1068,13 @@ function editPosCombo(product,oldId){
  dialog.showModal();
 }
 $('posProducts').onclick=event=>{
- const button=event.target.closest('[data-pos-add],[data-pos-remove]');
+ const button=event.target.closest('[data-pos-add],[data-pos-remove],[data-pos-preorder]');
  if(!button)return;
+ if(button.dataset.posPreorder){
+  const id=button.dataset.posPreorder;
+  changeQuantity(plannedLineId(id),1,id);
+  return;
+ }
  const product=available().find(item=>item.id===button.dataset.posAdd);
  if(product?.comboConfiguration)editPosCombo(product);
  else changeQuantity(button.dataset.posAdd||button.dataset.posRemove,button.dataset.posAdd?1:-1);

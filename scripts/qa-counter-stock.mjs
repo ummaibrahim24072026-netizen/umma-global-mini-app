@@ -12,14 +12,23 @@ const dishes=[{id:'plov',name_ru:'Плов',price_vnd:120000},{id:'manti',name_r
 let stock=[{id:'plov',available:3,plannedQuantity:12,plannedAvailable:7,plannedReadyAt:'2026-11-11T11:30:00Z',planRevision:'batch-1'},
  {id:'manti',available:0,plannedQuantity:8,plannedAvailable:6,plannedReadyAt:'2026-11-11T12:00:00Z',planRevision:'batch-2'}];
 let catalogCalls=0;
+let created, settled;
 w.fetch=async(url,o)=>{
  const b=JSON.parse(o?.body||'{}');let out={ok:true};
  if(url.includes('cafe-guest-order?catalog=1')){catalogCalls++;assert.match(url,/location=cafe/);out={ok:true,products:stock};}
  else if(url.endsWith('cafe-menu'))out={ok:true,products:dishes,inventory:[],inventoryControlEnabled:true};
+ else if(url.endsWith('create-cafe-order')){
+  created=b;
+  out={ok:true,order:{id:'counter-preorder',orderNumber:456,totalVnd:270000,status:'pending',preorderWaiting:true}};
+ }
+ else if(b.action==='settle'){
+  settled=b;
+  out={ok:true,order:{id:'counter-preorder',status:'pending',paymentStatus:'paid'}};
+ }
  else if(b.action==='me')out={ok:true,user:{id:100,role:'employee',name:'Кассир'},assignments:[{location_id:'cafe',staff_role:'cashier',can_accept_payments:true}],locations:[{id:'cafe',name:'HALAL UMMA',ready_stock_enabled:true}]};
  return new Response(JSON.stringify(out));
 };
-w.eval(read('js/cafe/web-session.js'));w.ummaStaffAuth.save('a'.repeat(64));w.eval(read('js/cafe/web-operations.js'));
+w.eval(read('js/cafe/web-session.js'));w.ummaStaffAuth.save('a'.repeat(64));w.eval(read('js/cafe/order-requests.js'));w.eval(read('js/cafe/web-operations.js'));
 await tick();await tick();
 d.querySelector('[data-cash-view=pos]').click();
 const card=id=>d.querySelector('[data-pos-product="'+id+'"]');
@@ -30,6 +39,10 @@ assert.match(card('plov').textContent,/11\.11/);
 assert.match(card('manti').textContent,/В наличии: 0/);
 assert.match(card('manti').textContent,/Следующая партия: 6/);
 assert.equal(card('manti').querySelector('[data-pos-add]').disabled,true,'planned portions cannot be sold as ready');
+const preorder=card('manti').querySelector('[data-pos-preorder]');
+assert.equal(preorder.disabled,false);
+preorder.click();
+assert.match(d.getElementById('posCart').textContent,/Манты · Предзаказ к/);
 card('plov').querySelector('[data-pos-add]').click();
 assert.match(d.getElementById('posCart').textContent,/Плов/);
 stock=[{id:'plov',available:1,plannedQuantity:0,plannedAvailable:0,plannedReadyAt:null,planRevision:null},{...stock[1],plannedAvailable:4}];
@@ -39,5 +52,20 @@ assert.match(card('plov').textContent,/В наличии: 1/);
 assert.doesNotMatch(card('plov').textContent,/Следующая партия/);
 assert.match(card('manti').textContent,/Следующая партия: 4/);
 assert.match(d.getElementById('posCart').textContent,/Плов/,'refresh preserves the current order');
+d.querySelector('[data-pos-service=pickup]').click();
+assert.equal(d.getElementById('counterCheckout').disabled,false);
+d.getElementById('counterCheckout').click();
+d.querySelector('[data-counter-method=cash]').click();
+d.getElementById('posCash').value='300000';
+d.getElementById('posForm').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
+await tick();await tick();
+assert.deepEqual(created.items,[
+ {productId:'manti',quantity:1,planRevision:'batch-2'},
+ {productId:'plov',quantity:1},
+]);
+assert.equal(settled.orderId,'counter-preorder');
+assert.equal(settled.tenderedAmountVnd,300000);
+assert.equal(settled.changeGivenVnd,30000);
+assert.match(d.getElementById('posPaymentHint').textContent,/Оплачено/);
 w.close();
-console.log('PASS counter stock: same public availability, reserved future capacity, Nha Trang date/time, plan-only cards without ready sales, live refresh, cancelled plan removal and cart preservation.');
+console.log('PASS counter stock: same public availability, reserved future capacity, Nha Trang date/time, mixed ready/preorder checkout, cash settlement, live refresh and cart preservation.');

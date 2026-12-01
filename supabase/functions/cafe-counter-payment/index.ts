@@ -47,7 +47,8 @@ Deno.serve(async req=>{
        (orderType==='delivery'&&(!deliveryAddress||!customerPhone))||
        !isUuid(requestKey)||!['rub','sber','tenge','kaspi','usdt'].includes(method)||
        !Array.isArray(items)||items.length<1||items.length>50||
-       items.some((item:{productId:unknown,quantity:number})=>!item||!isUuid(item.productId)||!Number.isInteger(item.quantity)||item.quantity<1||item.quantity>99))){
+       items.some((item:{productId:unknown,quantity:number,planRevision?:unknown})=>!item||!isUuid(item.productId)||!Number.isInteger(item.quantity)||item.quantity<1||item.quantity>99||
+         (item.planRevision!=null&&!isUuid(item.planRevision))))){
       return reply({ok:false,error:messages.COUNTER_INVALID[1]},400);
     }
     const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false,autoRefreshToken:false}});

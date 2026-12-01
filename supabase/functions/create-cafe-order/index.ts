@@ -106,7 +106,8 @@ Deno.serve(async (req) => {
         !item || typeof item !== "object" ||
         typeof item.productId !== "string" ||
         !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(item.productId) ||
-        !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 99
+        !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 99 ||
+        (item.planRevision != null && (body.staffOrder !== true || typeof item.planRevision !== "string" || !/^[0-9a-f-]{36}$/i.test(item.planRevision)))
       ) {
         return response({ ok: false, error: "Invalid order item" }, 400);
       }
@@ -136,8 +137,9 @@ Deno.serve(async (req) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
-    const orderItems = items.map(({productId, quantity, comboSelection, expectedUnitPriceVnd}) => ({
+    const orderItems = items.map(({productId, quantity, comboSelection, expectedUnitPriceVnd, planRevision}) => ({
       productId, quantity, ...(comboSelection == null ? {} : {comboSelection, expectedUnitPriceVnd}),
+      ...(planRevision == null ? {} : {planRevision}),
     }));
     const comboErrors: Record<string,string> = {
       INVALID_COMBO_SELECTION: "Проверьте комплектацию комбо.",
@@ -167,6 +169,7 @@ Deno.serve(async (req) => {
       });
       if(!staffError&&orderType==="delivery"&&!staffGreenDelivery&&!staffData?.replayed){try{await dispatchCourierQueue(supabase,botToken);}catch(e){console.error("Courier notification deferred");}}
       if (staffError) {
+        if (staffError.message?.includes("READY_STOCK_UNAVAILABLE")) return response({ok:false,error:"Наличие или партия изменились. Проверьте корзину."},409);
         if (comboErrors[staffError.message]) return response({ok:false,code:staffError.message,error:comboErrors[staffError.message]},409);
         if (deliveryErrors[staffError.message]) return response({ok:false,code:staffError.message,error:deliveryErrors[staffError.message]},400);
         if (staffError.code === "23505" && /cafe_one_open_bill_per_numbered_table/.test(staffError.message || "")) {

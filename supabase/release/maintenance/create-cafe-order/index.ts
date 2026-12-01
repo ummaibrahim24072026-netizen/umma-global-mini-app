@@ -103,7 +103,8 @@ Deno.serve(async (req) => {
         !item || typeof item !== "object" ||
         typeof item.productId !== "string" ||
         !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(item.productId) ||
-        !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 99
+        !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 99 ||
+        (item.planRevision != null && (body.staffOrder !== true || typeof item.planRevision !== "string" || !/^[0-9a-f-]{36}$/i.test(item.planRevision)))
       ) {
         return response({ ok: false, error: "Invalid order item" }, 400);
       }
@@ -138,7 +139,9 @@ Deno.serve(async (req) => {
       const { data: staffData, error: staffError } = await submitCafeOperation(supabase, telegramId, body.requestKey, "staffOrder", {
         p_staff_telegram_id: telegramId,
         p_location_id: body.locationId,
-        p_items: items.map((item: { productId: string; quantity: number }) => ({ productId: item.productId, quantity: item.quantity })),
+        p_items: items.map(({productId, quantity, planRevision}) => ({
+          productId, quantity, ...(planRevision == null ? {} : {planRevision}),
+        })),
         p_order_type: orderType,
         p_customer_name: typeof body.customerName === "string" ? body.customerName.slice(0, 120) : null,
         p_customer_phone: typeof body.customerPhone === "string" ? body.customerPhone.slice(0, 40) : null,
@@ -150,6 +153,7 @@ Deno.serve(async (req) => {
       });
       if(!staffError&&orderType==="delivery"&&!staffData?.replayed){try{await dispatchCourierQueue(supabase,botToken);}catch(e){console.error("Courier notification deferred");}}
       if (staffError) {
+        if (staffError.message?.includes("READY_STOCK_UNAVAILABLE")) return response({ok:false,error:"Наличие или партия изменились. Проверьте корзину."},409);
         if (staffError.code === "23505" && /cafe_one_open_bill_per_numbered_table/.test(staffError.message || "")) {
           return response({ok:false,error:"У этого стола уже есть открытый счёт. Обновите список заказов и добавьте блюда в существующий счёт."},409);
         }
