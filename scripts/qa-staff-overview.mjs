@@ -133,6 +133,7 @@ w.HTMLDialogElement.prototype.close = function () { this.open = false; this.disp
 w.AbortSignal = AbortSignal;
 w.ummaStaffAuth = { credential: () => 'web:' + 'a'.repeat(64), setActor() {} };
 let cancellation;
+let reportVersion = 0;
 w.fetch = async (url, options) => {
   const request = JSON.parse(options?.body || '{}');
   if (url.endsWith('cafe-manager-sales')) {
@@ -140,12 +141,21 @@ w.fetch = async (url, options) => {
     assert.match(request.from, /^\d{4}-\d{2}-\d{2}$/);
     return Response.json({
       ok: true, orders: {total: 2, paid: 1, pending: 1, cancelled: 0},
-      payments: [{order_id: firstOrder, order_number: 165, at: '2026-12-01T03:00:00Z',
-        amount_vnd: 25000, method: 'usdt', currency: 'USDT', original_amount: 1,
-        items: [{name: '<QA Манты>', quantity: 1, total: 25000}]}],
+      payments: [
+        {id: 'qr-1', order_id: secondOrder, order_number: 201, at: '2026-12-01T06:00:00Z', amount_vnd: 95000, method: 'qr'},
+        {id: 'cash-1', order_id: 'counter-order', order_number: 202, at: '2026-12-01T05:00:00Z', amount_vnd: 30000, method: 'cash'},
+        {id: 'cash-2', order_id: 'courier-order', order_number: 203, at: '2026-12-01T04:00:00Z', amount_vnd: 50000, method: 'courier'},
+        {id: 'usdt-1', order_id: firstOrder, order_number: 165, at: '2026-12-01T03:00:00Z',
+          amount_vnd: 25000 + reportVersion, method: 'usdt', currency: 'USDT', original_amount: 1,
+          items: [{name: '<QA Манты>', quantity: 1, total: 25000}], has_proof: true},
+      ],
       refunds: [{order_id: secondOrder, order_number: 201, at: '2026-12-01T04:00:00Z',
         amount_vnd: 10000, reason: 'QA возврат'}]
     });
+  }
+  if (url.endsWith('cafe-transfer-proof')) {
+    assert.equal(request.orderId, firstOrder);
+    return Response.json({ok: true, proofs: [{url: 'https://zwzojugspldexyyljwpr.supabase.co/example-receipt'}]});
   }
   if (url.endsWith('cafe-menu')) return Response.json({ ok: true, products: [], inventory: [] });
   if (request.action === 'me') return Response.json({ ok: true, user: { id: 11, role: 'employee', name: 'QA' }, locations: locations.slice(0, 1), assignments: assignments.slice(0, 1) });
@@ -165,16 +175,48 @@ await settle();
 assert.equal(document.body.dataset.workspace, 'overview');
 assert.equal(document.getElementById('webSalesReport').hidden, false);
 assert.equal(document.querySelector('[data-sales-order=total]').textContent, '2');
-assert.match(document.getElementById('webSalesGross').textContent, /25[.\s]000/);
-assert.match(document.getElementById('webSalesNet').textContent, /15[.\s]000/);
-assert.match(document.querySelector('[data-method=usdt]').textContent, /1 заказ/);
-document.querySelector('[data-method=usdt]').click();
+assert.match(document.getElementById('webSalesGross').textContent, /200[.\s]000/);
+assert.match(document.getElementById('webSalesNet').textContent, /190[.\s]000/);
+assert.equal(document.getElementById('webSalesPaidCount').textContent, 'Оплачено: 4 заказа');
+const ledger = document.getElementById('webSalesPayments');
+assert.equal(ledger.children.length, 4);
+assert.match(document.querySelector('[data-method=qr]').textContent, /95[.\s]000/);
+assert.match(document.querySelector('[data-method=cash]').textContent, /80[.\s]000.*2 заказа/);
+document.querySelector('[data-method=cash]').click();
+assert.equal(ledger.children.length, 2);
+assert.match(ledger.textContent, /№202.*Наличные на стойке.*№203.*Наличные курьеру/s);
+document.getElementById('webSalesAll').click();
+assert.equal(ledger.children.length, 4);
+const paymentSearch = document.getElementById('webSalesSearch');
+paymentSearch.value = '407';
+paymentSearch.dispatchEvent(new w.Event('input'));
+assert.equal(ledger.children.length, 0);
+assert.match(document.getElementById('webSalesPaymentStatus').textContent, /не найден/);
+paymentSearch.value = '№165';
+paymentSearch.dispatchEvent(new w.Event('input'));
+assert.equal(ledger.children.length, 1);
+assert.match(ledger.textContent, /№165.*1 USDT/s);
+ledger.firstElementChild.open = true;
+ledger.querySelector('button').click();
+await settle();
+assert.match(ledger.querySelector('a').href, /example-receipt/);
+assert.match(ledger.textContent, /<QA Манты>/);
+assert.equal(ledger.querySelector('qa'), null);
+const selectedPayment = ledger.firstElementChild;
+document.getElementById('webOverviewRefresh').click();
+await settle();
+assert.equal(ledger.firstElementChild, selectedPayment, 'unchanged poll preserves the expanded receipt');
+reportVersion++;
+document.getElementById('webOverviewRefresh').click();
+await settle();
+assert.equal(ledger.firstElementChild.open, true, 'updated poll keeps payment details expanded');
+assert.equal(paymentSearch.value, '№165', 'updated poll keeps the order search');
+document.getElementById('webSalesRefunds').click();
 const salesDialog = document.getElementById('webSalesDetails');
 assert.equal(salesDialog.open, true);
-assert.match(salesDialog.textContent, /№165.*1 USDT/s);
-assert.match(salesDialog.textContent, /<QA Манты>/);
-assert.equal(salesDialog.querySelector('qa'), null);
+assert.match(salesDialog.textContent, /№201.*QA возврат/s);
 salesDialog.close();
+assert.equal(document.querySelector('.work-overview-operations').open, false);
 const salesPeriod = document.getElementById('webSalesPeriod');
 salesPeriod.value = 'custom';
 salesPeriod.dispatchEvent(new w.Event('change'));

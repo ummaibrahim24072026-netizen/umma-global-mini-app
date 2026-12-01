@@ -2,13 +2,19 @@
   'use strict';
 
   const methods = [
+    ['qr', 'QR Vietcombank'],
+    ['cash', 'Наличные'],
+    ['transfer', 'Переводы'],
+    ['usdt', 'USDT'],
+    ['other', 'Другие'],
+  ];
+  const methodNames = new Map([
+    ...methods,
     ['cash', 'Наличные на стойке'],
     ['courier', 'Наличные курьеру'],
-    ['qr', 'QR Vietcombank'],
-    ['transfer', 'Банковские переводы'],
-    ['usdt', 'USDT'],
-    ['other', 'Другие способы'],
-  ];
+  ]);
+  const paymentsPerPage = 12;
+  const paymentGroup = method => method === 'courier' ? 'cash' : methodNames.has(method) ? method : 'other';
   const zone = 'Asia/Ho_Chi_Minh';
   const calendar = new Intl.DateTimeFormat('en-CA', {
     timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit',
@@ -45,7 +51,14 @@
     const status = byId('webSalesStatus');
     const report = byId('webSalesReport');
     const dialog = byId('webSalesDetails');
-    let selection, inFlight, displayedKey;
+    const methodList = byId('webSalesMethods');
+    const search = byId('webSalesSearch');
+    const allPayments = byId('webSalesAll');
+    const payments = byId('webSalesPayments');
+    const more = byId('webSalesMore');
+    let selection, inFlight, displayedKey, reportSignature, currentReport;
+    let activeMethod = 'all';
+    let shown = paymentsPerPage;
 
     async function showProof(button, order) {
       button.disabled = true;
@@ -77,68 +90,124 @@
       }
     }
 
-    function showDetails(label, rows, range) {
-      byId('webSalesDetailsTitle').textContent = label;
+    function paymentEntry(row, refund = false) {
+      const details = node('details', null, 'work-sales-entry');
+      details.dataset.paymentId = row.id ?? row.order_id;
+      const summary = node('summary');
+      const title = node('span', '№' + row.order_number, 'work-sales-entry-order');
+      const metadata = [paymentTime.format(new Date(row.at))];
+      if (!refund) metadata.push(methodNames.get(row.method) ?? 'Другой способ');
+      if (row.bank) metadata.push(row.bank);
+      if (row.currency && row.original_amount != null)
+        metadata.push(number.format(row.original_amount) + ' ' + row.currency);
+      title.append(node('small', metadata.join(' · ')));
+      summary.append(title, node('strong', money(row.amount_vnd)));
+      details.append(summary);
+      if (row.reason) details.append(node('p', 'Причина возврата — ' + row.reason));
+      if (row.items?.length) {
+        const items = node('ul');
+        items.append(...row.items.map(item => node('li', item.quantity + ' × ' + item.name + ' · ' + money(item.total))));
+        details.append(items);
+      }
+      if (row.has_proof) {
+        const proof = node('button', 'Показать чек');
+        proof.type = 'button';
+        proof.onclick = () => void showProof(proof, row);
+        details.append(proof);
+      }
+      if (!row.items?.length && !row.reason && !row.has_proof)
+        details.append(node('p', 'Состав заказа недоступен.'));
+      return details;
+    }
+
+    function showRefunds(rows, range) {
+      byId('webSalesDetailsTitle').textContent = 'Возвраты';
       byId('webSalesDetailsPeriod').textContent = periodLabel(range);
-      const entries = rows.map(row => {
-        const details = node('details', null, 'work-sales-entry');
-        const summary = node('summary', 'Заказ №' + row.order_number);
-        summary.append(node('strong', money(row.amount_vnd)));
-        const metadata = [paymentTime.format(new Date(row.at)), row.bank];
-        if (row.currency && row.original_amount != null) {
-          metadata.push(number.format(row.original_amount) + ' ' + row.currency);
-        }
-        summary.append(node('small', metadata.filter(Boolean).join(' · ')));
-        details.append(summary);
-        if (row.reason) details.append(node('p', 'Причина возврата — ' + row.reason));
-        if (row.items?.length) {
-          const items = node('ul');
-          items.append(...row.items.map(item => node('li', item.quantity + ' × ' + item.name + ' · ' + money(item.total))));
-          details.append(items);
-        }
-        if (row.has_proof) {
-          const proof = node('button', 'Показать чек');
-          proof.type = 'button';
-          proof.onclick = () => void showProof(proof, row);
-          details.append(proof);
-        }
-        if (!row.items?.length && !row.reason && !row.has_proof) {
-          details.append(node('p', 'Состав заказа недоступен.'));
-        }
-        return details;
-      });
-      byId('webSalesDetailsList').replaceChildren(...(entries.length ? entries : [node('p', 'За этот период поступлений нет.')]));
+      byId('webSalesDetailsList').replaceChildren(...rows.map(row => paymentEntry(row, true)));
       dialog.showModal();
     }
 
+    function updateMethodButtons() {
+      allPayments.setAttribute('aria-pressed', String(activeMethod === 'all'));
+      methodList.querySelectorAll('[data-method]').forEach(button => {
+        button.setAttribute('aria-pressed', String(button.dataset.method === activeMethod));
+      });
+    }
+
+    function renderPayments({append = false} = {}) {
+      if (!currentReport) return;
+      const query = search.value.trim().replace(/^№\s*/, '');
+      const rows = currentReport.payments.filter(row =>
+        (activeMethod === 'all' || paymentGroup(row.method) === activeMethod) &&
+        (!query || String(row.order_number).includes(query)));
+      const open = new Set([...payments.querySelectorAll('details[open]')].map(entry => entry.dataset.paymentId));
+      const first = append ? payments.childElementCount : 0;
+      const entries = rows.slice(first, shown).map(row => {
+        const entry = paymentEntry(row);
+        entry.open = open.has(entry.dataset.paymentId);
+        return entry;
+      });
+      if (append) payments.append(...entries);
+      else payments.replaceChildren(...entries);
+      more.hidden = rows.length <= shown;
+      byId('webSalesPaymentStatus').textContent = rows.length
+        ? ''
+        : query ? 'Оплаченный заказ с таким номером не найден.' : 'За этот период оплат нет.';
+    }
+
+    function selectMethod(method) {
+      if (method === activeMethod) return;
+      activeMethod = method;
+      shown = paymentsPerPage;
+      updateMethodButtons();
+      renderPayments();
+    }
+
+    methodList.onclick = event => {
+      const button = event.target.closest('[data-method]');
+      if (button) selectMethod(button.dataset.method);
+    };
+    allPayments.onclick = () => selectMethod('all');
+    search.oninput = () => {
+      shown = paymentsPerPage;
+      renderPayments();
+    };
+    more.onclick = () => {
+      const previousCount = payments.childElementCount;
+      shown += paymentsPerPage;
+      renderPayments({append: true});
+      payments.children[previousCount]?.querySelector('summary')?.focus();
+    };
+
     function render(data, range) {
+      currentReport = data;
       const gross = sum(data.payments);
       const returned = sum(data.refunds);
-      byId('webSalesDay').textContent = periodLabel(range) + ' · время Нячанга';
+      byId('webSalesDay').textContent = periodLabel(range);
       byId('webSalesGross').textContent = money(gross);
+      byId('webSalesPaidCount').textContent = 'Оплачено: ' + ordersLabel(orderCount(data.payments));
       byId('webSalesRefundTotals').hidden = !data.refunds.length;
       byId('webSalesRefunds').textContent = 'Возвраты ' + money(returned);
-      byId('webSalesRefunds').onclick = () => showDetails('Возвраты', data.refunds, range);
+      byId('webSalesRefunds').onclick = () => showRefunds(data.refunds, range);
       byId('webSalesNet').textContent = money(gross - returned);
       report.querySelectorAll('[data-sales-order]').forEach(field => {
         field.textContent = data.orders[field.dataset.salesOrder];
       });
-      const methodList = byId('webSalesMethods');
-      const focusedMethod = methodList.contains(document.activeElement) ? document.activeElement.dataset.method : null;
+      const focusedMethod = methodList.contains(document.activeElement) ? document.activeElement.closest('[data-method]')?.dataset.method : null;
       methodList.replaceChildren(...methods.flatMap(([key, label]) => {
-        const rows = data.payments.filter(row => row.method === key);
-        if (key === 'other' && !rows.length) return [];
+        const rows = data.payments.filter(row => paymentGroup(row.method) === key);
+        if (key === 'other' && !rows.length && activeMethod !== key) return [];
         const button = node('button', null, 'work-sales-method');
         button.type = 'button';
         button.dataset.method = key;
-        button.setAttribute('aria-haspopup', 'dialog');
-        const title = node('span', label);
-        title.append(node('small', ordersLabel(orderCount(rows))));
-        button.append(title, node('strong', money(sum(rows))));
-        button.onclick = () => showDetails(label, rows, range);
+        button.setAttribute('aria-controls', 'webSalesPayments');
+        button.append(node('span', label), node('strong', money(sum(rows))), node('small', ordersLabel(orderCount(rows))));
         return [button];
       }));
-      if (focusedMethod) methodList.querySelector('[data-method="' + focusedMethod + '"]')?.focus({preventScroll: true});
+      updateMethodButtons();
+      if (focusedMethod)
+        methodList.querySelector('[data-method="' + focusedMethod + '"]')?.focus({preventScroll: true});
+      renderPayments();
       report.hidden = false;
     }
 
@@ -159,7 +228,14 @@
       try {
         const data = await api('report', {locationId: id, ...range}, 'cafe-manager-sales');
         if (inFlight !== request || locationId() !== id || !visible()) return;
-        render(data, range);
+        const signature = JSON.stringify(data);
+        if (displayedKey !== key) {
+          shown = paymentsPerPage;
+          search.value = '';
+          activeMethod = 'all';
+        }
+        if (displayedKey !== key || reportSignature !== signature) render(data, range);
+        reportSignature = signature;
         displayedKey = key;
         status.textContent = '';
       } catch (error) {

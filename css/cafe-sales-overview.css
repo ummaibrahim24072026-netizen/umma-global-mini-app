@@ -1,29 +1,82 @@
-.work-sales{margin-bottom:16px}
-.work-sales-period{display:flex;align-items:center;gap:8px;font-size:.875rem;color:var(--work-muted)}
-.work-sales-period select,.work-sales-dates input{min-height:44px;max-width:100%;padding:8px;border:1px solid var(--work-line);border-radius:10px;background:#fff;color:inherit;font:inherit}
-.work-sales-dates:not([hidden]){display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin-bottom:12px}
-.work-sales-dates label{flex:1 1 132px;min-width:0;display:grid;gap:4px}
-.work-sales-muted{margin:6px 0 10px;color:var(--work-muted);font-size:.875rem}
-.work-sales-muted:empty{display:none}
-.work-sales-total{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 14px}
-.work-sales-total strong{font-size:clamp(1.65rem,5vw,2.5rem);font-variant-numeric:tabular-nums}
-.work-sales-totals:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:6px 0}
-.work-sales-orders{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px;margin:12px 0}
-.work-sales-orders div{background:#ecf9fa;border-radius:12px;padding:8px 10px}
-.work-sales-orders dt{font-size:.875rem;color:var(--work-muted)}
-.work-sales-orders dd{margin:0;font-size:1.2rem;font-weight:750}
-.work-sales h3{margin:0 0 8px;font-size:1rem}
-.work-sales-methods{display:grid;gap:6px}
-.web-work-app .work-sales-method{width:100%;min-height:52px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;text-align:left;padding:8px 12px;border:1px solid var(--work-line);border-radius:12px;background:#fff}
-.work-sales-method span{display:block}
-.work-sales-method small,.work-sales-entry small{display:block;font-size:.875rem;color:var(--work-muted);font-weight:400}
-.work-sales-method strong{white-space:nowrap;font-variant-numeric:tabular-nums}
-.work-sales-dialog{width:min(580px,calc(100vw - 24px))}
-.work-sales-dialog .work-overview-card-heading form{margin:0}
-.work-sales-details-list{display:grid;gap:8px}
-.work-sales-entry{border:1px solid var(--work-line);border-radius:12px;padding:10px}
-.work-sales-entry summary{cursor:pointer;padding-block:5px}
-.work-sales-entry summary strong{display:inline-block;margin-inline-start:8px}
-.work-sales-entry ul{padding-inline-start:20px}
-.work-sales-entry a{display:block;margin-block:6px}
-@media(max-width:460px){.work-sales-period{display:grid;gap:2px}.work-sales-method{gap:4px 8px}}
+.work-sales { margin-bottom: 12px; }
+.work-sales-period { margin: 0; }
+.work-sales-period select,
+.work-sales-dates input,
+.work-sales-ledger input { min-height: 44px; }
+.work-sales-period select { padding: 6px 12px; }
+.work-sales-dates:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.work-sales-dates label { flex: 1 1 132px; min-width: 0; margin: 0; gap: 4px; }
+.work-sales-muted { margin: 8px 0; color: var(--umma-brand-muted); font-size: .875rem; }
+.work-sales-muted:empty { display: none; }
+
+.work-sales-total {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding: 12px 14px;
+  border: 1px solid #d9eef0;
+  border-radius: 14px;
+  background: #eefbfd;
+}
+.work-sales-total span, .work-sales-total strong { display: block; }
+.work-sales-total span { font-size: .875rem; }
+.work-sales-total strong { font-size: clamp(1.75rem, 6vw, 2.5rem); line-height: 1.15; font-variant-numeric: tabular-nums; }
+.work-sales-total p { margin: 0; color: var(--umma-brand-muted); }
+.work-sales-totals:not([hidden]) { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+
+.work-sales-methods { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); gap: 8px; margin: 10px 0 16px; }
+.web-work-app .work-sales-method {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+  padding: 8px 10px;
+  text-align: start;
+  line-height: 1.25;
+  font-size: .875rem;
+  background: #fff;
+  border: 1px solid var(--umma-brand-line);
+}
+.work-sales-method strong { font-size: 1.075rem; font-variant-numeric: tabular-nums; }
+.work-sales-method small, .work-sales-entry small { display: block; font-weight: 400; color: var(--umma-brand-muted); }
+.web-work-app .work-sales-method[aria-pressed="true"],
+.web-work-app #webSalesAll[aria-pressed="true"] { background: #eefbfd; border-color: var(--umma-brand-outline); }
+
+.work-sales-ledger-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; }
+.work-sales-ledger-heading h3 { flex: 1; margin: 0; font-size: 1rem; }
+.web-work-app #webSalesAll, .web-work-app #webSalesMore { min-height: 44px; padding: 6px 12px; font-size: .875rem; }
+.work-sales-ledger input { width: min(100%, 190px); padding: 6px 10px; }
+.work-sales-entry { border-bottom: 1px solid var(--umma-brand-line); }
+.work-sales-entry summary { display: flex; align-items: center; min-height: 50px; gap: 8px; padding: 6px 2px; cursor: pointer; }
+.work-sales-entry summary::-webkit-details-marker { display: none; }
+.work-sales-entry summary::after { content: ""; flex: none; width: 7px; height: 7px; border: solid var(--umma-brand-muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); margin: 0 3px 3px; }
+.work-sales-entry[open] summary::after { transform: rotate(225deg); margin-bottom: -3px; }
+.work-sales-entry-order { flex: 1; min-width: 0; font-weight: 700; }
+.work-sales-entry summary strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.work-sales-entry ul, .work-sales-entry p { margin-block: 4px 10px; }
+.work-sales-entry ul { padding-inline-start: 22px; }
+.work-sales-entry button, .work-sales-entry a { display: block; margin-block: 6px; }
+#webSalesMore { margin-top: 8px; }
+.work-sales-secondary { margin-top: 12px; }
+.work-sales-secondary > summary { cursor: pointer; min-height: 44px; padding: 10px; font-weight: 700; }
+.work-overview-operations { border: 1px solid var(--umma-brand-line); border-radius: 14px; background: #fff; }
+.work-overview-operations > .work-overview-grid { padding: 0 8px 8px; }
+.work-sales-orders { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0 10px 8px; }
+.work-sales-orders dt { color: var(--umma-brand-muted); font-size: .875rem; }
+.work-sales-orders dd { margin: 0; font-weight: 700; }
+.work-sales-dialog { width: min(580px, calc(100vw - 24px)); }
+.work-sales-dialog .work-overview-card-heading form { margin: 0; }
+
+@media (max-width: 480px) {
+  .work-sales-total { align-items: start; }
+  .work-sales-methods { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .work-sales-ledger input { width: 100%; }
+  .work-sales-entry small { font-size: .76rem; }
+}
