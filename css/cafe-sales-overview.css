@@ -80,3 +80,23 @@
   .work-sales-ledger input { width: 100%; }
   .work-sales-entry small { font-size: .76rem; }
 }
+
+.work-daily-cash {
+  margin-bottom: 16px;
+  padding: 12px;
+  border: 1px solid var(--umma-brand-line);
+  border-radius: 14px;
+}
+.work-daily-cash h3 { margin: 0; font-size: 1rem; }
+.work-daily-cash-values {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 8px 16px;
+  margin: 0;
+}
+.work-daily-cash-values dt { font-size: .875rem; color: var(--umma-brand-muted); }
+.work-daily-cash-values dd { margin: 2px 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.work-daily-cash-form { margin-top: 12px; }
+.work-daily-cash-form label { margin: 0; }
+.work-daily-cash-form input { width: 100%; min-height: 44px; }
+.work-daily-cash-actions { display: flex; flex-wrap: wrap; gap: 8px; }

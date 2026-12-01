@@ -56,7 +56,14 @@
     const allPayments = byId('webSalesAll');
     const payments = byId('webSalesPayments');
     const more = byId('webSalesMore');
+    const cashCard = byId('webDailyCash');
+    const cashEdit = byId('webDailyCashEdit');
+    const cashForm = byId('webDailyCashForm');
+    const cashStatus = byId('webDailyCashStatus');
+    const cashFields = [...cashCard.querySelectorAll('[data-cash-value]')];
     let selection, inFlight, displayedKey, reportSignature, currentReport;
+    let cashBalance, cashContext, cashDraft;
+    let cashSaving = false;
     let activeMethod = 'all';
     let shown = paymentsPerPage;
 
@@ -179,6 +186,89 @@
       payments.children[previousCount]?.querySelector('summary')?.focus();
     };
 
+    function closeCashForm() {
+      cashDraft = undefined;
+      cashForm.hidden = true;
+      cashEdit.setAttribute('aria-expanded', 'false');
+    }
+
+    function renderCash(balance, range) {
+      cashBalance = balance;
+      cashCard.hidden = range.from !== range.to || !balance;
+      cashEdit.hidden = !balance?.canEdit;
+      cashEdit.textContent = balance?.revision ? 'Изменить суммы' : 'Внести суммы';
+      for (const field of cashFields) {
+        const value = balance?.[field.dataset.cashValue];
+        field.textContent = value == null ? '—' : money(value);
+      }
+    }
+
+    cashEdit.onclick = () => {
+      if (cashSaving || !cashBalance?.canEdit) return;
+      if (cashDraft) {
+        closeCashForm();
+        return;
+      }
+      cashDraft = {...cashContext, revision: cashBalance.revision};
+      for (const field of cashFields) {
+        const name = field.dataset.cashValue;
+        cashForm.elements.namedItem(name).value = cashBalance[name] ?? '';
+      }
+      cashStatus.textContent = '';
+      cashForm.hidden = false;
+      cashEdit.setAttribute('aria-expanded', 'true');
+      cashForm.elements.namedItem('openingVnd').focus();
+    };
+
+    byId('webDailyCashCancel').onclick = () => {
+      closeCashForm();
+      cashStatus.textContent = '';
+      cashEdit.focus();
+    };
+
+    cashForm.onsubmit = async event => {
+      event.preventDefault();
+      if (!cashDraft || cashSaving || !cashForm.reportValidity()) return;
+      const values = Object.fromEntries(cashFields.map(field => {
+        const name = field.dataset.cashValue;
+        const input = cashForm.elements.namedItem(name);
+        return [name, input.value === '' ? null : input.valueAsNumber];
+      }));
+      if ((values.closingVnd === null) !== (values.carryVnd === null) || values.carryVnd > values.closingVnd) {
+        cashStatus.textContent = 'Укажите обе вечерние суммы. Остаток на завтра должен быть не больше суммы на конец дня.';
+        return;
+      }
+      const draft = cashDraft;
+      cashSaving = true;
+      cashEdit.disabled = true;
+      [...cashForm.elements].forEach(element => { element.disabled = true; });
+      cashStatus.textContent = 'Сохраняем…';
+      try {
+        const data = await api('saveDailyCash', {
+          locationId: draft.id, ...draft.range, ...values, revision: draft.revision,
+        }, 'cafe-manager-sales');
+        if (cashDraft !== draft) return;
+        inFlight = undefined;
+        reportSignature = undefined;
+        renderCash(data.dailyCash, draft.range);
+        closeCashForm();
+        cashStatus.textContent = 'Суммы сохранены.';
+      } catch (error) {
+        if (cashDraft !== draft) return;
+        cashStatus.textContent = error.message;
+        if (error.status === 409) {
+          inFlight = undefined;
+          closeCashForm();
+          void refresh();
+        }
+      } finally {
+        cashSaving = false;
+        cashEdit.disabled = false;
+        [...cashForm.elements].forEach(element => { element.disabled = false; });
+        if (cashContext?.key === draft.key && cashForm.hidden && visible()) cashEdit.focus();
+      }
+    };
+
     function render(data, range) {
       currentReport = data;
       const gross = sum(data.payments);
@@ -207,6 +297,7 @@
       updateMethodButtons();
       if (focusedMethod)
         methodList.querySelector('[data-method="' + focusedMethod + '"]')?.focus({preventScroll: true});
+      renderCash(data.dailyCash, range);
       renderPayments();
       report.hidden = false;
     }
@@ -220,6 +311,11 @@
       if (inFlight?.key === key) return;
       const request = {key};
       inFlight = request;
+      if (cashContext?.key !== key) {
+        cashContext = {key, id, range};
+        closeCashForm();
+        cashStatus.textContent = '';
+      }
       if (displayedKey !== key) {
         report.hidden = true;
         if (dialog.open) dialog.close();
@@ -241,6 +337,7 @@
       } catch (error) {
         if (inFlight !== request || locationId() !== id || !visible()) return;
         if ([401, 403].includes(error.status)) {
+          closeCashForm();
           displayedKey = undefined;
           report.hidden = true;
           if (dialog.open) dialog.close();

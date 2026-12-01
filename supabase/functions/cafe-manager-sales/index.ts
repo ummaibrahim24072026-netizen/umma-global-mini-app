@@ -12,6 +12,14 @@ const reply = (data: unknown, status = 200) => new Response(JSON.stringify(data)
 const fail = (error: string, status: number) => reply({ ok: false, error }, status);
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
+const cafeCalendar = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+
+function nonnegativeInteger(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 2147483647;
+}
+
 function validDay(day: unknown): day is string {
   if (typeof day !== 'string' || !/^20\d{2}-\d{2}-\d{2}$/.test(day)) return false;
   const ms = Date.parse(day);
@@ -26,7 +34,7 @@ Deno.serve(async req => {
     if (raw.length > 2048) return fail('Слишком большой запрос.', 413);
     let body;
     try { body = JSON.parse(raw); } catch { return fail('Проверьте данные запроса.', 400); }
-    const { locationId, from, to, initData } = body ?? {};
+    const { action, locationId, from, to, initData } = body ?? {};
     if (typeof locationId !== 'string' || !uuid.test(locationId) ||
         !validDay(from) || !validDay(to) || from > to || Date.parse(to) - Date.parse(from) > 30 * 86400000) {
       return fail('Выберите кафе и период до 31 дня.', 400);
@@ -35,13 +43,37 @@ Deno.serve(async req => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
     const actor = await verifyWebStaffSession(db, String(initData ?? ''));
-    const { data, error } = await db.rpc('cafe_manager_sales', {
-      p_actor: actor, p_location: locationId, p_from: from, p_to: to,
-    });
+    const cashArgs = { p_actor: actor, p_location: locationId, p_day: from };
+    if (action === 'saveDailyCash') {
+      const { openingVnd, closingVnd, carryVnd, revision } = body;
+      if (from !== to || !nonnegativeInteger(revision) || !nonnegativeInteger(openingVnd) ||
+          (closingVnd !== null && !nonnegativeInteger(closingVnd)) ||
+          (carryVnd !== null && !nonnegativeInteger(carryVnd))) {
+        return fail('Проверьте суммы кассы и дату.', 400);
+      }
+      const { data, error } = await db.rpc('cafe_daily_cash_balance', {
+        ...cashArgs, p_revision: revision, p_opening: openingVnd, p_closing: closingVnd, p_carry: carryVnd,
+      });
+      if (error?.message === 'DAILY_CASH_ACCESS') return fail('Изменять суммы кассы может только владелец.', 403);
+      if (error?.message === 'DAILY_CASH_INPUT') return fail('Проверьте суммы кассы и дату.', 400);
+      if (error?.message === 'DAILY_CASH_CONFLICT') return fail('Суммы уже изменились. Проверьте обновлённые данные и повторите.', 409);
+      if (error) {
+        console.error('Daily cash save unavailable', error);
+        return fail('Не удалось сохранить суммы кассы.', 503);
+      }
+      return reply({ ok: true, dailyCash: data });
+    }
+    const [{ data, error }, cash] = await Promise.all([
+      db.rpc('cafe_manager_sales', { p_actor: actor, p_location: locationId, p_from: from, p_to: to }),
+      from === to && from <= cafeCalendar.format(new Date())
+        ? db.rpc('cafe_daily_cash_balance', cashArgs)
+        : { data: null, error: null },
+    ]);
     if (error?.message === 'SALES_ACCESS') return fail('Нет доступа к продажам этого кафе.', 403);
     if (error?.message === 'SALES_PERIOD') return fail('Выберите период до 31 дня.', 400);
     if (error) throw error;
-    return reply({ ok: true, ...data });
+    if (cash.error) throw cash.error;
+    return reply({ ok: true, ...data, dailyCash: cash.data });
   } catch (error) {
     if (error instanceof Error && /^Web (session|access)/.test(error.message)) {
       return fail('Войдите в рабочее приложение.', 401);

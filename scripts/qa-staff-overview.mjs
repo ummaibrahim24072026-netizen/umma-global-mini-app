@@ -134,12 +134,23 @@ w.AbortSignal = AbortSignal;
 w.ummaStaffAuth = { credential: () => 'web:' + 'a'.repeat(64), setActor() {} };
 let cancellation;
 let reportVersion = 0;
+let cashWrite;
+let cashEditable = true;
+const dailyCash = {openingVnd: 125000, closingVnd: null, carryVnd: null, revision: 0, canEdit: true};
 w.fetch = async (url, options) => {
   const request = JSON.parse(options?.body || '{}');
   if (url.endsWith('cafe-manager-sales')) {
     assert.equal(request.locationId, first);
     assert.match(request.from, /^\d{4}-\d{2}-\d{2}$/);
+    if (request.action === 'saveDailyCash') {
+      cashWrite = request;
+      Object.assign(dailyCash, {
+        openingVnd: request.openingVnd, closingVnd: request.closingVnd, carryVnd: request.carryVnd, revision: 1,
+      });
+      return Response.json({ok: true, dailyCash});
+    }
     return Response.json({
+      dailyCash: request.from === request.to ? {...dailyCash, canEdit: cashEditable} : null,
       ok: true, orders: {total: 2, paid: 1, pending: 1, cancelled: 0},
       payments: [
         {id: 'qr-1', order_id: secondOrder, order_number: 201, at: '2026-12-01T06:00:00Z', amount_vnd: 95000, method: 'qr'},
@@ -217,6 +228,29 @@ assert.equal(salesDialog.open, true);
 assert.match(salesDialog.textContent, /№201.*QA возврат/s);
 salesDialog.close();
 assert.equal(document.querySelector('.work-overview-operations').open, false);
+const cashCard = document.getElementById('webDailyCash');
+const cashEdit = document.getElementById('webDailyCashEdit');
+const cashForm = document.getElementById('webDailyCashForm');
+assert.equal(cashCard.hidden, false);
+assert.match(cashCard.querySelector('[data-cash-value=openingVnd]').textContent, /125[.\s]000/);
+assert.equal(cashCard.querySelector('[data-cash-value=closingVnd]').textContent, '—');
+cashEdit.click();
+assert.equal(cashForm.elements.openingVnd.value, '125000');
+cashForm.elements.closingVnd.value = '250000';
+cashForm.elements.carryVnd.value = '300000';
+cashForm.dispatchEvent(new w.Event('submit', {cancelable: true}));
+assert.equal(cashWrite, undefined, 'carry cannot exceed physical closing cash');
+cashForm.elements.carryVnd.value = '0';
+cashForm.dispatchEvent(new w.Event('submit', {cancelable: true}));
+await settle();
+assert.equal(cashWrite.carryVnd, 0);
+assert.equal(cashWrite.revision, 0);
+assert.match(cashCard.querySelector('[data-cash-value=carryVnd]').textContent, /^0/);
+assert.equal(cashForm.hidden, true);
+cashEditable = false;
+document.getElementById('webOverviewRefresh').click();
+await settle();
+assert.equal(cashEdit.hidden, true, 'read-only manager sees balances without the edit button');
 const salesPeriod = document.getElementById('webSalesPeriod');
 salesPeriod.value = 'custom';
 salesPeriod.dispatchEvent(new w.Event('change'));
@@ -227,6 +261,7 @@ salesDates.elements.end.value = '2026-11-21';
 salesDates.dispatchEvent(new w.Event('submit', {cancelable: true}));
 await settle();
 assert.match(document.getElementById('webSalesDay').textContent, /20.*21/);
+assert.equal(cashCard.hidden, true);
 assert.equal(document.querySelector('[data-overview=payment]').textContent, '1');
 assert.equal(document.getElementById('webOverviewCafeName').textContent, locations[0].name);
 assert.equal(document.querySelector('[data-order-filter=payment]').hasAttribute('data-has-items'), true);
