@@ -909,8 +909,9 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 <script src="js/cafe/menu-audience.js?v=1"></script>
 <script>
 'use strict';
+const mantiPieceSkus = ["MANTI-PIECE", "MANTI-PUMPKIN-PIECE", "MANTI-LAMB-PIECE"];
 const menuCategories = [
-    { id: "mains", label: "Горячее", skus: ["PLOV", "MANTI", "MANTI-PUMPKIN", "MANTI-LAMB", "CHICKEN-LEG-SALAD", "FRIED-EGGS"] },
+    { id: "mains", label: "Горячее", skus: ["PLOV", "MANTI", "MANTI-PUMPKIN", "MANTI-LAMB", ...mantiPieceSkus, "CHICKEN-LEG-SALAD", "FRIED-EGGS"] },
     { id: "grill", label: "Шашлык", skus: ["GRILLED-CHICKEN-WINGS"] },
     { id: "salads", label: "Салаты", skus: ["SALAD", "OLIVIER", "VINAIGRETTE", "CRUNCHY-SALAD"] },
     { id: "bakery", label: "Выпечка", skus: ["FLATBREAD", "KULCHA", "SAMSA", "SAMSA-CHICKEN", "SAMSA-BEEF", "SAMSA-PUMPKIN", "CHEBUREK-LAMB", "CHEESE-KHACHAPURI", "COOKIE"] },
@@ -1046,7 +1047,7 @@ function sectionIncludes(section,{dish,batch}){
  if(section==='all')return true;
  if(section==='family')return stockLeft(dish)>0&&(sectionPlacement(section,dish)||familyDishSkus.includes(cafeSku(dish)));
  if(section==='cooking')return orderableFuture(batch)&&localDay(batch.plannedReadyAt)===localDay(Date.now());
- if(section==='daily'&&categoryFor(dish)==='other'&&(dish.catalog_preview||stockLeft(dish)>0))return true;
+ if(section==='daily'&&(categoryFor(dish)==='other'||mantiPieceSkus.includes(cafeSku(dish)))&&(dish.catalog_preview||stockLeft(dish)>0))return true;
  const placement=sectionPlacement(section,dish);
  if(section==='breakfast'){
   return Boolean(placement)||(dish.catalog_preview&&cafeSku(dish)?.startsWith('BREAKFAST-'));
