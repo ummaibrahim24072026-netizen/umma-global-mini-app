@@ -308,7 +308,7 @@
           '<small class="courier-step-feedback" role="status" aria-live="polite" data-courier-step-status="'+esc(order.id)+'"></small></div>'+tracking+list+evidenceActions+'</article>';
       }
       const history=orderStaffRole==="manager"&&byId("webOverview")?'<button type="button" data-manager-history="'+esc(order.id)+'">История заказа</button>':"";
-      const secondary = cashBoard ? cancel : history + paymentProofButton(order) + cancel + (orderStaffRole === "courier" || awaitingCounterPayment(order) ? "" : paymentAction) + routeAction + courierAssignAction + refundAction + evidenceActions;
+      const secondary = cashBoard ? cancel + correctionButton(order) : history + correctionButton(order) + paymentProofButton(order) + cancel + (orderStaffRole === "courier" || awaitingCounterPayment(order) ? "" : paymentAction) + routeAction + courierAssignAction + refundAction + evidenceActions;
       const secondaryMenu = secondary ? '<details class="kitchen-secondary-actions"><summary>Другие действия</summary><div class="kitchen-order-actions">' + secondary + '</div></details>' : "";
       const courierHelp=orderStaffRole!=="courier"||["completed","cancelled"].includes(order.status)?"":'<section class="courier-task-guide"><ol aria-label="Этапы доставки">'+["Принять","Забрать","Доставить"].map((label,i)=>'<li '+(i===({courier_assigned:1,picked_up:2,delivered:3}[order.delivery_status]||0)?'aria-current="step"':'')+'>'+label+'</li>').join("")+'</ol><strong>'+esc(goingToCafe?"Забрать: "+(pickup?.name||"Кафе UMMA"):"Доставить: "+(order.delivery_address||"Уточните адрес у клиента"))+'</strong>'+(goingToCafe?'<p>'+esc(pickup?.address||"")+'</p><p>'+(order.status==="ready"?"Заказ готов. Сверьте блюда и сделайте фото при получении.":"Заказ ещё готовится. Дождитесь статуса «Готов».")+'</p>':'')+'<p class="courier-cash-guide">'+esc(order.payment_status==="paid"?"Оплачено · деньги за заказ получать не нужно":order.payment_timing==="on_delivery"?"Получить наличными: "+money(order.total_vnd):"Оплата через кафе · уточните оплату перед передачей")+'</p></section>';
       const courierStage=orderStaffRole!=="courier"?"":'<div class="courier-order-stage">'+esc({courier_assigned:"Забрать из кафе",picked_up:"Доставить клиенту",delivered:order.payment_status==="paid"?"Доставка завершена":"Получить оплату"}[order.delivery_status]||"Доставка")+'</div>';
@@ -697,6 +697,71 @@
     dialog.showModal();
     return dialog;
   }
+  function correctableItems(order) {
+    return (order.cafe_order_items || []).filter(item =>
+      item.product_id && item.ready_stock_state === "sold" && !item.combo_components);
+  }
+  function correctionButton(order) {
+    return order.canCorrectOrder && correctableItems(order).length
+      ? '<button type="button" class="kitchen-action" data-correct-order="' + esc(order.id) + '">Заменить позицию</button>'
+      : "";
+  }
+  function openOrderCorrection(order) {
+    const items = correctableItems(order);
+    const form = document.createElement("form");
+    form.className = "cafe-order-form";
+    form.innerHTML = '<label>Позиция в заказе<select name="line" required></select></label>'
+      + '<label>Замена по той же цене<select name="replacement" required></select></label>'
+      + '<label>Причина<textarea name="reason" required minlength="3" maxlength="500" rows="2"></textarea></label>'
+      + '<button class="primary" type="submit" disabled>Сохранить замену</button><p role="status"></p>';
+    const line = form.elements.line, replacement = form.elements.replacement, reason = form.elements.reason;
+    const submit = form.querySelector('[type="submit"]'), status = form.querySelector('[role="status"]');
+    for (const item of items) {
+      line.add(new Option(item.product_name_ru + " × " + item.quantity + " · " + money(item.unit_price_vnd), item.id));
+    }
+    const dialog = workDialog("Корректировка заказа №" + order.order_number, form);
+    const payload = item => ({action:"orderCorrection",orderId:order.id,lineId:item.id,expectedProductId:item.product_id});
+    async function loadReplacements() {
+      const item = items.find(entry => entry.id === line.value);
+      line.disabled = replacement.disabled = submit.disabled = true;
+      replacement.replaceChildren();
+      status.textContent = "Загружаем позиции…";
+      try {
+        const result = await api(payload(item));
+        for (const product of result.products) replacement.add(new Option(product.name, product.id));
+        replacement.disabled = submit.disabled = !replacement.options.length;
+        status.textContent = replacement.options.length ? "" : "Нет готовых позиций по этой цене.";
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        line.disabled = false;
+      }
+    }
+    line.onchange = loadReplacements;
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (submit.disabled) return;
+      const item = items.find(entry => entry.id === line.value);
+      const replacementId = replacement.value;
+      line.disabled = replacement.disabled = submit.disabled = true;
+      status.textContent = "Сохраняем замену…";
+      try {
+        await api({...payload(item),replacementId,reason:reason.value.trim()});
+        dialog.close();
+        await refreshAfterUpdate();
+      } catch (error) {
+        status.textContent = error.message;
+        line.disabled = replacement.disabled = submit.disabled = false;
+      }
+    };
+    void loadReplacements();
+  }
+  document.addEventListener("click", event => {
+    const button = event.target.closest?.("[data-correct-order]");
+    if (!button) return;
+    const order = orders.find(entry => entry.id === button.dataset.correctOrder);
+    if (order?.canCorrectOrder) openOrderCorrection(order);
+  });
   function openCancellation(orderId) {
     const order=orders.find(o=>o.id===orderId);
     if(!order)return;
@@ -1157,7 +1222,7 @@
       const type={dine_in:"В кафе",pickup:"С собой",delivery:"Доставка"}[o.order_type]||o.order_type||"";
       const status=o.status==="completed"?"Завершён":"Отменён";
       const payment=o.payment_status==="paid"?"Оплачено":o.payment_status==="refunded"?"Возвращено":"Не оплачено";
-      return '<article class="staff-active-order"><div class="staff-active-order-head"><strong>Заказ №'+esc(o.order_number)+'</strong><small>'+esc(formatDate(o.created_at))+' · '+esc(type)+'</small></div><div class="staff-active-order-meta"><span class="staff-status-pill">'+status+'</span><span class="staff-payment-pill '+(o.payment_status==="paid"?"is-paid":"is-unpaid")+'">'+esc((rubleAmount(o)?'Сбер · '+rubleAmount(o):{cash:'Наличные',qr:'QR-платёж',bank_transfer:'Банковский перевод',card:'Карта'}[o.payment_method]||o.payment_method||''))+' · '+payment+'</span></div><ul class="staff-active-order-items">'+itemList+'</ul><div class="staff-active-order-total"><span>Итого</span><strong>'+money(o.total_vnd)+'</strong></div></article>';
+      return '<article class="staff-active-order"><div class="staff-active-order-head"><strong>Заказ №'+esc(o.order_number)+'</strong><small>'+esc(formatDate(o.created_at))+' · '+esc(type)+'</small></div><div class="staff-active-order-meta"><span class="staff-status-pill">'+status+'</span><span class="staff-payment-pill '+(o.payment_status==="paid"?"is-paid":"is-unpaid")+'">'+esc((rubleAmount(o)?'Сбер · '+rubleAmount(o):{cash:'Наличные',qr:'QR-платёж',bank_transfer:'Банковский перевод',card:'Карта'}[o.payment_method]||o.payment_method||''))+' · '+payment+'</span></div><ul class="staff-active-order-items">'+itemList+'</ul><div class="staff-active-order-total"><span>Итого</span><strong>'+money(o.total_vnd)+'</strong></div>'+correctionButton(o)+'</article>';
     }).join(""):'<p class="cafe-empty-cart">Закрытых заказов пока нет.</p>';
   }
   function syncStaffPaymentOptions(source=null){

@@ -436,6 +436,31 @@ Deno.serve(async req => {
       const signed=await supabase.storage.from("cafe-delivery-evidence").createSignedUrl(data.path,60);if(signed.error)return response({ok:false,error:"Не удалось открыть фото"},500);return response({ok:true,url:signed.data.signedUrl});
     }
 
+    if (body.action === "orderCorrection") {
+      if (actor.role !== "super_admin" || courierWorkspace) {
+        return response({ok:false,error:"Корректировки доступны только владельцу"},403);
+      }
+      const {orderId, lineId, expectedProductId, replacementId = null, reason = null} = body;
+      const isUuid = (id: unknown) => typeof id === "string" &&
+        /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
+      if (![orderId, lineId, expectedProductId].every(isUuid) ||
+          (replacementId !== null && (!isUuid(replacementId) || typeof reason !== "string" ||
+            reason.trim().length < 3 || reason.trim().length > 500))) {
+        return response({ok:false,error:"Проверьте позицию, замену и причину"},400);
+      }
+      const {data,error} = await supabase.rpc("cafe_owner_correct_order_item", {
+        p_actor: telegramId, p_order: orderId, p_line: lineId, p_expected_product: expectedProductId,
+        p_replacement: replacementId, p_reason: reason,
+      });
+      if (error?.code === "42501") return response({ok:false,error:"Корректировки доступны только владельцу"},403);
+      if (error?.code === "P0001") return response({ok:false,error:error.message},409);
+      if (error) {
+        console.error("Cafe order correction failed", error.code);
+        return response({ok:false,error:"Не удалось выполнить корректировку"},500);
+      }
+      return response(data);
+    }
+
     if (body.action === "managerOrderHistory") {
       const orderId = body.orderId;
       if (typeof orderId !== "string" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(orderId)) {
@@ -520,7 +545,13 @@ Deno.serve(async req => {
         const {data:board,error:boardError}=await supabase.rpc("get_cafe_courier_dispatch_board",{p_actor:telegramId});
         if(boardError)console.error("Courier dispatch board unavailable");else dispatchBoard=board;
       }
-      const enrichedOrders=ordersWithAudit.map((o:any)=>({...o,hasPendingPaymentProof:paymentProofByOrder.get(o.id)?.has_pending_proof===true,requiresGuestPaymentProof:paymentProofByOrder.get(o.id)?.requires_guest_proof===true,deliveryProofs:(proofs||[]).filter((p:any)=>p.order_id===o.id)}));
+      let canCorrectOrders = false;
+      if (actor.role === "super_admin" && !courierWorkspace) {
+        const {data,error} = await supabase.rpc("cafe_can_correct_orders", {p_actor:telegramId});
+        if (error) console.error("Order correction permission unavailable", error.code);
+        else canCorrectOrders = data === true;
+      }
+      const enrichedOrders=ordersWithAudit.map((o:any)=>({...o,canCorrectOrder:canCorrectOrders&&o.source_module==="cafe"&&o.status==="completed"&&o.payment_status==="paid",hasPendingPaymentProof:paymentProofByOrder.get(o.id)?.has_pending_proof===true,requiresGuestPaymentProof:paymentProofByOrder.get(o.id)?.requires_guest_proof===true,deliveryProofs:(proofs||[]).filter((p:any)=>p.order_id===o.id)}));
       return response({ ok: true, dispatchBoard, orders: enrichedOrders, courierOffers:dispatchBoard?.offers||offers||[], staffRole, locationIds: assignedLocationIds, couriers, actorTelegramId: telegramId, locations: mapLocations ?? [] });
     }
 
