@@ -122,6 +122,29 @@ Deno.serve(async req=>{
  const {data:assignments,error:ae}=await db.from('cafe_staff').select('location_id,staff_role,can_accept_payments').eq('telegram_id',actor).eq('is_active',true);if(ae)throw ae;
  const isOwner=u.role==='super_admin';
  if(!isOwner&&(!['employee','admin'].includes(u.role)||!assignments?.length))return reply({ok:false,error:'Нет назначений в кафе'},403);
+ if(b.action==='menuPrices'||b.action==='menuPriceSave'){
+  if(!isOwner)return reply({ok:false,error:'Изменять цены может только владелец'},403);
+  if(b.action==='menuPrices'){
+   const {data,error}=await db.from('products').select('id,name_ru,price_vnd')
+    .eq('product_type','cafe').eq('is_active',true).eq('catalog_preview',false)
+    .or('sku.is.null,sku.not.like.UMMA-COMBO-*').gt('price_vnd',0).order('name_ru').order('id');
+   if(error)throw error;
+   return reply({ok:true,products:data});
+  }
+  const {productId,priceVnd,previousPriceVnd}=b;
+  if(typeof productId!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(productId)
+   ||!Number.isSafeInteger(priceVnd)||priceVnd<1||priceVnd>100000000
+   ||!Number.isSafeInteger(previousPriceVnd)||previousPriceVnd<1){
+   return reply({ok:false,error:'Укажите цену от 1 до 100 000 000 ₫'},400);
+  }
+  const {data,error}=await db.from('products').update({price_vnd:priceVnd,updated_at:new Date().toISOString()})
+   .eq('id',productId).eq('product_type','cafe').eq('is_active',true).eq('catalog_preview',false)
+   .or('sku.is.null,sku.not.like.UMMA-COMBO-*').eq('price_vnd',previousPriceVnd)
+   .select('id,name_ru,price_vnd').maybeSingle();
+  if(error)throw error;
+  if(!data)return reply({ok:false,error:'Цена или доступность блюда изменилась. Откройте цены меню заново.'},409);
+  return reply({ok:true,product:data});
+ }
  const canSell=(id:string)=>isOwner||assignments?.some(a=>a.location_id===id&&['cashier','manager','kitchen'].includes(a.staff_role)&&a.can_accept_payments);
  if(['stockList','stockAdjust','stockPlan'].includes(b.action)){
   const canRead=isOwner||assignments?.some(a=>a.location_id===b.locationId&&['kitchen','manager','cashier'].includes(a.staff_role));

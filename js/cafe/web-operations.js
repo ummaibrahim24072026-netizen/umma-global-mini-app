@@ -1792,7 +1792,7 @@ function tab(name, cafeId, orderFilter){
  $('webMessages').hidden=name!=='messages';
  $('webCashViews').hidden=name!=='cashOrders';
  $('cafeKitchenPage').hidden=!['cashOrders','orders','kitchen','courier'].includes(name);
- if(counter){setCounterView('sale');void refreshCounterOrders();}
+ if(counter){setCounterView('sale');void refreshCounterOrders();if(products.length)void refreshStock();}
  else window.ummaKitchenLive?.updateCounterIssues?.([]);
  document.querySelectorAll('[data-web-tab]').forEach(b=>b.setAttribute('aria-current',String(b===nav)));
  document.querySelectorAll('[data-cash-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.cashView===name)));
@@ -1982,7 +1982,7 @@ document.body.classList.toggle('work-counter-alerts',owner||roles.some(a=>['kitc
 document.body.classList.toggle('work-waiter',roles.some(a=>a.staff_role==='waiter')&&!owner&&!managerLocations.length);
 document.body.classList.toggle('work-cash-access', sell||!!managerLocations.length||roles.some(a=>a.staff_role==='waiter'&&a.can_accept_payments));
 document.dispatchEvent(new CustomEvent('umma:staff-ready',{detail:me}));
-tab(canMessage&&requested==='messages'?'messages':requested==='counter'&&sell?'pos':managerLocations.length?'overview':hasCombinedRole?'workModes':sell?'pos':hasKitchen?'kitchen':kitchen?'orders':'courier');
+tab(canMessage&&requested==='messages'?'messages':requested==='portions'&&stockLocations.length?'portions':requested==='counter'&&sell?'pos':managerLocations.length?'overview':hasCombinedRole?'workModes':sell?'pos':hasKitchen?'kitchen':kitchen?'orders':'courier');
 if(sell){
  try{
   const r=await fetch(base+'cafe-menu',{signal:AbortSignal.timeout(15000)}),d=await r.json();
@@ -2024,7 +2024,27 @@ async function refreshStock(){
  try{
   const response=await fetch(base+'cafe-menu',{cache:'no-store',signal:AbortSignal.timeout(12000)});
   const data=await response.json();
-  if(response.ok&&data.ok){cafeLocations=data.locations||[];inventory=data.inventory||[];await loadAvailability();menu();paymentFields();}
+  if(!response.ok||!data.ok)return;
+  if(Array.isArray(data.products)){
+   products=data.products.filter(p=>p.is_active!==false&&p.price_vnd!=null&&!p.catalog_preview&&!p.photo_only);
+  }
+  cafeLocations=data.locations||[];inventory=data.inventory||[];
+  await loadAvailability();
+  if(currentTab!=='pos'||busy)return;
+  const currentPrices=new Map(available().map(product=>[product.id,product.price_vnd]));
+  let changed=false;
+  for(const [id,line] of cart){
+   const price=currentPrices.get(line.product.productId||id);
+   if(line.product.comboSelection||price==null||price===line.product.price_vnd)continue;
+   cart.set(id,{...line,product:{...line.product,price_vnd:price}});
+   changed=true;
+  }
+  menu();
+  if(changed&&!payOrder){
+   $('posCash').value='';
+   renderCart();
+   result('Цена в корзине обновилась. Проверьте итог перед оплатой.');
+  }else paymentFields();
  }catch{}finally{stockRefreshing=false;}
 }
 document.addEventListener('umma:stock-changed',refreshStock);
