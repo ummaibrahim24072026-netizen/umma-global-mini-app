@@ -15,7 +15,7 @@ public class BankListener extends NotificationListenerService {
  }
  public void onListenerConnected(){
   active=this;getSharedPreferences("state",0).edit().putLong("listener_connected_at",System.currentTimeMillis()).apply();
-  scanVisible();UploadJob.schedule(this);UploadJob.sendNow(this);
+  scanVisible();UploadJob.sendNow(this);
  }
  public void onListenerDisconnected(){if(active==this)active=null;UploadJob.status(this,"Служба отключена Android, запрашиваем восстановление");recover(this);}
  public void onDestroy(){if(active==this)active=null;super.onDestroy();}
@@ -38,9 +38,9 @@ public class BankListener extends NotificationListenerService {
    if(!NotificationText.allowed(full)){state.edit().putString("capture","Уведомление VCB пропущено: нет UMMA, есть OTP или слишком длинный текст").apply();return false;}
    byte[] digest=MessageDigest.getInstance("SHA-256").digest((s.getKey()+"|"+s.getPostTime()+"|"+full).getBytes("UTF-8"));StringBuilder id=new StringBuilder();for(byte x:digest)id.append(String.format("%02x",x&255));
    JSONObject body=new JSONObject().put("packageName","com.VCB").put("text",full).put("postedAt",s.getPostTime()).put("eventKey",id.toString());
-   try(Queue q=new Queue(this)){q.put(id.toString(),body);}
+   try(Queue q=new Queue(this)){if(!q.put(id.toString(),body))return true;}
    state.edit().putLong("last_capture_at",System.currentTimeMillis()).putString("capture","Уведомление UMMA найдено, поставлено в очередь").apply();
-   UploadJob.schedule(this);UploadJob.sendNow(this);return true;
+   UploadJob.sendNow(this);return true;
   }catch(Exception e){UploadJob.status(this,"Ошибка обработки уведомления: "+e.getMessage());return false;}
  }
 }

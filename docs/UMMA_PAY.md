@@ -63,3 +63,11 @@ Version 1.1.0 (code 2) keeps the package and signing identity. Install over 1.0 
 The recovery button now starts immediate queued upload as well as network checking. Connection health no longer overwrites capture/upload diagnostics. UI shows the actual connected listener, scan count/time, capture time and queue separately; it refreshes while open. A background-settings shortcut opens Android's existing settings without requesting a new permission. Android may still require manually toggling notification access and excluding the app from Samsung sleeping apps. Already dismissed notifications cannot be restored through this API.
 
 Run `UMMA_ECJ_JAR=/path/to/ecj.jar python scripts/qa-android-relay.py` (or use javac) for the real listener's recovery/filter/idempotency tests using JVM platform doubles. Compile/sign with `build-sdk.sh`; compare the update certificate with the previously installed APK. Device behavior must still be verified on the owner's Samsung. An observed bank push does not justify manufacturing an authenticated device event on the server.
+
+## Android 1.2 background recovery
+
+Version 1.2.0 (code 3) can be installed over the previous signed release. The existing pairing and unsent SQLite queue are retained. Upload retries survive a phone restart and wait for network connectivity. A separate periodic Android job checks the listener even when the app is closed. After restart or app update, UMMA Pay requests access to the listener again if Android already grants it. Android controls when periodic work runs, especially in battery-saving modes.
+
+Recovery rereads eligible Vietcombank notifications still visible on the phone. The queue records server acknowledgements locally to avoid resending the same notification on every scan. The server remains responsible for matching the amount, account and order and for preventing duplicate receipts, including when an acknowledgement is lost.
+
+For acceptance, install over the old app and verify one payment with the screen locked. Place a second test order, disable the relay phone's network before the notification can be sent to UMMA, then restore the network and verify one receipt. Reboot the relay phone and verify the connection and another payment after unlocking. If a notification is missing or has been dismissed, reconcile the order against the bank transaction history.
