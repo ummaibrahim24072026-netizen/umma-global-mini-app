@@ -336,6 +336,15 @@
       </details>
     </div>
     <div id="counterOrderList" class="counter-board"></div>
+    <dialog id="counterPreorderHandover" class="web-fulfillment-dialog" aria-labelledby="counterPreorderHandoverTitle">
+      <h2 id="counterPreorderHandoverTitle">Подтвердить выдачу заказа</h2>
+      <p>Подтвердите, что клиент уже получил все позиции этого заказа.</p>
+      <div id="counterPreorderHandoverItems"></div>
+      <form method="dialog">
+        <button>Назад</button>
+        <button type="button" class="primary" id="counterPreorderHandoverConfirm">Всё выдано, закрыть заказ</button>
+      </form>
+    </dialog>
     <details class="screen-tools pickup-screen-tools">
       <summary>Табло выдачи</summary>
       <p>Откройте ссылку на планшете или мониторе. На табло нажмите «Включить звук».</p>
@@ -435,4 +444,4 @@
   <form method="dialog"><button type="submit">Понятно</button></form>
 </dialog>
 <script src="js/cafe/counter-fullscreen.js?v=1"></script>
-<script src="js/vendor/libphonenumber-1.13.17.min.js"></script><script src="js/cafe/delivery-phone.js?v=1"></script><script src="js/cafe/web-operations.js?v=counter-preorders-1"></script><script src="js/cafe/connect-local-translation.js?v=6"></script><script src="js/cafe/connect-media.js?v=staff-mobile-1"></script><script src="js/cafe/connect-composer.js?v=courier-chat-layout-1"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/connect-admin.js?v=counter-reply-1"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/connect-realtime.js?v=staff-inbox-1" data-fulfillment-realtime></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script></body></html>
+<script src="js/vendor/libphonenumber-1.13.17.min.js"></script><script src="js/cafe/delivery-phone.js?v=1"></script><script src="js/cafe/web-operations.js?v=counter-preorder-handover-1"></script><script src="js/cafe/connect-local-translation.js?v=6"></script><script src="js/cafe/connect-media.js?v=staff-mobile-1"></script><script src="js/cafe/connect-composer.js?v=courier-chat-layout-1"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/connect-admin.js?v=counter-reply-1"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/connect-realtime.js?v=staff-inbox-1" data-fulfillment-realtime></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script></body></html>

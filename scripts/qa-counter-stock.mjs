@@ -12,7 +12,10 @@ const dishes=[{id:'plov',name_ru:'Плов',price_vnd:120000},{id:'manti',name_r
 let stock=[{id:'plov',available:3,plannedQuantity:12,plannedAvailable:7,plannedReadyAt:'2026-11-11T11:30:00Z',planRevision:'batch-1'},
  {id:'manti',available:0,plannedQuantity:8,plannedAvailable:6,plannedReadyAt:'2026-11-11T12:00:00Z',planRevision:'batch-2'}];
 let catalogCalls=0;
-let created, settled;
+let created, settled, handover;
+const paidPreorder={id:'counter-preorder',order_number:456,order_type:'pickup',location_id:'cafe',
+ status:'pending',payment_status:'paid',created_via:'staff',staffRole:'cashier',canAcceptPayments:true,
+ preorder_waiting:true,total_vnd:270000,cafe_order_items:[{product_name_ru:'Манты',quantity:1},{product_name_ru:'Плов',quantity:1}]};
 w.fetch=async(url,o)=>{
  const b=JSON.parse(o?.body||'{}');let out={ok:true};
  if(url.includes('cafe-guest-order?catalog=1')){catalogCalls++;assert.match(url,/location=cafe/);out={ok:true,products:stock};}
@@ -25,6 +28,12 @@ w.fetch=async(url,o)=>{
   settled=b;
   out={ok:true,order:{id:'counter-preorder',status:'pending',paymentStatus:'paid'}};
  }
+ else if(b.action==='list'&&settled)out.orders=[
+  {...paidPreorder,...(handover?{status:'completed',preorder_waiting:false}:{})},
+  {...paidPreorder,id:'client-preorder',created_via:'customer'},
+  {...paidPreorder,id:'unpaid-preorder',payment_status:'pending',payment_method:'cash'},
+ ];
+ else if(b.action==='updateStatus')handover=b;
  else if(b.action==='me')out={ok:true,user:{id:100,role:'employee',name:'Кассир'},assignments:[{location_id:'cafe',staff_role:'cashier',can_accept_payments:true}],locations:[{id:'cafe',name:'HALAL UMMA',ready_stock_enabled:true}]};
  return new Response(JSON.stringify(out));
 };
@@ -67,5 +76,28 @@ assert.equal(settled.orderId,'counter-preorder');
 assert.equal(settled.tenderedAmountVnd,300000);
 assert.equal(settled.changeGivenVnd,30000);
 assert.match(d.getElementById('posPaymentHint').textContent,/Оплачено/);
+d.querySelector('[data-counter-view=orders]').click();
+await tick();await tick();
+const button=d.querySelector('[data-counter-action=issue-preorder]');
+assert.equal(d.querySelectorAll('[data-counter-action=issue-preorder]').length,1);
+assert.equal(button.dataset.orderId,'counter-preorder');
+const dialog=d.getElementById('counterPreorderHandover');
+dialog.showModal=()=>{dialog.open=true;};
+dialog.close=()=>{dialog.open=false;};
+button.click();
+assert.equal(dialog.open,true);
+assert.equal(handover,undefined,'Clicking the order action does not complete it before confirmation');
+assert.match(dialog.textContent,/Манты × 1/);
+dialog.close();
+assert.equal(handover,undefined,'Dismissing confirmation preserves the order');
+button.click();
+d.getElementById('counterPreorderHandoverConfirm').click();
+await tick();await tick();
+assert.equal(handover.orderId,'counter-preorder');
+assert.equal(handover.status,'completed');
+assert.equal(handover.note,'counter_preorder_handover');
+assert.equal(d.querySelector('[data-counter-order=counter-preorder]'),null);
+d.querySelector('[data-counter-filter=closed]').click();
+assert.match(d.querySelector('[data-counter-order=counter-preorder]').textContent,/Выдан/);
 w.close();
-console.log('PASS counter stock: same public availability, reserved future capacity, Nha Trang date/time, mixed ready/preorder checkout, cash settlement, live refresh and cart preservation.');
+console.log('PASS counter stock: same public availability, reserved future capacity, Nha Trang date/time, mixed ready/preorder checkout, cash settlement, confirmed early handover, live refresh and cart preservation.');

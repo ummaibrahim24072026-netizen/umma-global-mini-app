@@ -237,6 +237,9 @@ const canIssue = order => counterCanIssue(order) && order.order_type !== "delive
  (order.payment_status === "paid" && !order.preorder_waiting && ["pending", "confirmed", "preparing"].includes(order.status) &&
   (order.status !== "preparing" || !order.accepted_by_telegram_id ||
    String(order.accepted_by_telegram_id) === String(auth.actorId()))));
+const canIssuePreorder=order=>counterCanIssue(order)&&order.created_via==='staff'&&order.canAcceptPayments===true&&
+ order.payment_status==='paid'&&order.preorder_waiting===true&&order.status==='pending'&&
+ ['pickup','dine_in'].includes(order.order_type);
 const readyForCounterPickup=order=>readyToIssue(order)&&canIssue(order);
 const cashOnDelivery=order=>order.order_type==='delivery'&&order.payment_method==='cash'&&
  order.payment_timing==='on_delivery'&&order.requires_prepayment!==true;
@@ -696,7 +699,8 @@ function counterOrderMarkup(order){
  const fresh=newCounterOrder(order);
  const ready=counterOrderReady(order);
  const start=canStartCounterOrder(order);
- const issue=canIssue(order)?counterOrderButton(order,'issue',ready?'Выдано':'Собрать и выдать',!start):'';
+ const issue=canIssuePreorder(order)?counterOrderButton(order,'issue-preorder','Заказ выдан'):
+  canIssue(order)?counterOrderButton(order,'issue',ready?'Выдано':'Собрать и выдать',!start):'';
  const action=mayPay?counterOrderButton(order,'pay',order.hasPendingPaymentProof?'Проверить оплату':order.payment_method==='cash'?'Принять оплату':'Открыть оплату'):
   start?counterOrderButton(order,'start','Взять в работу'):canFinishCounterDelivery(order)?counterOrderButton(order,'ready','Заказ готов'):issue;
  const actor=order.preparationActor&&order.status==='preparing'?
@@ -921,12 +925,31 @@ function setCounterView(view,{draft=false,from='sale',refresh=true,openUnread=fa
  syncCounterChatViewport();
  if(document.body.classList.contains('counter-cash-keyboard'))syncCashKeyboard();
 }
-async function counterOrderAction(event){
+const preorderHandover=$('counterPreorderHandover');
+function counterOrderAction(event){
  const button=event.target.closest('[data-counter-action]');
  if(!button||busy||$('counterStatus').dataset.offline)return;
  const order=counterOrders.find(order=>order.id===button.dataset.orderId);
  if(!order)return;
  const action=button.dataset.counterAction;
+ if(action==='issue-preorder'){
+  if(!canIssuePreorder(order))return;
+  preorderHandover.dataset.orderId=order.id;
+  $('counterPreorderHandoverTitle').textContent='Закрыть заказ №'+order.order_number+'?';
+  $('counterPreorderHandoverItems').innerHTML=itemsMarkup(order.cafe_order_items||[]);
+  preorderHandover.showModal();
+  return;
+ }
+ void applyCounterOrderAction(order,action);
+}
+$('counterPreorderHandoverConfirm').onclick=()=>{
+ const order=counterOrders.find(order=>order.id===preorderHandover.dataset.orderId);
+ preorderHandover.close();
+ if(busy||$('counterStatus').dataset.offline||!order)return;
+ if(canIssuePreorder(order)||canIssue(order))void applyCounterOrderAction(order,'issue-preorder');
+};
+async function applyCounterOrderAction(order,action){
+ const issue=action==='issue'||action==='issue-preorder';
  if(action==='issue'&&!canIssue(order))return;
  if(action==='pay'&&!needsCounterPayment(order))return;
  if(action==='start'&&!canStartCounterOrder(order))return;
@@ -935,9 +958,11 @@ async function counterOrderAction(event){
  paymentFields();
  renderCounterOrders();
  try{
-  if(action==='issue'){
-   await api('updateStatus',{orderId:order.id,status:'completed',note:'counter_pickup_call'},'cafe-kitchen');
+  if(issue){
+   const note=action==='issue-preorder'?'counter_preorder_handover':'counter_pickup_call';
+   await api('updateStatus',{orderId:order.id,status:'completed',note},'cafe-kitchen');
    order.status='completed';
+   order.preorder_waiting=false;
    counterStatus('');
   }else if(action==='start'||action==='ready'){
    const status=action==='start'?'preparing':'ready';
@@ -958,7 +983,7 @@ async function counterOrderAction(event){
    showPayment(target,await paymentDetails(target));
   }
  }catch(error){
-  if(action==='issue'&&error.message==='Order already has this status'){
+  if(issue&&error.message==='Order already has this status'){
    order.status='completed';
    counterStatus('');
   }else if(action!=='pay'&&['Order already has this status','Order already accepted by another employee'].includes(error.message)){
