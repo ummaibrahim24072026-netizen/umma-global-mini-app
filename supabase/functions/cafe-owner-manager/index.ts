@@ -118,6 +118,11 @@ Deno.serve(async request => {
     }
     if (body.action==="opening_review") return json({ok:true,data:await rpc("opening_review",{})});
     if (body.action==="opening_draft") return json({ok:true,data:await rpc("opening_draft",{})});
+    if (body.action==="opening_trial") return json({ok:true,data:await rpc("opening_trial",{})});
+    if (body.action==="opening_trial_start") {
+      if (!Number.isInteger(body.revision) || body.revision<1) throw new InputError("Сначала сохраните черновик сверки");
+      return json({ok:true,data:await rpc("opening_trial_start",{p_revision:body.revision})});
+    }
     if (body.action==="opening_draft_save") {
       if (typeof body.key!=="string" || !uuid.test(body.key) || !Number.isInteger(body.revision) ||
           typeof body.fingerprint!=="string" || !/^[0-9a-f]{32}$/.test(body.fingerprint) || !Array.isArray(body.estimates)) {

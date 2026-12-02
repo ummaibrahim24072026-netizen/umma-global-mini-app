@@ -30,6 +30,11 @@ try{
         suppliers:[{id:"basmati",name:"Басмати",items:[{item_id:"rice",name_ru:"Рис",base_unit:"kg",balance:22}]}]}});
     }
     if(request.action==="opening_draft_save") return Response.json({ok:true,data:{revision:1,savedAt:"2026-12-02T00:00:00Z"}});
+    if(request.action==="opening_trial") return Response.json({ok:true,data:null});
+    if(request.action==="opening_trial_start") return Response.json({ok:true,data:{
+      revision:1,openedAt:"2026-12-02T00:00:00Z",batchCount:1,unvaluedCount:0,excludedCount:0,
+      batches:[{name_ru:"Фарш",source:"kitchen",quantity:1.5,reserved:0,unit:"kg",unitCostVnd:136000,costStatus:"estimated"}],
+    }});
     if(request.action==="opening_draft") return Response.json({ok:true,data:{
       asOf:"2026-12-02T00:00:00Z",candidateCount:1,unvaluedCount:1,reviewCount:0,fingerprint:"a".repeat(32),
       rows:[{stock_item_id:"mince",name_ru:"Фарш",name_vi:"Thịt xay",name_en:"Mince",source:"kitchen",quantity:1.5,reserved:0,
@@ -67,6 +72,11 @@ try{
     {itemId:"mince",source:"kitchen",status:"estimated",cost:"136000",note:""},
   ]);
   assert.match(root.textContent,/Черновик №1/);
+  button("Открыть тестовые партии из черновика").click();
+  await tick();
+  assert.equal(requests.find(r=>r.action==="opening_trial_start").revision,1);
+  assert.match(root.textContent,/Партий 1/);
+  assert.match(root.textContent,/Тестовые партии не участвуют в заказах и финансовой сводке/);
   assert.equal(requests.filter(r=>r.action==="post").length,0);
   w.document.documentElement.lang="vi";
   button("Готовая продукция").click();

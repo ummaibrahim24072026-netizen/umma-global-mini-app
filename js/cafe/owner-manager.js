@@ -147,6 +147,8 @@
       unvalued:"Без оценки",unverified:" · предварительно",units:{kg:"кг",g:"г",l:"л",ml:"мл",pcs:"шт.",portion:"порций"},
       draft:["Сохранить черновик сверки","Черновик","Стоимость за единицу, ₫","Основание оценки",
         "Текущая оценка","Подтверждённая","Расчётная","Без оценки","Остатки изменились с последнего черновика. Проверьте оценки заново."],
+      trial:["Тестовые партии","Открыть тестовые партии из черновика","Партий","Без оценки","Строк на сверке",
+        "Тестовые партии не участвуют в заказах и финансовой сводке."],
     },
     vi:{
       title:"Đối chiếu tồn kho đầu kỳ",load:"Kiểm tra tồn kho",loading:"Đang đối chiếu tồn kho…",empty:"Không có tồn kho để đối chiếu",
@@ -157,6 +159,8 @@
       unvalued:"Chưa định giá",unverified:" · tạm tính",units:{kg:"kg",g:"g",l:"l",ml:"ml",pcs:"cái",portion:"suất"},
       draft:["Lưu bản nháp đối chiếu","Bản nháp","Giá vốn đơn vị, ₫","Cơ sở định giá",
         "Giá hiện tại","Đã xác nhận","Ước tính","Chưa định giá","Tồn kho đã thay đổi kể từ bản nháp trước. Hãy kiểm tra lại giá vốn."],
+      trial:["Lô hàng thử nghiệm","Mở lô thử nghiệm từ bản nháp","Số lô","Chưa định giá","Dòng cần đối chiếu",
+        "Lô thử nghiệm không tham gia đơn hàng hoặc báo cáo tài chính."],
     },
     en:{
       title:"Opening stock review",load:"Review stock",loading:"Checking stock…",empty:"No stock to review",
@@ -167,6 +171,8 @@
       unvalued:"Unvalued",unverified:" · provisional",units:{kg:"kg",g:"g",l:"L",ml:"mL",pcs:"pcs",portion:"portions"},
       draft:["Save review draft","Draft","Unit cost, ₫","Basis for valuation",
         "Current valuation","Confirmed","Estimated","Unvalued","Stock changed since the last draft. Review the valuations again."],
+      trial:["Trial batches","Open trial batches from draft","Batches","Unvalued","Rows to review",
+        "Trial batches are excluded from orders and financial reports."],
     },
   };
   function openingReviewPanel(){
@@ -186,7 +192,7 @@
     }
     const load=btn(copy.load,()=>run(async()=>{
       report.replaceChildren();
-      const {data:review}=await request("opening_draft");
+      const [{data:review},{data:trial}]=await Promise.all([request("opening_draft"),request("opening_trial")]);
       const counts=[review.candidateCount,review.unvaluedCount,review.reviewCount];
       const [saveLabel,draftLabel,costLabel,noteLabel,currentLabel,confirmedLabel,estimatedLabel,unvaluedLabel,staleLabel]=copy.draft;
       const previous=new Map(review.saved?.fingerprint===review.fingerprint
@@ -195,6 +201,31 @@
       const version=el("p");
       let revision=review.saved?.revision || 0;
       let pendingSave;
+      const [trialTitle,trialAction,batchesLabel,missingLabel,excludedLabel,trialNote]=copy.trial;
+      const trialPanel=el("section");
+      const activate=btn(trialAction,()=>run(async()=>{
+        const {data:opened}=await request("opening_trial_start",{revision});
+        showTrial(opened);
+        status("");
+      },copy.loading));
+      let activeTrial;
+      function showTrial(opened){
+        activeTrial=opened;
+        trialPanel.replaceChildren(el("h3",trialTitle),el("p",trialNote));
+        if(opened){
+          const labels={confirmed:confirmedLabel,estimated:estimatedLabel,unvalued:unvaluedLabel};
+          const entries=el("details");
+          entries.append(el("summary",batchesLabel+" "+amount.format(opened.batchCount)+" · "+
+            missingLabel+" "+amount.format(opened.unvaluedCount)+" · "+excludedLabel+" "+amount.format(opened.excludedCount)),
+            table(copy.headers,opened.batches.map(row=>[
+              row["name_"+language] || row.name_ru,sourceLabels.get(row.source) || row.source,
+              showQty(row.quantity,row.unit),showQty(row.reserved,row.unit),
+              row.unitCostVnd==null ? copy.unvalued : amount.format(row.unitCostVnd)+" ₫",labels[row.costStatus],
+            ])));
+          trialPanel.append(el("p",draftLabel+" №"+opened.revision+" · "+time.format(new Date(opened.openedAt))),entries);
+        }
+        if(revision>0 && opened?.revision!==revision) trialPanel.append(activate);
+      }
       function showRevision(saved){
         version.textContent=draftLabel+" №"+saved.revision+" · "+time.format(new Date(saved.savedAt));
       }
@@ -220,6 +251,8 @@
       }
       report.append(el("p",time.format(new Date(review.asOf))),
         el("p",copy.counts.map((label,index)=>label+" "+amount.format(counts[index])).join(" · ")));
+      showTrial(trial);
+      report.append(trialPanel);
       if(review.saved){
         showRevision(review.saved);
         report.append(version);
@@ -247,6 +280,7 @@
           revision=saved.revision;
           pendingSave=null;
           showRevision(saved);
+          showTrial(activeTrial);
           status("");
         },copy.loading);
       };

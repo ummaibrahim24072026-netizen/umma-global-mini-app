@@ -15,7 +15,7 @@ const db={
     calls.push({name,args});
     if(name==="cafe_owner_dashboard") return {data:{...dashboard,role}};
     if(name==="cafe_owner_opening_review") return role==="owner" ? {data:{rows:[]}} : {error:{code:"42501"}};
-    if(name==="cafe_owner_opening_draft" || name==="cafe_owner_opening_draft_save"){
+    if(["cafe_owner_opening_draft","cafe_owner_opening_draft_save","cafe_owner_opening_trial","cafe_owner_opening_trial_start"].includes(name)){
       return role==="owner" ? {data:{revision:1}} : {error:{code:"42501"}};
     }
     if(name==="cafe_owner_suppliers" || name==="cafe_owner_supplier_save") return {data:{suppliers:[],alerts:[],canEdit:true}};
@@ -79,6 +79,7 @@ assert.deepEqual(calls.at(-1),{name:"cafe_owner_opening_review",args:{p_actor:10
 role="manager";
 assert.equal((await request("opening_review")).status,403);
 assert.equal((await request("opening_draft")).status,403);
+assert.equal((await request("opening_trial_start",{revision:1})).status,403);
 role="owner";
 const openingPayload={key:randomUUID(),revision:0,fingerprint:"a".repeat(32),estimates:[]};
 assert.equal((await request("opening_draft_save",{...openingPayload,revision:"0"})).status,400);
@@ -86,6 +87,9 @@ assert.equal((await request("opening_draft_save",openingPayload)).status,200);
 assert.deepEqual(calls.at(-1),{name:"cafe_owner_opening_draft_save",args:{
   p_actor:10,p_location:locationId,p_key:openingPayload.key,p_revision:0,p_fingerprint:openingPayload.fingerprint,p_estimates:[],
 }});
+assert.equal((await request("opening_trial_start",{revision:0})).status,400);
+assert.equal((await request("opening_trial_start",{revision:1})).status,200);
+assert.deepEqual(calls.at(-1),{name:"cafe_owner_opening_trial_start",args:{p_actor:10,p_location:locationId,p_revision:1}});
 assert.equal(upstreamCalls,0);
 assert.equal((await request("dashboard",{historyDate:"2025-01-05"})).status,200);
 assert.equal(calls.at(-1).args.p_day,"2025-01-05");
