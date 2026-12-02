@@ -318,6 +318,13 @@
     for(const button of nav.children) button.setAttribute("aria-pressed",String(button.dataset.warehouseTab===activeTab));
     stats.replaceChildren();
     if(!data) return;
+    const embeddedKitchen=data.role==="kitchen" && !!root.closest("#webIngredients");
+    if(root.closest("#webIngredients")){
+      document.dispatchEvent(new CustomEvent("umma:warehouse-ingredients",{
+        detail:{locationId:cafe,visible:embeddedKitchen && activeTab==="ingredients"}
+      }));
+    }
+    if(activeTab==="ingredients" && embeddedKitchen) return;
     if(activeTab==="ingredients" || activeTab==="finished") stats.append(stockPanel());
     else if(activeTab==="recipes") stats.append(recipePanel());
     else stats.append(historyPanel(activeTab==="batches"));

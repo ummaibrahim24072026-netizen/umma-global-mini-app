@@ -2018,7 +2018,7 @@ document.body.classList.toggle('work-waiter',roles.some(a=>a.staff_role==='waite
 document.body.classList.toggle('work-cash-access', sell||!!managerLocations.length||roles.some(a=>a.staff_role==='waiter'&&a.can_accept_payments));
 document.dispatchEvent(new CustomEvent('umma:staff-ready',{detail:me}));
 warehouseRoot.hidden=false;
-document.dispatchEvent(new CustomEvent('umma:ingredient-stock-configure',{detail:stockLocations}));
+document.dispatchEvent(new CustomEvent('umma:ingredient-stock-configure',{detail:{locations:stockLocations,kitchenOnly:!managerLocations.length}}));
 tab(requested==='stock'?'stock':canMessage&&requested==='messages'?'messages':requested==='portions'&&stockLocations.length?'portions':['counter','pos'].includes(requested)&&sell?'pos':managerLocations.length?'overview':hasCombinedRole?'workModes':sell?'pos':hasKitchen?'kitchen':kitchen?'orders':'courier');
 if(sell){
  try{
