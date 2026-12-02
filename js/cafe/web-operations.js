@@ -96,7 +96,7 @@ async function displayOrder(orderId){
 }
 async function loadAvailability(){
  const id=$('posLocation').value;
- if(!me?.locations?.find(l=>l.id===id)?.ready_stock_enabled){catalog=null;catalogLocation='';return;}
+ if(!id){catalog=null;catalogLocation='';return;}
  const r=await fetch(base+'cafe-guest-order?catalog=1&location='+encodeURIComponent(id),{cache:'no-store',signal:AbortSignal.timeout(12000)}),d=await r.json();
  if(!r.ok||!d.ok||!Array.isArray(d.products))throw Error('Не удалось обновить наличие и план готовки');
  if(id!==$('posLocation').value)return;
@@ -105,7 +105,8 @@ async function loadAvailability(){
 function available(){
  const id=$('posLocation').value,ready=me?.locations?.find(l=>l.id===id)?.ready_stock_enabled===true;
  return products.flatMap(p=>{
-  const i=inventory.find(i=>i.location_id===id&&i.product_id===p.id),c=catalogLocation===id?catalog?.get(p.id):null;
+  const i=inventory.find(i=>i.location_id===id&&i.product_id===p.id),row=catalogLocation===id?catalog?.get(p.id):null;
+  const c=ready||row?.eggUnitsPerPortion?row:null;
   if(p.sku==='UMMA-CAFE-FRIED-EGGS-EXTRA'&&!c?.variantOf)return [];
   if(p.sku?.startsWith('UMMA-COMBO-')&&!c?.comboComponents&&!c?.comboConfiguration)return [];
   if(c?.comboConfiguration&&window.ummaCafeCombo){
@@ -113,12 +114,21 @@ function available(){
     return {...p,...c,...window.ummaCafeCombo.quote(config,window.ummaCafeCombo.defaults(config))};
   }
   const quantity=ready?(!i?.ready_stock_confirmed||i.ready_stock_state!=='ready'||i.is_available===false?0:Math.max(0,Math.floor(Number(i.quantity)-Number(i.reserved_quantity||0)))):stockControl?(i?.is_available===false?0:Math.max(0,Number(i?.quantity||0)-Number(i?.reserved_quantity||0))):99;
-  return {...p,price_vnd:!ready&&stockControl&&i?.price_vnd!=null?Number(i.price_vnd):Number(p.price_vnd),stockManaged:ready||stockControl,variantOf:c?.variantOf,available:c?Math.max(0,Number(c.available)||0):quantity,plannedQuantity:c?.plannedQuantity||0,plannedAvailable:Math.max(0,Number(c?.plannedAvailable)||0),plannedReadyAt:c?.plannedReadyAt,planRevision:c?.planRevision};
+  return {...p,price_vnd:!ready&&stockControl&&i?.price_vnd!=null?Number(i.price_vnd):Number(p.price_vnd),stockManaged:ready||stockControl||c?.stockManaged,variantOf:c?.variantOf,eggUnitsPerPortion:c?.eggUnitsPerPortion,eggStockAvailable:c?.eggStockAvailable,available:c?Math.max(0,Number(c.available)||0):quantity,plannedQuantity:c?.plannedQuantity||0,plannedAvailable:Math.max(0,Number(c?.plannedAvailable)||0),plannedReadyAt:c?.plannedReadyAt,planRevision:c?.planRevision};
  });
 }
 function readyLimit(product, currentProducts){
  if(!product)return 0;
  if(!product.variantOf&&product.sku!=='UMMA-CAFE-FRIED-EGGS')return product.available;
+ if(product.eggUnitsPerPortion){
+  let freeEggs=product.eggStockAvailable;
+  for(const [id,line] of cart){
+   if(id!==product.id&&!line.product.preorderRevision){
+    freeEggs-=(currentProducts.get(id)?.eggUnitsPerPortion||0)*line.quantity;
+   }
+  }
+  return Math.min(product.available,Math.max(0,Math.floor(freeEggs/product.eggUnitsPerPortion)));
+ }
  const baseId=product.variantOf||product.id;
  let otherPortions=0;
  for(const [id,line] of cart){

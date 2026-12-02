@@ -1287,6 +1287,10 @@ function componentLimits(){
   for(const line of lines)limits.set(line.productId,line.availablePortions);
  }
  for(const variant of products){
+  if(variant.eggUnitsPerPortion){
+   limits.set('eggs',variant.eggStockAvailable);
+   continue;
+  }
   if(!variant.variantOf)continue;
   const base=products.find(product=>product.id===variant.variantOf);
   if(base)limits.set(base.id,stockLeft(base));
@@ -1295,6 +1299,7 @@ function componentLimits(){
 }
 function cartDemand(p){
  if(!p||p.isPreorder)return [];
+ if(p.eggUnitsPerPortion)return [['eggs',p.eggUnitsPerPortion]];
  if(!p.comboComponents)return [[p.variantOf||p.id,1]];
  const demand=new Map();
  for(const line of p.comboComponents)demand.set(line.productId,(demand.get(line.productId)||0)+line.portions);

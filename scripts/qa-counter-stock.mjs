@@ -134,7 +134,9 @@ dishes.push(
  {id:'eggs',sku:'UMMA-CAFE-FRIED-EGGS',name_ru:'Яичница из трёх яиц',price_vnd:40000},
  {id:'eggs-extra',sku:'UMMA-CAFE-FRIED-EGGS-EXTRA',name_ru:'Яичница из четырёх яиц',price_vnd:50000},
 );
-stock.push({id:'eggs',available:2},{id:'eggs-extra',variantOf:'eggs',available:1});
+const eggStock = {id:'eggs',available:2,eggStockAvailable:7,eggUnitsPerPortion:3};
+const extraEggStock = {id:'eggs-extra',variantOf:'eggs',available:1,eggStockAvailable:7,eggUnitsPerPortion:4};
+stock.push(eggStock,extraEggStock);
 refresh();await tick();
 assert.equal(card('eggs-extra'),null,'the add-on has no standalone card');
 const eggDialog=d.getElementById('posBreakfastDialog');
@@ -157,12 +159,12 @@ assert.match(submitEgg.textContent,/40\.000/);
 submitEgg.click();
 assert.match(d.getElementById('posTotal').textContent,/90\.000/);
 d.querySelector('#posCart [data-id="eggs"][data-pos-delta="1"]').click();
-assert.match(d.getElementById('posTotal').textContent,/90\.000/,'variants share the same ready portions');
+assert.match(d.getElementById('posTotal').textContent,/90\.000/,'both variations use the same egg stock');
 d.querySelector('[data-pos-service=pickup]').click();
-stock[stock.length-1].available=0;
+eggStock.eggStockAvailable=extraEggStock.eggStockAvailable=6;
 refresh();await tick();
 assert.equal(d.getElementById('counterCheckout').disabled,true,'checkout rechecks raw egg availability');
-stock[stock.length-1].available=1;
+eggStock.eggStockAvailable=extraEggStock.eggStockAvailable=7;
 refresh();await tick();
 assert.equal(d.getElementById('counterCheckout').disabled,false);
 d.getElementById('counterCheckout').click();
