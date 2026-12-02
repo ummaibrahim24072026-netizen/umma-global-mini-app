@@ -1987,13 +1987,14 @@ const hasOrderDesk=owner||sell||roles.some(a=>['manager','cashier','waiter'].inc
 const stockLocations=me.locations.filter(l=>owner||roles.some(a=>a.location_id===l.id&&['kitchen','manager'].includes(a.staff_role)));
 hasCombinedRole=!owner&&roles.some(a=>isCombinedRole(a)&&stockLocations.some(l=>l.id===a.location_id));
 $('webOwnerManagerLink').hidden=requested==='owner-manager'||!stockLocations.length;
+const warehouseRoot=$('webOwnerManager');
+warehouseRoot.ummaLocations=stockLocations;
 if(requested==='owner-manager'){
  window.ummaCounterFullscreen?.leave();
  document.body.dataset.workspace='owner-manager';
  $('webWorkspace').hidden=true;
- const root=$('webOwnerManager');
- root.hidden=false;
- root.ummaLocations=stockLocations;
+ document.body.append(warehouseRoot);
+ warehouseRoot.hidden=false;
  document.dispatchEvent(new Event('umma:owner-manager-open'));
  return;
 }
@@ -2016,6 +2017,7 @@ document.body.classList.toggle('work-counter-alerts',owner||roles.some(a=>['kitc
 document.body.classList.toggle('work-waiter',roles.some(a=>a.staff_role==='waiter')&&!owner&&!managerLocations.length);
 document.body.classList.toggle('work-cash-access', sell||!!managerLocations.length||roles.some(a=>a.staff_role==='waiter'&&a.can_accept_payments));
 document.dispatchEvent(new CustomEvent('umma:staff-ready',{detail:me}));
+warehouseRoot.hidden=false;
 document.dispatchEvent(new CustomEvent('umma:ingredient-stock-configure',{detail:stockLocations}));
 tab(requested==='stock'?'stock':canMessage&&requested==='messages'?'messages':requested==='portions'&&stockLocations.length?'portions':['counter','pos'].includes(requested)&&sell?'pos':managerLocations.length?'overview':hasCombinedRole?'workModes':sell?'pos':hasKitchen?'kitchen':kitchen?'orders':'courier');
 if(sell){

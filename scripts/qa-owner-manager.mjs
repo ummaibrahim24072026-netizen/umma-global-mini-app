@@ -35,6 +35,7 @@ try{
   await db.exec(readFileSync("supabase/migrations/20261123155657_cafe_owner_manager.sql","utf8"));
   await db.exec("alter table cafe_order_items add column preorder_batch_revision uuid;");
   await db.exec(readFileSync("supabase/migrations/20261127033208_cafe_menu_combos.sql","utf8"));
+  await db.exec(readFileSync("supabase/migrations/20261202072831_cafe_warehouse_production.sql","utf8"));
   await q("insert into stock_items(id,name_ru,item_type,base_unit,linked_product_id) values($1,'Рис','raw_material','kg',null),($2,'Плов','finished_good','portion',$3)",[rice,plov,product]);
   await q("update locations set ready_stock_enabled=true where id=$1",[cafe]);
   assert.equal(Number(await result("select umma_private.owner_quantity('1.25','portion','portion',false) result")),1.25);
@@ -134,6 +135,42 @@ try{
   assert.equal((await balance(plov)).quantity,49.5);
   await post({kind:"count",lines:[row(plov,49.25,"portion",{expected:49.5})]});
   assert.equal((await balance(plov)).quantity,49.25);
+  assert.equal((await dashboard()).receipts.find(r=>r.id===receipt.purchaseId).date,day);
+  assert.equal((await dashboard(12)).receipts.length,0);
+  const oldDay="2025-01-05";
+  await post({...purchase,date:oldDay,lines:[row(rice,1,"kg",{unitCost:26000})]});
+  assert.ok((await dashboard()).receipts.every(d=>d.date!==oldDay));
+  const archive=await result("select cafe_owner_dashboard($1,$2,7,$3::date) result",[10,cafe,oldDay]);
+  assert.deepEqual(archive.receipts.map(d=>d.date),[oldDay]);
+
+  await post({kind:"item",name:"Самса складская",itemType:"finished_good",unit:"pcs"});
+  const samsa=(await dashboard()).stock.find(item=>item.name_ru==="Самса складская").id;
+  const recipe={kind:"recipe",lines:[row(samsa,100,"pcs")],inputs:[row(rice,10,"kg")]};
+  const {recipeId}=await post(recipe);
+  assert.equal((await dashboard()).standards.find(r=>r.output_id===samsa).yield,100);
+  const production={kind:"production",inputArea:"main",usageBasis:"actual",date:day,plannedQuantity:100,
+    standardId:recipeId,lines:[row(samsa,90,"pcs")],inputs:[row(rice,10000,"g")]};
+  const before=(await balance(rice)).quantity;
+  const productionKey=randomUUID();
+  const produced=await post(production,productionKey);
+  assert.deepEqual(await post(production,productionKey),produced);
+  assert.equal((await balance(rice)).quantity,before-10);
+  assert.equal((await balance(samsa)).quantity,90);
+  assert.equal(produced.standard.rows[0].quantity,10);
+  assert.equal(produced.plannedYield,100);
+  assert.equal(produced.openingBalance,0);
+  assert.equal(produced.closingBalance,90);
+  await assert.rejects(post({...production,inputs:[row(rice,100,"kg")]}),/Недостаточно/);
+  await assert.rejects(post({...production,inputs:[]}),/Укажите расход/);
+  await post({...recipe,inputs:[row(rice,9,"kg")]});
+  await assert.rejects(post(production),/Техкарта изменилась/);
+  const historical=(await dashboard()).batches.find(b=>b.id===productionKey);
+  assert.equal(historical.date,day);
+  assert.equal(historical.result.standard.rows[0].quantity,10);
+  const kitchen=(await dashboard(12)).batches.find(b=>b.id===productionKey);
+  assert.equal(kitchen.result.rows[0].cost,undefined);
+  assert.equal(kitchen.result.total,undefined);
+  assert.equal((await balance(samsa)).quantity,90);
   console.log("PASS: owner receipt, duplicate invoice, roles, transfer, count, combo sale costing, write-off, measured norms and approved recipe.");
 }catch(error){
   console.error(error.message);

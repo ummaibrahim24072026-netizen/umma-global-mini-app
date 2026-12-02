@@ -69,6 +69,9 @@ function request(action,fields={},file,token="web:valid"){
 }
 assert.equal((await request("dashboard",{},null,"invalid")).status,401);
 assert.equal(upstreamCalls,0);
+assert.equal((await request("dashboard",{historyDate:"2025-01-05"})).status,200);
+assert.equal(calls.at(-1).args.p_day,"2025-01-05");
+assert.equal((await request("dashboard",{historyDate:"invalid"})).status,400);
 assert.equal((await request("post",{key:randomUUID(),payload:{kind:"purchase"}})).status,400);
 const voice=await (await request("voice",{language:"ru"},new Blob(["fixture"],{type:"audio/webm"}))).json();
 assert.match(voice.text,/20 килограммов/);

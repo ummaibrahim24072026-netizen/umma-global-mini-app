@@ -123,7 +123,14 @@ Deno.serve(async request => {
       if (error || !data) throw new InputError("Оригинал недоступен",404);
       return new Response(data,{headers:{...headers,"content-disposition":"attachment","x-content-type-options":"nosniff"}});
     }
-    const dashboard=await rpc("dashboard",{p_days:body.days ?? 7});
+    const dashboardParams: Record<string,unknown>={p_days:body.days ?? 7};
+    if(body.action==="dashboard" && body.historyDate!=null){
+      if(typeof body.historyDate!=="string" || !/^\d{4}-\d{2}-\d{2}$/.test(body.historyDate) || body.historyDate>today()){
+        throw new InputError("Проверьте дату истории");
+      }
+      dashboardParams.p_day=body.historyDate;
+    }
+    const dashboard=await rpc("dashboard",dashboardParams);
     if (body.action==="dashboard") return json({ok:true,data:dashboard});
     if (!["interpret","voice","invoice"].includes(body.action)) throw new InputError("Неизвестное действие",404);
     if (body.action==="invoice" && dashboard.role==="kitchen") throw new InputError("Недостаточно прав",403);

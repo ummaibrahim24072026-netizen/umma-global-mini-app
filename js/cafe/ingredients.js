@@ -86,6 +86,11 @@ $('ingredientLines').onchange=event=>{
 document.addEventListener('umma:ingredient-stock-configure',event=>{locations=event.detail;});
 document.addEventListener('umma:staff-tab',event=>{
  if(event.detail!=='stock')return;
+ const recovery=$('ingredientRecovery');
+ if(recovery){
+  try{if(!localStorage.getItem(storage()))return;}catch{return;}
+  recovery.hidden=false;
+ }
  if(initialized){void load();return;}
  initialized=true;
  const location=$('ingredientLocation');
@@ -113,5 +118,5 @@ document.addEventListener('umma:staff-tab',event=>{
  controls();
  void load();
 });
-setInterval(()=>{if(!panel.hidden&&!document.hidden&&!panel.contains(document.activeElement)&&!pending)void load();},10000);
+setInterval(()=>{if(initialized&&!panel.hidden&&!document.hidden&&!panel.contains(document.activeElement)&&!pending)void load();},10000);
 })();
