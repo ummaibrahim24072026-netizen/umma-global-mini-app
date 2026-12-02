@@ -255,6 +255,31 @@ try{
   assert.deepEqual((await openingReview()).rows,opening.rows);
   await db.exec("rollback");
   console.log("PASS opening stock RPC: read-only, owner role, location scope, valuation and service-only grant.");
+  await db.exec(readFileSync("supabase/proposals/cafe-erp-opening-drafts.sql","utf8"));
+  const loadDraft=(actor=10)=>result("select cafe_owner_opening_draft($1,$2) result",[actor,cafe]);
+  const initial=await loadDraft();
+  const signedEstimate={itemId:rice,source:"warehouse",status:"confirmed",cost:"26000.125",note:"QA invoice"};
+  const saveDraft=(estimates,key=randomUUID(),fingerprint=initial.fingerprint,revision=0,actor=10)=>
+    result("select cafe_owner_opening_draft_save($1,$2,$3,$4,$5,$6) result",[actor,cafe,key,fingerprint,revision,JSON.stringify(estimates)]);
+  await assert.rejects(saveDraft([{...signedEstimate,note:""}]),/основание/);
+  await assert.rejects(saveDraft([signedEstimate,signedEstimate]),/повторяется/);
+  await assert.rejects(saveDraft([{...signedEstimate,itemId:randomUUID()}]),/не готова/);
+  await assert.rejects(saveDraft([signedEstimate],randomUUID(),initial.fingerprint,0,13),/Недостаточно прав/);
+  const draftKey=randomUUID();
+  const savedDraft=await saveDraft([signedEstimate],draftKey);
+  assert.equal(savedDraft.revision,1);
+  assert.deepEqual(await saveDraft([signedEstimate],draftKey),savedDraft);
+  await assert.rejects(saveDraft([]),/уже обновили/);
+  assert.deepEqual((await loadDraft()).saved.estimates,[signedEstimate]);
+  assert.deepEqual((await openingReview()).rows,opening.rows);
+  const postedRow=await result(`select r result from umma_private.cafe_opening_drafts d,
+    jsonb_array_elements(d.stock_snapshot->'rows') r where d.id=$1 and r->>'stock_item_id'=$2 and r->>'source'='warehouse'`,[draftKey,rice]);
+  assert.equal(postedRow.draft_unit_cost_vnd,26000.125);
+  assert.equal(postedRow.draft_status,"confirmed");
+  await q("update stock_balances set quantity_on_hand=quantity_on_hand+1 where location_id=$1 and stock_item_id=$2",[cafe,rice]);
+  await assert.rejects(saveDraft([signedEstimate],randomUUID(),initial.fingerprint,1),/Остатки изменились/);
+  assert.equal((await loadDraft()).saved.revision,1);
+  console.log("PASS opening draft: audit snapshot, exact valuation, no stock writes, role check, retry and stale revision.");
   console.log("PASS: owner receipt, duplicate invoice, roles, transfer, count, combo sale costing, write-off, measured norms and approved recipe.");
 }catch(error){
   console.error(error.message);

@@ -117,6 +117,16 @@ Deno.serve(async request => {
       return json({ok:true,data:await rpc("post",{p_key:body.key,p_payload:body.payload})});
     }
     if (body.action==="opening_review") return json({ok:true,data:await rpc("opening_review",{})});
+    if (body.action==="opening_draft") return json({ok:true,data:await rpc("opening_draft",{})});
+    if (body.action==="opening_draft_save") {
+      if (typeof body.key!=="string" || !uuid.test(body.key) || !Number.isInteger(body.revision) ||
+          typeof body.fingerprint!=="string" || !/^[0-9a-f]{32}$/.test(body.fingerprint) || !Array.isArray(body.estimates)) {
+        throw new InputError("Проверьте ведомость");
+      }
+      const draft=await rpc("opening_draft_save",{p_key:body.key,p_revision:body.revision,
+        p_fingerprint:body.fingerprint,p_estimates:body.estimates});
+      return json({ok:true,data:draft});
+    }
     if(body.action==="suppliers" || body.action==="supplier_save"){
       if(body.action==="suppliers") return json({ok:true,data:await rpc("suppliers",{})});
       if(!body.payload || !["contact","link","unlink","sent_manually"].includes(body.payload.kind)) throw new InputError("Проверьте данные поставщика");

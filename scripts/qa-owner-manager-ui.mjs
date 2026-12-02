@@ -29,9 +29,10 @@ try{
       return Response.json({ok:true,data:{canEdit:true,configured:false,alerts:[],
         suppliers:[{id:"basmati",name:"Басмати",items:[{item_id:"rice",name_ru:"Рис",base_unit:"kg",balance:22}]}]}});
     }
-    if(request.action==="opening_review") return Response.json({ok:true,data:{
-      asOf:"2026-12-02T00:00:00Z",candidateCount:1,unvaluedCount:1,reviewCount:0,
-      rows:[{name_ru:"Фарш",name_vi:"Thịt xay",name_en:"Mince",source:"kitchen",quantity:1.5,reserved:0,
+    if(request.action==="opening_draft_save") return Response.json({ok:true,data:{revision:1,savedAt:"2026-12-02T00:00:00Z"}});
+    if(request.action==="opening_draft") return Response.json({ok:true,data:{
+      asOf:"2026-12-02T00:00:00Z",candidateCount:1,unvaluedCount:1,reviewCount:0,fingerprint:"a".repeat(32),
+      rows:[{stock_item_id:"mince",name_ru:"Фарш",name_vi:"Thịt xay",name_en:"Mince",source:"kitchen",quantity:1.5,reserved:0,
         base_unit:"kg",unit_cost_vnd:null,opening_status:"candidate"}],
     }});
     if(request.action==="interpret") return Response.json({ok:true,draft:{kind:"purchase",source:"text",lines:[
@@ -49,11 +50,23 @@ try{
   w.eval(readFileSync("js/cafe/owner-manager.js","utf8"));
   await tick();
   assert.match(root.textContent,/550[\s\u00a0]000/);
-  assert.equal(requests.filter(r=>r.action==="opening_review").length,0);
+  assert.equal(requests.filter(r=>r.action==="opening_draft").length,0);
   button("Проверить остатки").click();
   await tick();
   assert.match(root.textContent,/Из них без оценки 1/);
   assert.match(root.textContent,/Фарш/);
+  assert.equal(requests.filter(r=>r.action==="post").length,0);
+  const openingForm=button("Сохранить черновик сверки").form;
+  const estimateStatus=openingForm.querySelector("select");
+  estimateStatus.value="estimated";
+  estimateStatus.dispatchEvent(new w.Event("change",{bubbles:true}));
+  openingForm.querySelector('input[type="number"]').value="136000";
+  openingForm.dispatchEvent(new w.Event("submit",{bubbles:true,cancelable:true}));
+  await tick();
+  assert.deepEqual(requests.find(r=>r.action==="opening_draft_save").estimates,[
+    {itemId:"mince",source:"kitchen",status:"estimated",cost:"136000",note:""},
+  ]);
+  assert.match(root.textContent,/Черновик №1/);
   assert.equal(requests.filter(r=>r.action==="post").length,0);
   w.document.documentElement.lang="vi";
   button("Готовая продукция").click();

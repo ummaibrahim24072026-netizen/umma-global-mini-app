@@ -145,6 +145,8 @@
       sources:["Основной склад","Кухня","Готовые порции"],
       states:["Кандидат","Количество не подтверждено","Расхождение","Неактивная позиция","Сверить с меню","Нет карточки склада"],
       unvalued:"Без оценки",unverified:" · предварительно",units:{kg:"кг",g:"г",l:"л",ml:"мл",pcs:"шт.",portion:"порций"},
+      draft:["Сохранить черновик сверки","Черновик","Стоимость за единицу, ₫","Основание оценки",
+        "Текущая оценка","Подтверждённая","Расчётная","Без оценки","Остатки изменились с последнего черновика. Проверьте оценки заново."],
     },
     vi:{
       title:"Đối chiếu tồn kho đầu kỳ",load:"Kiểm tra tồn kho",loading:"Đang đối chiếu tồn kho…",empty:"Không có tồn kho để đối chiếu",
@@ -153,6 +155,8 @@
       sources:["Kho chính","Bếp","Món đã chế biến"],
       states:["Có thể chuyển","Chưa xác nhận số lượng","Chênh lệch","Đã ngừng sử dụng","Đối chiếu với thực đơn","Thiếu mã hàng kho"],
       unvalued:"Chưa định giá",unverified:" · tạm tính",units:{kg:"kg",g:"g",l:"l",ml:"ml",pcs:"cái",portion:"suất"},
+      draft:["Lưu bản nháp đối chiếu","Bản nháp","Giá vốn đơn vị, ₫","Cơ sở định giá",
+        "Giá hiện tại","Đã xác nhận","Ước tính","Chưa định giá","Tồn kho đã thay đổi kể từ bản nháp trước. Hãy kiểm tra lại giá vốn."],
     },
     en:{
       title:"Opening stock review",load:"Review stock",loading:"Checking stock…",empty:"No stock to review",
@@ -161,6 +165,8 @@
       sources:["Main warehouse","Kitchen","Ready portions"],
       states:["Candidate","Quantity unconfirmed","Balance discrepancy","Inactive item","Reconcile with menu","Stock record missing"],
       unvalued:"Unvalued",unverified:" · provisional",units:{kg:"kg",g:"g",l:"L",ml:"mL",pcs:"pcs",portion:"portions"},
+      draft:["Save review draft","Draft","Unit cost, ₫","Basis for valuation",
+        "Current valuation","Confirmed","Estimated","Unvalued","Stock changed since the last draft. Review the valuations again."],
     },
   };
   function openingReviewPanel(){
@@ -180,16 +186,71 @@
     }
     const load=btn(copy.load,()=>run(async()=>{
       report.replaceChildren();
-      const {data:review}=await request("opening_review");
+      const {data:review}=await request("opening_draft");
       const counts=[review.candidateCount,review.unvaluedCount,review.reviewCount];
+      const [saveLabel,draftLabel,costLabel,noteLabel,currentLabel,confirmedLabel,estimatedLabel,unvaluedLabel,staleLabel]=copy.draft;
+      const previous=new Map(review.saved?.fingerprint===review.fingerprint
+        ? review.saved.estimates.map(estimate=>[estimate.source+":"+estimate.itemId,estimate]) : []);
+      const fields=[];
+      const version=el("p");
+      let revision=review.saved?.revision || 0;
+      let pendingSave;
+      function showRevision(saved){
+        version.textContent=draftLabel+" №"+saved.revision+" · "+time.format(new Date(saved.savedAt));
+      }
+      function costCell(row){
+        const label=row.unit_cost_vnd==null ? copy.unvalued : amount.format(row.unit_cost_vnd)+" ₫"+copy.unverified;
+        if(row.opening_status!=="candidate") return label;
+        const estimate=previous.get(row.source+":"+row.stock_item_id);
+        const valuation=select({current:currentLabel,estimated:estimatedLabel,confirmed:confirmedLabel,unvalued:unvaluedLabel},estimate?.status || "current");
+        const cost=number(estimate?.cost,"0.0001");
+        const note=el("input",null,{maxLength:500,value:estimate?.note || ""});
+        function sync(){
+          cost.disabled=!["estimated","confirmed"].includes(valuation.value);
+          cost.required=!cost.disabled;
+          note.disabled=cost.disabled;
+          note.required=valuation.value==="confirmed";
+        }
+        valuation.onchange=sync;
+        sync();
+        const cell=el("div");
+        cell.append(el("p",label),field(copy.headers[4],valuation),field(costLabel,cost),field(noteLabel,note));
+        fields.push({row,valuation,cost,note});
+        return cell;
+      }
       report.append(el("p",time.format(new Date(review.asOf))),
         el("p",copy.counts.map((label,index)=>label+" "+amount.format(counts[index])).join(" · ")));
-      report.append(review.rows.length ? table(copy.headers,review.rows.map(row=>[
+      if(review.saved){
+        showRevision(review.saved);
+        report.append(version);
+        if(review.saved.fingerprint!==review.fingerprint) report.append(el("p",staleLabel));
+      }else report.append(version);
+      const form=el("form");
+      form.append(review.rows.length ? table(copy.headers,review.rows.map(row=>[
         row["name_"+language] || row.name_ru,sourceLabels.get(row.source) || row.source,
         showQty(row.quantity,row.base_unit),showQty(row.reserved,row.base_unit),
-        row.unit_cost_vnd==null ? copy.unvalued : amount.format(row.unit_cost_vnd)+" ₫"+copy.unverified,
+        costCell(row),
         stateLabels.get(row.opening_status) || row.opening_status,
       ])) : el("p",copy.empty));
+      if(fields.length) form.append(el("button",saveLabel,{type:"submit",className:"owner-primary"}));
+      form.onsubmit=event=>{
+        event.preventDefault();
+        run(async()=>{
+          const estimates=fields.filter(({valuation})=>valuation.value!=="current").map(({row,valuation,cost,note})=>({
+            itemId:row.stock_item_id,source:row.source,status:valuation.value,
+            cost:cost.disabled ? null : cost.value,note:note.disabled ? "" : note.value.trim(),
+          }));
+          const payload={revision,fingerprint:review.fingerprint,estimates};
+          const serialized=JSON.stringify(payload);
+          if(pendingSave?.serialized!==serialized) pendingSave={serialized,key:window.crypto.randomUUID()};
+          const {data:saved}=await request("opening_draft_save",{...payload,key:pendingSave.key});
+          revision=saved.revision;
+          pendingSave=null;
+          showRevision(saved);
+          status("");
+        },copy.loading);
+      };
+      report.append(form);
       status("");
     },copy.loading));
     panel.append(el("h2",copy.title),load,report);
