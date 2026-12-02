@@ -30,6 +30,8 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 /* Keep two dishes side by side even on 320–390px phones. */
 #cafePage .cafe-products{grid-template-columns:repeat(2,minmax(0,1fr))}
 #cafePage .cafe-product-media,#cafePage .cafe-product-no-photo .cafe-product-placeholder{aspect-ratio:4/3;max-height:none}
+#products [data-card]{cursor:pointer}
+#products [data-inline-combo] .storefront-combo-configurator{cursor:auto}
 #cafePage .cafe-product h3{font-size:14px;min-height:2.7em}
 #cafePage .cafe-card-quantity{width:100%;flex:1 1 100%;grid-template-columns:40px minmax(16px,1fr) 40px;padding:2px;gap:0}
 .language-control{flex-wrap:wrap}.language-control label{font-size:12px;font-weight:650}.language-control select{max-width:128px}
@@ -1804,8 +1806,18 @@ if(recommendation){
  const p=products.find(item=>item.id===recommendation.dataset.comboRecommend);
  if(p)showDish(p,null,recommendation.dataset.replaceProduct);
  return;
-}const dish=e.target.closest('[data-dish]');if(dish){
- const p=products.find(item=>item.id===dish.dataset.dish);
+}
+const dish=e.target.closest('[data-dish]');
+const cardSurface=e.target.closest('button, a, input, select, textarea, label, summary, .storefront-combo-configurator')
+ ? null : e.target.closest('#products [data-card]');
+if(dish||cardSurface){
+ const inlineCombo=cardSurface?.querySelector('[data-inline-combo]');
+ if(inlineCombo){
+  inlineCombo.open=true;
+  return;
+ }
+ const productId=dish?.dataset.dish??cardSurface.dataset.card;
+ const p=products.find(item=>item.id===productId);
  if(p){
   returnToComboCart=Boolean(p.comboSelection&&$('cartItems').contains(dish));
   if(returnToComboCart)$('checkout').close();
