@@ -137,6 +137,64 @@
   function openManual(kind,extra={}){
     open({kind,source:"manual",lines:[{}],mode:data.mode,...extra});
   }
+  const openingCopy={
+    ru:{
+      title:"Сверка начальных остатков",load:"Проверить остатки",loading:"Сверяем остатки…",empty:"Нет остатков для сверки",
+      headers:["Позиция","Источник","Остаток","Резерв","Стоимость за ед.","Состояние"],
+      counts:["К переносу после сверки","Из них без оценки","Требуют проверки"],
+      sources:["Основной склад","Кухня","Готовые порции"],
+      states:["Кандидат","Количество не подтверждено","Расхождение","Неактивная позиция","Сверить с меню","Нет карточки склада"],
+      unvalued:"Без оценки",unverified:" · предварительно",units:{kg:"кг",g:"г",l:"л",ml:"мл",pcs:"шт.",portion:"порций"},
+    },
+    vi:{
+      title:"Đối chiếu tồn kho đầu kỳ",load:"Kiểm tra tồn kho",loading:"Đang đối chiếu tồn kho…",empty:"Không có tồn kho để đối chiếu",
+      headers:["Mặt hàng","Nguồn","Tồn kho","Đã giữ","Giá vốn đơn vị","Trạng thái"],
+      counts:["Có thể chuyển sau đối chiếu","Chưa định giá trong số này","Cần kiểm tra"],
+      sources:["Kho chính","Bếp","Món đã chế biến"],
+      states:["Có thể chuyển","Chưa xác nhận số lượng","Chênh lệch","Đã ngừng sử dụng","Đối chiếu với thực đơn","Thiếu mã hàng kho"],
+      unvalued:"Chưa định giá",unverified:" · tạm tính",units:{kg:"kg",g:"g",l:"l",ml:"ml",pcs:"cái",portion:"suất"},
+    },
+    en:{
+      title:"Opening stock review",load:"Review stock",loading:"Checking stock…",empty:"No stock to review",
+      headers:["Item","Source","On hand","Reserved","Unit cost","Status"],
+      counts:["Eligible after review","Of these, unvalued","Need review"],
+      sources:["Main warehouse","Kitchen","Ready portions"],
+      states:["Candidate","Quantity unconfirmed","Balance discrepancy","Inactive item","Reconcile with menu","Stock record missing"],
+      unvalued:"Unvalued",unverified:" · provisional",units:{kg:"kg",g:"g",l:"L",ml:"mL",pcs:"pcs",portion:"portions"},
+    },
+  };
+  function openingReviewPanel(){
+    const language=(window.ummaI18n?.language || document.documentElement.lang).split("-")[0];
+    const copy=openingCopy[language] || openingCopy.ru;
+    const locales={ru:"ru-RU",vi:"vi-VN",en:"en-GB"};
+    const locale=locales[language] || locales.ru;
+    const amount=new Intl.NumberFormat(locale,{maximumFractionDigits:4});
+    const time=new Intl.DateTimeFormat(locale,{timeZone:"Asia/Ho_Chi_Minh",dateStyle:"short",timeStyle:"short"});
+    const sourceLabels=new Map(["warehouse","kitchen","ready_menu"].map((key,index)=>[key,copy.sources[index]]));
+    const stateLabels=new Map(["candidate","quantity_unconfirmed","invalid_balance","inactive_item","linked_accounting_balance","stock_item_missing"]
+      .map((key,index)=>[key,copy.states[index]]));
+    const panel=el("section",null,{className:"owner-card"});
+    const report=el("div");
+    function showQty(value,unit){
+      return value==null ? "—" : amount.format(value)+" "+(copy.units[unit] || unit);
+    }
+    const load=btn(copy.load,()=>run(async()=>{
+      report.replaceChildren();
+      const {data:review}=await request("opening_review");
+      const counts=[review.candidateCount,review.unvaluedCount,review.reviewCount];
+      report.append(el("p",time.format(new Date(review.asOf))),
+        el("p",copy.counts.map((label,index)=>label+" "+amount.format(counts[index])).join(" · ")));
+      report.append(review.rows.length ? table(copy.headers,review.rows.map(row=>[
+        row["name_"+language] || row.name_ru,sourceLabels.get(row.source) || row.source,
+        showQty(row.quantity,row.base_unit),showQty(row.reserved,row.base_unit),
+        row.unit_cost_vnd==null ? copy.unvalued : amount.format(row.unit_cost_vnd)+" ₫"+copy.unverified,
+        stateLabels.get(row.opening_status) || row.opening_status,
+      ])) : el("p",copy.empty));
+      status("");
+    },copy.loading));
+    panel.append(el("h2",copy.title),load,report);
+    return panel;
+  }
   function stockPanel(){
     const isFinished=activeTab==="finished";
     const box=el("section",null,{className:"owner-card"});
@@ -454,7 +512,10 @@
       }));
     }
     if(activeTab==="ingredients" && embeddedKitchen) return;
-    if(activeTab==="ingredients" || activeTab==="finished") stats.append(stockPanel());
+    if(activeTab==="ingredients" || activeTab==="finished"){
+      stats.append(stockPanel());
+      if(activeTab==="ingredients" && data.role==="owner") stats.append(openingReviewPanel());
+    }
     else if(activeTab==="recipes") stats.append(recipePanel());
     else if(activeTab==="suppliers") stats.append(supplierPanel());
     else stats.append(historyPanel(activeTab==="batches"));

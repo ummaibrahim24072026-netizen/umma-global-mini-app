@@ -14,6 +14,7 @@ const db={
   async rpc(name,args){
     calls.push({name,args});
     if(name==="cafe_owner_dashboard") return {data:{...dashboard,role}};
+    if(name==="cafe_owner_opening_review") return role==="owner" ? {data:{rows:[]}} : {error:{code:"42501"}};
     if(name==="cafe_owner_suppliers" || name==="cafe_owner_supplier_save") return {data:{suppliers:[],alerts:[],canEdit:true}};
     if(name==="cafe_owner_ai_quota") return {data:true};
     if(name==="cafe_owner_invoice_access") return {data:{path:locationId+"/"+args.p_hash}};
@@ -69,6 +70,12 @@ function request(action,fields={},file,token="web:valid"){
   return handler(new Request("https://qa.invalid",{method:"POST",body,headers}));
 }
 assert.equal((await request("dashboard",{},null,"invalid")).status,401);
+assert.equal((await request("opening_review",{},null,"invalid")).status,401);
+assert.deepEqual(await (await request("opening_review",{p_actor:12})).json(),{ok:true,data:{rows:[]}});
+assert.deepEqual(calls.at(-1),{name:"cafe_owner_opening_review",args:{p_actor:10,p_location:locationId}});
+role="manager";
+assert.equal((await request("opening_review")).status,403);
+role="owner";
 assert.equal(upstreamCalls,0);
 assert.equal((await request("dashboard",{historyDate:"2025-01-05"})).status,200);
 assert.equal(calls.at(-1).args.p_day,"2025-01-05");

@@ -116,6 +116,7 @@ Deno.serve(async request => {
       if (!uuid.test(body.key || "") || body.confirmed!==true || !body.payload) throw new InputError("Подтвердите проведение документа");
       return json({ok:true,data:await rpc("post",{p_key:body.key,p_payload:body.payload})});
     }
+    if (body.action==="opening_review") return json({ok:true,data:await rpc("opening_review",{})});
     if(body.action==="suppliers" || body.action==="supplier_save"){
       if(body.action==="suppliers") return json({ok:true,data:await rpc("suppliers",{})});
       if(!body.payload || !["contact","link","unlink","sent_manually"].includes(body.payload.kind)) throw new InputError("Проверьте данные поставщика");

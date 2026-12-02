@@ -29,6 +29,11 @@ try{
       return Response.json({ok:true,data:{canEdit:true,configured:false,alerts:[],
         suppliers:[{id:"basmati",name:"Басмати",items:[{item_id:"rice",name_ru:"Рис",base_unit:"kg",balance:22}]}]}});
     }
+    if(request.action==="opening_review") return Response.json({ok:true,data:{
+      asOf:"2026-12-02T00:00:00Z",candidateCount:1,unvaluedCount:1,reviewCount:0,
+      rows:[{name_ru:"Фарш",name_vi:"Thịt xay",name_en:"Mince",source:"kitchen",quantity:1.5,reserved:0,
+        base_unit:"kg",unit_cost_vnd:null,opening_status:"candidate"}],
+    }});
     if(request.action==="interpret") return Response.json({ok:true,draft:{kind:"purchase",source:"text",lines:[
       {itemId:"rice",label:"Gạo <img src=x onerror=alert(1)>",quantity:20,unit:"kg",unitCost:25000,uncertain:true},
     ]}});
@@ -44,6 +49,27 @@ try{
   w.eval(readFileSync("js/cafe/owner-manager.js","utf8"));
   await tick();
   assert.match(root.textContent,/550[\s\u00a0]000/);
+  assert.equal(requests.filter(r=>r.action==="opening_review").length,0);
+  button("Проверить остатки").click();
+  await tick();
+  assert.match(root.textContent,/Из них без оценки 1/);
+  assert.match(root.textContent,/Фарш/);
+  assert.equal(requests.filter(r=>r.action==="post").length,0);
+  w.document.documentElement.lang="vi";
+  button("Готовая продукция").click();
+  button("Ингредиенты").click();
+  button("Kiểm tra tồn kho").click();
+  await tick();
+  assert.match(root.textContent,/Thịt xay/);
+  assert.match(root.textContent,/Chưa định giá/);
+  w.document.documentElement.lang="en";
+  button("Готовая продукция").click();
+  button("Ингредиенты").click();
+  button("Review stock").click();
+  await tick();
+  assert.match(root.textContent,/Mince/);
+  assert.match(root.textContent,/Of these, unvalued 1/);
+  w.document.documentElement.lang="ru";
   root.querySelector("textarea").value="20 кг риса";
   button("Разобрать").click();
   await tick();
@@ -90,5 +116,10 @@ try{
   await tick();
   assert.deepEqual(requests.find(r=>r.action==="supplier_save").payload,
     {kind:"link",id:"basmati",itemId:"rice",minimum:"5",target:"15"});
-  console.log("PASS owner UI: inventory, safe invoice review, explicit confirmation and exact network replay.");
+  data.role="manager";
+  button("Обновить").click();
+  await tick();
+  button("Ингредиенты").click();
+  assert.equal(button("Проверить остатки"),undefined);
+  console.log("PASS owner UI: inventory, safe invoice review, explicit confirmation, exact replay and multilingual owner-only stock review.");
 } finally {w.close();}

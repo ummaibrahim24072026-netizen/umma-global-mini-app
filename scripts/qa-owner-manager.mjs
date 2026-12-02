@@ -232,6 +232,29 @@ try{
   await tick();
   assert.equal((await listSuppliers()).alerts.length,2);
   assert.equal(Number(await result("select count(*) result from net.requests")),2);
+  await db.exec("create table umma_private.cafe_stock_pieces(piece_product_id uuid primary key)");
+  await db.exec(readFileSync("supabase/proposals/cafe-erp-opening-review.sql","utf8"));
+  const openingReview=(actor=10,location=cafe)=>result("select cafe_owner_opening_review($1,$2) result",[actor,location]);
+  const opening=await openingReview();
+  assert.ok(opening.candidateCount>0);
+  const warehouseRice=opening.rows.find(r=>r.stock_item_id===rice && r.source==="warehouse");
+  const currentRiceCost=await result("select average_unit_cost_vnd result from stock_balances where location_id=$1 and stock_item_id=$2",[cafe,rice]);
+  assert.equal(warehouseRice.unit_cost_vnd,Number(currentRiceCost));
+  assert.equal(warehouseRice.opening_status,"candidate");
+  assert.ok(opening.rows.every(r=>r.location_id===cafe));
+  const otherCafe=randomUUID();
+  await q("insert into locations(id,name,location_type) values($1,'Second QA cafe','cafe')",[otherCafe]);
+  assert.deepEqual((await openingReview(10,otherCafe)).rows,[]);
+  await assert.rejects(openingReview(13),/Недостаточно прав/);
+  await assert.rejects(openingReview(12),/Недостаточно прав/);
+  await assert.rejects(openingReview(10,randomUUID()),/Недостаточно прав/);
+  for(const role of ["anon","authenticated","service_role"]){
+    assert.equal(await result("select has_function_privilege($1,'cafe_owner_opening_review(bigint,uuid)','execute') result",[role]),role==="service_role");
+  }
+  await db.exec("begin read only");
+  assert.deepEqual((await openingReview()).rows,opening.rows);
+  await db.exec("rollback");
+  console.log("PASS opening stock RPC: read-only, owner role, location scope, valuation and service-only grant.");
   console.log("PASS: owner receipt, duplicate invoice, roles, transfer, count, combo sale costing, write-off, measured norms and approved recipe.");
 }catch(error){
   console.error(error.message);
