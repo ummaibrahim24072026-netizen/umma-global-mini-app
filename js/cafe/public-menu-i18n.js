@@ -3,6 +3,8 @@
 "use strict";
 const languages={"ru": ["Русский", "ru-RU"], "en": ["English", "en-GB"], "vi": ["Tiếng Việt", "vi-VN"], "ko": ["한국어", "ko-KR"], "zh": ["简体中文", "zh-CN"], "de": ["Deutsch", "de-DE"], "fr": ["Français", "fr-FR"], "th": ["ไทย", "th-TH"], "ms": ["Bahasa Melayu", "ms-MY"], "id": ["Bahasa Indonesia", "id-ID"], "ar": ["العربية", "ar"], "pt": ["Português", "pt-PT"]};
 const copy={
+"Добавка сейчас недоступна":{"en":"Extra egg currently unavailable","vi":"Hiện không có trứng thêm","ko":"지금은 달걀을 추가할 수 없습니다","zh":"暂时无法加鸡蛋","de":"Zusätzliches Ei derzeit nicht verfügbar","fr":"Œuf supplémentaire indisponible","th":"ขณะนี้ไม่สามารถเพิ่มไข่ได้","ms":"Telur tambahan tidak tersedia buat masa ini","id":"Telur tambahan sedang tidak tersedia","ar":"البيضة الإضافية غير متاحة حالياً","pt":"Ovo extra temporariamente indisponível"},
+"Добавить 1 яйцо":{"en":"Add 1 egg","vi":"Thêm 1 quả trứng","ko":"달걀 1개 추가","zh":"加 1 个鸡蛋","de":"1 Ei hinzufügen","fr":"Ajouter 1 œuf","th":"เพิ่มไข่ 1 ฟอง","ms":"Tambah 1 biji telur","id":"Tambah 1 butir telur","ar":"إضافة بيضة واحدة","pt":"Adicionar 1 ovo"},
 "Курьер":{"en":"Courier","vi":"Tài xế"},
 "Отправка недоступна: курьер ещё не назначен или доставка завершена.":{"en":"You can send messages while a courier is assigned and delivery is active.","vi":"Bạn có thể gửi tin nhắn khi có tài xế và đơn đang được giao."},
 "Чат доступен только клиенту и назначенному курьеру.":{"en":"Only the customer and assigned courier can access this chat.","vi":"Chỉ khách hàng và tài xế được phân công mới có thể mở chat này."},

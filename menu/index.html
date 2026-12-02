@@ -6,7 +6,7 @@
 <link rel="manifest" href="umma-menu.webmanifest"><link rel="icon" href="logo/assets/umma-logo.png">
 <link rel="apple-touch-icon" sizes="180x180" href="logo/assets/umma-apple-touch-icon.png">
 <script src="js/cafe/menu-install.js?v=2"></script>
-<script src="js/cafe/public-menu-i18n.js?v=lamb-menu-names-1"></script>
+<script src="js/cafe/public-menu-i18n.js?v=breakfast-extra-egg-1"></script>
 <link rel="stylesheet" href="css/voice-order.css?v=palette-1"><link rel="stylesheet" href="css/brand.css?v=palette-2"><link rel="stylesheet" href="css/cafe-cards.css?v=2">
 <style>
 :root{font-family:Inter,system-ui,-apple-system,sans-serif;--gold:#c4a356;--umma-surface:linear-gradient(155deg,#fff 40%,var(--umma-brand-pale));--umma-shadow-card:0 8px 28px #163d3e0b;--umma-action:var(--umma-brand-primary);color:var(--umma-brand-ink);background:var(--umma-brand-canvas)}
@@ -503,6 +503,9 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   .public-cafe-menu #checkout #success[data-cash-pending="true"] #paymentState:before{flex-basis:36px;width:36px;height:36px}
   .public-cafe-menu #checkout #success[data-cash-pending="true"] #receiptHint{margin-left:45px!important}
 }
+.dish-extra-egg{display:flex;min-height:44px;align-items:center;gap:.65rem;margin-block:.5rem 1rem;font-weight:650}
+.dish-extra-egg input{width:1.2rem;height:1.2rem;accent-color:var(--umma-action);flex:none}
+.dish-extra-egg:has(input:disabled){opacity:.6}
 </style><script defer src="js/core/screen-awake.js?v=profile-screen-1"></script><link rel="stylesheet" href="css/interface-polish.css?v=palette-1"><link rel="stylesheet" href="css/cafe-connect.css?v=direct-messages-1"><link rel="stylesheet" href="css/connect-video-circles.css?v=palette-1"><script defer src="js/core/pwa-registration.js?v=1"></script><link rel="stylesheet" href="css/customer-cafe.css?v=direct-messages-1"><link rel="stylesheet" href="css/connect-calls.css?v=call-stability-1"><link rel="stylesheet" href="css/delivery-chat.css?v=courier-web-alerts-1">
 <style id="umma-receipt-status-v49">
 /* Critical payment status styling: last in head to beat stale theme rules. */
@@ -1276,7 +1279,7 @@ function catalogRows(rows){
  return [...rows,...catalogPreviews.filter(p=>!pricedIds.has(p.id))];
 }
 function visibleDish(p){
- return !p.unlisted&&(!p.isPreorder||p.plannedQuantity>0);
+ return !p.unlisted&&!p.variantOf&&(!p.isPreorder||p.plannedQuantity>0);
 }
 function stockLeft(p){return p.catalog_preview?0:p.stockManaged?Math.max(0,Number(p.available)||0):99;}
 function componentLimits(){
@@ -1286,11 +1289,16 @@ function componentLimits(){
   const lines=c?[...c.fixed,...c.groups.flatMap(group=>group.options),...c.extras]:combo.comboComponents;
   for(const line of lines)limits.set(line.productId,line.availablePortions);
  }
+ for(const variant of products){
+  if(!variant.variantOf)continue;
+  const base=products.find(product=>product.id===variant.variantOf);
+  if(base)limits.set(base.id,stockLeft(base));
+ }
  return limits;
 }
 function cartDemand(p){
  if(!p||p.isPreorder)return [];
- if(!p.comboComponents)return [[p.id,1]];
+ if(!p.comboComponents)return [[p.variantOf||p.id,1]];
  const demand=new Map();
  for(const line of p.comboComponents)demand.set(line.productId,(demand.get(line.productId)||0)+line.portions);
  return [...demand];
@@ -1326,9 +1334,26 @@ function preorderCard(p,n){
 }
 function dishPrice(p){return p.catalog_preview?esc(t('Цена уточняется')):money(p.price_vnd);}
 function card(p,future){const n=name(p),img=safeImage(p);return '<article class="cafe-product'+(qty(p.id)||future&&qty(future.id)?' cafe-product-selected':'')+(!img?' cafe-product-no-photo':'')+'" data-card="'+esc(p.id)+'">'+(img?'<button type="button" class="cafe-product-media" data-dish="'+esc(p.id)+'" aria-label="'+esc(n)+'" aria-haspopup="dialog" tabindex="-1"><img class="cafe-product-photo" src="'+esc(img)+'" alt="" loading="lazy" decoding="async"></button>':'<div class="cafe-product-placeholder" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 17h18M5 17a7 7 0 0 1 14 0M10 5h4M12 5v3M6 21h12"/></svg></div>')+'<h3><button type="button" class="dish-link" data-dish="'+esc(p.id)+'" aria-haspopup="dialog">'+esc(n)+'</button></h3><div class="cafe-product-top"><span class="cafe-product-weight">'+esc(weight(p))+'</span></div>'+(cafeSection!=='all'||future||stockLeft(p)===0?stockSummary(p):'')+'<div class="cafe-product-bottom"><span class="cafe-product-price">'+dishPrice(p)+'</span>'+(!p.catalog_preview&&(stockLeft(p)>0||qty(p.id))?cardQuantity(p,n):'')+'</div>'+(future?preorderCard(future,n):'')+'</article>';}
+function extraEggVariant(product){
+ return !product.isPreorder&&products.find(variant=>variant.variantOf===product.id);
+}
+function syncEggSelection(){
+ const option=$('addExtraEgg');
+ if(!option)return;
+ const base=products.find(product=>product.id===$('dishDetails').dataset.productId);
+ const variant=base&&extraEggVariant(base);
+ if(!variant)return;
+ option.disabled=busy||!!pending||qty(variant.id)>=Math.min(20,cartLimit(variant));
+ if(option.disabled)option.checked=false;
+ const choice=option.checked?variant:base;
+ $('eggServingPrice').textContent=money(choice.price_vnd);
+ $('extraEggAvailability').hidden=!option.disabled||busy||!!pending;
+ $('addEggServing').disabled=busy||!!pending||qty(choice.id)>=Math.min(20,cartLimit(choice));
+}
 let dishScrollY=0, readComboSelection, returnToComboCart=false;
 function showDish(p, focusSelector, replacedProductId=null, currentSelection=null){
   const custom=p.comboConfiguration&&configurable;
+  const extraEgg=extraEggVariant(p);
   const image=safeImage(p);
   const n=name(p);
   const portion=weight(p);
@@ -1336,11 +1361,17 @@ function showDish(p, focusSelector, replacedProductId=null, currentSelection=nul
   const future=displayBatch(p,menuDishes().find(({dish})=>dish===p)?.batch);
   $('dishTitle').textContent=n;
   $('dishDetailsBody').innerHTML=(image?'<img class="dish-detail-photo" src="'+esc(image)+'" alt="">':'')+
-    (custom?'':'<div class="dish-detail-facts"><strong>'+dishPrice(p)+'</strong>'+
+    (custom?'':'<div class="dish-detail-facts"><strong'+(extraEgg?' id="eggServingPrice"':'')+'>'+dishPrice(p)+'</strong>'+
       (portion?'<span>'+esc(portion)+'</span>':'')+'</div>')+
     (copy?'<p class="dish-detail-description">'+esc(copy)+'</p>':'')+
     (custom?'<div id="comboConfigurator" class="storefront-combo-configurator"></div>':p.comboComponents?comboDetails(p):'')+
-    (custom?'':'<div class="dish-detail-order">'+stockSummary(p)+
+    (extraEgg?`<label class="dish-extra-egg">
+      <input type="checkbox" id="addExtraEgg" aria-describedby="extraEggAvailability" ${currentSelection===true?'checked':''}>
+      <span>${esc(t('Добавить 1 яйцо'))} · +${esc(money(extraEgg.price_vnd-p.price_vnd))}</span>
+    </label><small id="extraEggAvailability" hidden>${esc(t('Добавка сейчас недоступна'))}</small>
+    <div class="dish-detail-order">${stockSummary(p)}
+      <button type="button" class="cafe-add" id="addEggServing">${esc(t('В корзину'))}</button>
+    </div>`:custom?'':'<div class="dish-detail-order">'+stockSummary(p)+
       (!p.catalog_preview&&(stockLeft(p)>0||qty(p.id))?cardQuantity(p,n,true):'')+'</div>')+
     (future?preorderCard(future,n):'')+(!isCombo(p)?comboRecommendations(p):'');
   readComboSelection=null;
@@ -1356,6 +1387,15 @@ function showDish(p, focusSelector, replacedProductId=null, currentSelection=nul
   }
   $('dishDetails').dataset.productId=p.id;
   $('dishDetails').dataset.replaceProductId=replacedProductId||'';
+  if(extraEgg){
+    $('addExtraEgg').addEventListener('change',syncEggSelection);
+    $('addEggServing').addEventListener('click',()=>{
+      const id=$('addExtraEgg').checked?extraEgg.id:p.id;
+      const before=qty(id);
+      change(id,1);
+      if(qty(id)>before)$('dishDetails').close();
+    });
+  }
   if(!$('dishDetails').open){
     dishScrollY=window.scrollY;
       $('dishDetails').show();
@@ -1406,6 +1446,10 @@ function saveComboSelection(product,selection,price,replacedProductId,configurat
 }
 function cardQuantity(p,n,detail=false){
   const q=qty(p.id), id=esc(p.id);
+  if(!detail&&extraEggVariant(p)){
+    return '<button type="button" class="cafe-add" data-dish="'+id+'" aria-haspopup="dialog" aria-label="'+
+      esc(t('Добавить {dish}',{dish:n}))+'">+</button>';
+  }
   if(p.isPreorder&&Number.isFinite(Date.parse(p.plannedReadyAt)))n+=' · '+batchLabel(p);
   if(q)return '<div class="cafe-card-quantity"><button type="button" class="cafe-qty-btn" data-change="-1" data-id="'+id+'" aria-label="'+esc(t('Уменьшить {dish}',{dish:n}))+'">−</button><strong>'+num(q)+'</strong><button type="button" class="cafe-qty-btn" data-add-product="'+id+'" data-change="1" data-id="'+id+'" aria-label="'+esc(t('Добавить ещё {dish}',{dish:n}))+'">+</button></div>';
   const label=p.isPreorder?t('Предзаказать'):detail?t('В корзину'):'+';
@@ -1722,7 +1766,7 @@ function renderCartRow(product){
    </div>
  </div>`;
 }
-function lock(){const limits=componentLimits();$('products').querySelectorAll('[data-inline-combo] .storefront-combo-configurator').forEach(panel=>{panel.inert=busy||!!pending;});document.querySelectorAll('[data-family-set]').forEach(button=>{button.disabled=!canAddFamilySet(familySetLines(familySetRecipes[Number(button.dataset.familySet)][1]));});$('backToCart').disabled=busy||!!pending;$('clearCart').hidden=!cart.size||busy||!!pending;$('customerFields').disabled=busy||!!pending;document.querySelectorAll('[data-change]').forEach(b=>{const p=products.find(p=>p.id===b.dataset.id);b.disabled=busy||!!pending||(Number(b.dataset.change)>0&&p&&qty(p.id)>=Math.min(20,cartLimit(p,limits)));});$('closeCart').disabled=busy;$('form').setAttribute('aria-busy',String(busy));}
+function lock(){syncEggSelection();const limits=componentLimits();$('products').querySelectorAll('[data-inline-combo] .storefront-combo-configurator').forEach(panel=>{panel.inert=busy||!!pending;});document.querySelectorAll('[data-family-set]').forEach(button=>{button.disabled=!canAddFamilySet(familySetLines(familySetRecipes[Number(button.dataset.familySet)][1]));});$('backToCart').disabled=busy||!!pending;$('clearCart').hidden=!cart.size||busy||!!pending;$('customerFields').disabled=busy||!!pending;document.querySelectorAll('[data-change]').forEach(b=>{const p=products.find(p=>p.id===b.dataset.id);b.disabled=busy||!!pending||(Number(b.dataset.change)>0&&p&&qty(p.id)>=Math.min(20,cartLimit(p,limits)));});$('closeCart').disabled=busy;$('form').setAttribute('aria-busy',String(busy));}
 function change(id,delta){if(busy||pending)return;const p=products.find(p=>p.id===id);if(!p||p.catalog_preview)return;if(delta>0&&qty(id)>=Math.min(20,cartLimit(p)))return;const next=Math.max(0,qty(id)+delta);if(delta>0&&!p.comboSelection&&[...cart].some(([other,n])=>n>0&&other!==id&&(products.find(x=>x.id===other)?.productId||other)===(p.productId||p.id))){$('dishDetails').close();$('openCart').click();status('Для одного блюда выберите готовые порции или одну будущую партию.',true);return;}if(!qty(id)&&next&&cart.size>=25)return;dismissCartFeedback();if(next)cart.set(id,next);else{cart.delete(id);comboDrafts.delete(id);}const article=document.querySelector('[data-card="'+id+'"]');const row=menuDishes().find(({dish,batch})=>dish===p||batch===p);
 if(cafeSection==='custom'||p.comboComponents&&article)renderProducts();
 else if(row){
@@ -2374,6 +2418,7 @@ async function refreshAvailability(){
     if(reset){resetReceipts();pending=null;cart.clear();}
     const focused=document.activeElement;
     const focusData={...focused?.dataset};
+    const extraEggChecked=$('addExtraEgg')?.checked;
     const inlineId=focused?.closest('[data-inline-combo]')?.dataset.inlineCombo;
     const extraId=focused?.closest('.storefront-combo-stepper')?.querySelector('[data-combo-extra]')?.dataset.comboExtra;
     products=next;
@@ -2385,10 +2430,11 @@ async function refreshAvailability(){
     if(details.open){
       const selected=products.find(p=>p.id===details.dataset.productId);
       const focusSelector=details.contains(focused)&&(
+        ['addExtraEgg','addEggServing'].includes(focused.id)?'#'+focused.id:
         focusData.change?'[data-change="'+focusData.change+'"][data-id="'+CSS.escape(focusData.id)+'"]':
         focusData.comboChoice?'[data-combo-choice="'+CSS.escape(focusData.comboChoice)+'"][value="'+CSS.escape(focused.value)+'"]':
         undefined);
-      if(selected)showDish(selected,focusSelector,details.dataset.replaceProductId,readComboSelection?.());
+      if(selected)showDish(selected,focusSelector,details.dataset.replaceProductId,readComboSelection?.()??extraEggChecked);
       else details.close();
     }
     const replacement=[...document.querySelectorAll('[data-change],[data-category],[data-dish]')].find(node=>{
