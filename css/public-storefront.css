@@ -919,8 +919,7 @@
   margin-block-start: 6px;
 }
 
-.public-cafe-menu .storefront-combo-included,
-.public-cafe-menu .storefront-combo-extras {
+.public-cafe-menu .storefront-combo-included {
   padding: 12px;
   border: 1px solid var(--umma-brand-line);
   border-radius: 12px;
@@ -941,8 +940,7 @@
 }
 
 .public-cafe-menu .storefront-combo-configurator .storefront-combo-contents li,
-.public-cafe-menu .storefront-combo-choice,
-.public-cafe-menu .storefront-combo-extra-label {
+.public-cafe-menu .storefront-combo-choice {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -964,37 +962,6 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
-}
-
-.public-cafe-menu .storefront-combo-repeatable {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-  margin-block-start: 10px;
-}
-
-.public-cafe-menu .storefront-combo-stepper {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.public-cafe-menu .storefront-combo-stepper button {
-  min-width: 44px;
-  min-height: 44px;
-  border: 1px solid var(--umma-brand-line-strong);
-  border-radius: 10px;
-  background: var(--umma-brand-primary);
-  color: white;
-  font-weight: 700;
-}
-
-.public-cafe-menu .storefront-combo-stepper output {
-  min-width: 2ch;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
 }
 
 .public-cafe-menu .storefront-combo-choices {
@@ -1074,12 +1041,6 @@
   background: white;
   color: var(--umma-brand-ink);
   font-size: 1rem;
-}
-
-.public-cafe-menu .storefront-combo-extras summary {
-  padding-block: 4px;
-  cursor: pointer;
-  font-weight: 700;
 }
 
 .public-cafe-menu .storefront-combo-extras .storefront-combo-field {

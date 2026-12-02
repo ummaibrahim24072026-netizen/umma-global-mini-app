@@ -106,14 +106,26 @@ function available(){
  const id=$('posLocation').value,ready=me?.locations?.find(l=>l.id===id)?.ready_stock_enabled===true;
  return products.flatMap(p=>{
   const i=inventory.find(i=>i.location_id===id&&i.product_id===p.id),c=catalogLocation===id?catalog?.get(p.id):null;
+  if(p.sku==='UMMA-CAFE-FRIED-EGGS-EXTRA'&&!c?.variantOf)return [];
   if(p.sku?.startsWith('UMMA-COMBO-')&&!c?.comboComponents&&!c?.comboConfiguration)return [];
   if(c?.comboConfiguration&&window.ummaCafeCombo){
     const config=c.comboConfiguration;
     return {...p,...c,...window.ummaCafeCombo.quote(config,window.ummaCafeCombo.defaults(config))};
   }
   const quantity=ready?(!i?.ready_stock_confirmed||i.ready_stock_state!=='ready'||i.is_available===false?0:Math.max(0,Math.floor(Number(i.quantity)-Number(i.reserved_quantity||0)))):stockControl?(i?.is_available===false?0:Math.max(0,Number(i?.quantity||0)-Number(i?.reserved_quantity||0))):99;
-  return {...p,price_vnd:!ready&&stockControl&&i?.price_vnd!=null?Number(i.price_vnd):Number(p.price_vnd),stockManaged:ready||stockControl,available:c?Math.max(0,Number(c.available)||0):quantity,plannedQuantity:c?.plannedQuantity||0,plannedAvailable:Math.max(0,Number(c?.plannedAvailable)||0),plannedReadyAt:c?.plannedReadyAt,planRevision:c?.planRevision};
+  return {...p,price_vnd:!ready&&stockControl&&i?.price_vnd!=null?Number(i.price_vnd):Number(p.price_vnd),stockManaged:ready||stockControl,variantOf:c?.variantOf,available:c?Math.max(0,Number(c.available)||0):quantity,plannedQuantity:c?.plannedQuantity||0,plannedAvailable:Math.max(0,Number(c?.plannedAvailable)||0),plannedReadyAt:c?.plannedReadyAt,planRevision:c?.planRevision};
  });
+}
+function readyLimit(product, currentProducts){
+ if(!product)return 0;
+ if(!product.variantOf&&product.sku!=='UMMA-CAFE-FRIED-EGGS')return product.available;
+ const baseId=product.variantOf||product.id;
+ let otherPortions=0;
+ for(const [id,line] of cart){
+  if(id!==product.id&&!line.product.preorderRevision&&
+     (line.product.variantOf||line.product.id)===baseId)otherPortions+=line.quantity;
+ }
+ return Math.min(product.available,(currentProducts.get(baseId)?.available||0)-otherPortions);
 }
 const hasPlannedBatch=p=>Boolean(p?.planRevision&&p.plannedQuantity>0&&Number.isFinite(Date.parse(p.plannedReadyAt)));
 const plannedLineId=id=>id+':planned';
@@ -178,6 +190,7 @@ function renderCounterProduct(p){
     '<div class="pos-product-bottom"><b>'+money(p.price_vnd)+'</b>'+
     '<div class="pos-product-quantity"><button type="button" data-pos-remove="'+esc(p.id)+'" aria-label="Убрать '+esc(itemLabel)+'" hidden>−</button>'+
     '<b data-pos-count hidden></b><button type="button" class="primary pos-product-add" data-pos-add="'+esc(p.id)+'"'+(p.available<=0&&!p.comboConfiguration?' disabled':'')+
+    (p.sku==='UMMA-CAFE-FRIED-EGGS'?' aria-haspopup="dialog"':'')+
     ' aria-label="Добавить '+esc(itemLabel)+'">+</button></div></div></article>';
 }
 function menu(){
@@ -185,6 +198,7 @@ function menu(){
   const terms=query ? query.split(/\s+/) : [];
   const groups=new Map();
   for(const product of available()){
+    if(product.variantOf)continue;
     if(!product.comboConfiguration&&!(product.available>0)&&
        !hasPlannedBatch(product))continue;
     const group=categoryForCounterProduct(product);
@@ -416,6 +430,7 @@ function updateCartJump(){
  $('posCartJump').hidden=!cart.size||currentTab!=='pos'||counterView!=='sale'||$('counterSale').dataset.basket==='open';
 }
 function paymentFields(){
+ if($('posBreakfastDialog').open)posEggChoice?.sync();
  window.ummaCounterIssues?.stock(locationId(),cart.size>0,busy);
  const cash=paymentMethod()==='cash',fx=fxCash()&&!switchingPayment,due=paymentDue(),received=Number($('posCash').value);
  const draft=!payOrder&&cart.size>0;
@@ -433,7 +448,7 @@ function paymentFields(){
  const unavailable=[...cart].some(([id,line])=>{
    const base=currentProducts.get(line.product.productId||id);
    if(line.product.preorderRevision)return !hasPlannedBatch(base)||base.planRevision!==line.product.preorderRevision||line.quantity>base.plannedAvailable;
-   if(!line.product.comboSelection)return line.quantity>(base?.available||0);
+   if(!line.product.comboSelection)return line.quantity>readyLimit(base,currentProducts);
    const price=window.ummaCafeCombo.quote(base?.comboConfiguration,line.product.comboSelection);
    return !price||line.quantity>price.available||price.price_vnd!==line.product.price_vnd;
  });
@@ -1053,6 +1068,7 @@ counterCategoryButtons.onclick=event=>{
  menu();
 };
 $('posLocation').onchange=()=>{
+ if($('posBreakfastDialog').open)$('posBreakfastDialog').close();
  window.ummaCounterIssues?.location();
  counterOrdersRevision++;
  cart.clear();resetSaleService();counterOrders=[];loadedLocation='';result('');counterStatus('');
@@ -1065,7 +1081,8 @@ $('posLocation').onchange=()=>{
 function changeQuantity(id,delta,plannedProductId){
  if(busy)return;
  const current=cart.get(id);
- const base=available().find(item=>item.id===(plannedProductId||current?.product.productId||id));
+ const currentProducts=new Map(available().map(product=>[product.id,product]));
+ const base=currentProducts.get(plannedProductId||current?.product.productId||id);
  const plannedRevision=current?.product.preorderRevision||(plannedProductId&&base?.planRevision);
  if(plannedProductId||plannedRevision){
   const quantity=(current?.quantity||0)+delta;
@@ -1082,7 +1099,7 @@ function changeQuantity(id,delta,plannedProductId){
    ? {...current.product,...price,available:price?.available||0}
    : base;
  const quantity=(current?.quantity||0)+delta;
- if(delta>0&&(!product||quantity>Math.min(99,product.available)))return;
+ if(delta>0&&quantity>Math.min(99,readyLimit(product,currentProducts)))return;
  if(delta>0&&!cart.size&&payOrder)showPayment(null);
  if(quantity<=0)cart.delete(id);
  else cart.set(id,{product:current?.product.comboSelection?product:current?.product||product,quantity});
@@ -1092,6 +1109,33 @@ function posComboView(action){
  return {name:option=>option.name_ru||option.name_en||option.name_vi,
   number:value=>new Intl.NumberFormat('ru',{maximumFractionDigits:3}).format(value),
   t:(text,params={})=>text.replace('{amount}',params.amount||''),escape:esc,money,action};
+}
+let posEggChoice;
+function addPosBreakfast(product, variant){
+ const dialog=$('posBreakfastDialog');
+ const submit=$('posEggAdd');
+ if(busy||dialog.open)return;
+ const canAdd=(id,currentProducts)=>(cart.get(id)?.quantity||0)<Math.min(99,readyLimit(currentProducts.get(id),currentProducts));
+ let currentProducts;
+ $('posBreakfastTitle').textContent=counterProductName(product);
+ posEggChoice=window.ummaCafeCombo.mountSingleExtra($('posEggConfigurator'),'Дополнительное яйцо',
+   variant.price_vnd-product.price_vnd,posComboView(),null,()=>{
+     currentProducts=new Map(available().map(item=>[item.id,item]));
+     return {available:canAdd(variant.id,currentProducts),locked:busy};
+   },(selected,available,locked)=>{
+     const id=selected?variant.id:product.id;
+     const choice=currentProducts.get(id);
+     $('posEggAvailability').hidden=available;
+     submit.textContent='В корзину · '+money(choice?.price_vnd??product.price_vnd);
+     submit.disabled=locked||!canAdd(id,currentProducts);
+   });
+ submit.onclick=()=>{
+   const id=posEggChoice.read().value?variant.id:product.id;
+   const before=cart.get(id)?.quantity||0;
+   changeQuantity(id,1);
+   if((cart.get(id)?.quantity||0)>before)dialog.close();
+ };
+ dialog.showModal();
 }
 function editPosCombo(product,oldId){
  if(busy)return;
@@ -1135,8 +1179,11 @@ $('posProducts').onclick=event=>{
   changeQuantity(plannedLineId(id),1,id);
   return;
  }
- const product=available().find(item=>item.id===button.dataset.posAdd);
+ const products=available();
+ const product=products.find(item=>item.id===button.dataset.posAdd);
+ const variant=product&&products.find(item=>item.variantOf===product.id);
  if(product?.comboConfiguration)editPosCombo(product);
+ else if(variant)addPosBreakfast(product,variant);
  else changeQuantity(button.dataset.posAdd||button.dataset.posRemove,button.dataset.posAdd?1:-1);
 };
 $('posCart').onclick=event=>{

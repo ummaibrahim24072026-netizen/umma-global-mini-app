@@ -112,16 +112,17 @@
 
   function extraControl(option, count, view) {
     const {escape, money} = view;
-    const caption = label(option, view) + ' +' + money(option.surchargeVnd);
+    const name = option.caption ?? label(option, view);
+    const caption = name + ' +' + money(option.surchargeVnd);
     const id = escape(option.id);
     const photo = optionPhoto(option, view);
     if (option.repeatable) {
       return '<div class="storefront-combo-repeatable"><span class="storefront-combo-extra-label">' +
         photo + '<span>' + escape(caption) + '</span></span>' +
         '<div class="storefront-combo-stepper" role="group" aria-label="' + escape(caption) + '">' +
-        '<button type="button" data-combo-step="-1" aria-label="' + escape('− ' + label(option, view)) + '">−</button>' +
+        '<button type="button" data-combo-step="-1" aria-label="' + escape('− ' + name) + '">−</button>' +
         '<output data-combo-extra="' + id + '">' + count + '</output>' +
-        '<button type="button" data-combo-step="1" aria-label="' + escape('+ ' + label(option, view)) + '">+</button></div></div>';
+        '<button type="button" data-combo-step="1" aria-label="' + escape('+ ' + name) + '">+</button></div></div>';
     }
     return '<p class="storefront-combo-field"><label><span class="storefront-combo-extra-label">' + photo +
       '<span>' + escape(caption) + '</span></span><select data-combo-extra="' + id + '"' +
@@ -129,6 +130,30 @@
       Array.from({length:(option.maxQuantity || 1) + 1}, (_, quantity) =>
         '<option value="' + quantity + '"' + (count === quantity ? ' selected' : '') +
         '>' + escape(view.number(quantity)) + '</option>').join('') + '</select></label></p>';
+  }
+
+  function extrasPanel(content, view, open) {
+    return '<details class="storefront-combo-extras"' + (open ? ' open' : '') + '><summary>' +
+      view.escape(view.t("Дополнения")) + '</summary>' + content + '</details>';
+  }
+
+  function mountSingleExtra(container, caption, surchargeVnd, view, initial, availability, onChange) {
+    const option = {id:'single-extra', caption, surchargeVnd, repeatable:true};
+    container.innerHTML = extrasPanel(extraControl(option, initial?.value ? 1 : 0, view), view, initial?.open ?? true);
+    const panel = container.querySelector('details');
+    const output = container.querySelector('output');
+    const [minus, plus] = container.querySelectorAll('button');
+    function sync() {
+      const {available, locked} = availability();
+      if (!available) output.value = '0';
+      minus.disabled = locked || output.value === '0';
+      plus.disabled = locked || !available || output.value === '1';
+      onChange(output.value === '1', available, locked);
+    }
+    minus.onclick = () => { output.value = '0'; sync(); };
+    plus.onclick = () => { output.value = '1'; sync(); };
+    sync();
+    return {sync, read:()=>({value:output.value === '1', open:panel.open})};
   }
 
   function canAddExtra(option, currentQuote) {
@@ -149,10 +174,9 @@
         '<li>' + optionPhoto(option, view) + '<span>' + escape(label(option, view)) + '</span></li>').join('') +
       '</ul></div>' : '') +
       config.groups.map(group => groupControl(group, selection, view)).join('') +
-      (config.extras.length ? '<details class="storefront-combo-extras"' + ((view.extrasOpen ?? Boolean(Object.keys(selection.extras).length)) ? ' open' : '') + '><summary>' +
-        escape(t("Дополнения")) + '</summary>' +
-        config.extras.map(option => extraControl(option, selection.extras[option.id] || 0, view)).join('') +
-        '</details>' : '') +
+      (config.extras.length ? extrasPanel(
+        config.extras.map(option => extraControl(option, selection.extras[option.id] || 0, view)).join(''),
+        view, view.extrasOpen ?? Boolean(Object.keys(selection.extras).length)) : '') +
       (view.customer && !view.inline ? '' : priceMarkup) + '<button type="button" class="primary" data-combo-submit></button>';
     const price = container.querySelector('[data-combo-price]');
     const button = container.querySelector('[data-combo-submit]');
@@ -197,5 +221,5 @@
     return ()=>draft;
   }
 
-  window.ummaCafeCombo = {defaults, quote, lineKey, label, summary, mount};
+  window.ummaCafeCombo = {defaults, quote, lineKey, label, summary, mount, mountSingleExtra};
 })();
