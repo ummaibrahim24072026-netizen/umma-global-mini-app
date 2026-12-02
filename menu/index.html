@@ -1352,7 +1352,7 @@ function showDish(p, focusSelector, replacedProductId=null, currentSelection=nul
       (portion?'<span>'+esc(portion)+'</span>':'')+'</div>')+
     (copy?'<p class="dish-detail-description">'+esc(copy)+'</p>':'')+
     (custom?'<div id="comboConfigurator" class="storefront-combo-configurator"></div>':p.comboComponents?comboDetails(p):'')+
-    (extraEgg?`<div id="eggConfigurator"></div><small id="extraEggAvailability" hidden>${esc(t('Добавка сейчас недоступна'))}</small>
+    (extraEgg?`<div class="storefront-combo-stepper" id="eggPortions"><span>${esc(t("Количество порций"))}</span><button type="button" data-egg-portion="-1" aria-label="−">−</button><output>1</output><button type="button" data-egg-portion="1" aria-label="+">+</button></div><div id="eggConfigurator"></div><small id="extraEggAvailability" hidden>${esc(t('Добавка сейчас недоступна'))}</small>
     <div class="dish-detail-order">${stockSummary(p)}
       <button type="button" class="dish-detail-submit" id="addEggServing">${esc(t('В корзину'))}</button>
     </div>`:custom?'':'<div class="dish-detail-order">'+stockSummary(p)+
@@ -1373,27 +1373,39 @@ function showDish(p, focusSelector, replacedProductId=null, currentSelection=nul
   $('dishDetails').dataset.productId=p.id;
   $('dishDetails').dataset.replaceProductId=replacedProductId||'';
   if(extraEgg){
-    const canAdd=choice=>qty(choice.id)<Math.min(20,cartLimit(choice));
+    let portions=Math.max(1,Number(currentSelection?.portions)||1);
+    const portionControls=$('eggPortions');
+    const canAdd=choice=>qty(choice.id)+portions<=Math.min(20,cartLimit(choice))&&(qty(choice.id)>0||cart.size<25);
     const serving=extras=>p.eggUnitsPerPortion?configurable.eggServing(p,extras):extras?extraEgg:p;
     eggChoice=configurable.mountEggExtras($('eggConfigurator'),t('Дополнительное яйцо'),
       extraEgg.price_vnd-p.price_vnd,comboView(),currentSelection,()=>{
         const used=[...cart].reduce((total,[id,quantity])=>
           total+(products.find(row=>row.id===id)?.eggUnitsPerPortion||0)*quantity,0);
-        const max=p.eggUnitsPerPortion?Math.max(0,p.eggStockAvailable-used-p.eggUnitsPerPortion):Number(canAdd(extraEgg));
+        const free=Math.max(0,p.eggStockAvailable-used);
+        const limit=p.eggUnitsPerPortion?Math.min(20,Math.floor(free/p.eggUnitsPerPortion)):1;
+        portions=Math.max(1,Math.min(portions,limit));
+        portionControls.querySelector("output").value=String(portions);
+        portionControls.querySelector('[data-egg-portion="-1"]').disabled=busy||!!pending||portions<=1;
+        portionControls.querySelector('[data-egg-portion="1"]').disabled=busy||!!pending||portions>=limit;
+        const max=p.eggUnitsPerPortion?Math.max(0,Math.floor(free/portions)-p.eggUnitsPerPortion):Number(canAdd(extraEgg));
         return {max,locked:busy||!!pending};
       },(extras,max,locked)=>{
         const choice=serving(extras);
-        const price=money(choice.price_vnd);
+        const price=money(choice.price_vnd*portions);
         $('eggServingPrice').textContent=price;
         $('extraEggAvailability').hidden=max>0;
         $('addEggServing').textContent=t('В корзину')+' · '+price;
         $('addEggServing').disabled=locked||!canAdd(choice);
       });
+    const readEgg=eggChoice.read;
+    eggChoice.read=()=>({...readEgg(),portions});
+    portionControls.onclick=event=>{const button=event.target.closest('[data-egg-portion]');if(button&&!button.disabled){portions+=Number(button.dataset.eggPortion);eggChoice.sync();}};
     $('addEggServing').addEventListener('click',()=>{
       const choice=serving(eggChoice.read().count);
       const before=qty(choice.id);
       if(!products.some(row=>row.id===choice.id))products.push(choice);
-      change(choice.id,1);
+      if(!canAdd(choice))return;
+      change(choice.id,portions);
       if(qty(choice.id)>before)$('dishDetails').close();
     });
   }
