@@ -137,23 +137,36 @@
       view.escape(view.t("Дополнения")) + '</summary>' + content + '</details>';
   }
 
-  function mountSingleExtra(container, caption, surchargeVnd, view, initial, availability, onChange) {
-    const option = {id:'single-extra', caption, surchargeVnd, repeatable:true};
-    container.innerHTML = extrasPanel(extraControl(option, initial?.value ? 1 : 0, view), view, initial?.open ?? true);
+  const eggLineKey = (id, extras) => extras ? id + '~egg:' + extras : id;
+  function eggServing(base, extras) {
+    if (!base || !extras) return base;
+    const units = base.eggUnitsPerPortion + extras;
+    return {...base, id:eggLineKey(base.id, extras), productId:base.id, eggExtraCount:extras,
+      name_ru:base.name_ru + ' · доп. яиц: ' + extras,
+      name_en:base.name_en + ' · extra eggs: ' + extras,
+      name_vi:base.name_vi + ' · thêm trứng: ' + extras,
+      eggUnitsPerPortion:units, available:Math.floor(base.eggStockAvailable / units),
+      price_vnd:base.price_vnd + extras * 10000, unlisted:true};
+  }
+
+  function mountEggExtras(container, caption, surchargeVnd, view, initial, availability, onChange) {
+    const option = {id:'egg-extra', caption, surchargeVnd, repeatable:true};
+    container.innerHTML = extrasPanel(extraControl(option, initial?.count || 0, view), view, initial?.open ?? true);
     const panel = container.querySelector('details');
     const output = container.querySelector('output');
     const [minus, plus] = container.querySelectorAll('button');
+    const count = () => Number(output.value);
     function sync() {
-      const {available, locked} = availability();
-      if (!available) output.value = '0';
-      minus.disabled = locked || output.value === '0';
-      plus.disabled = locked || !available || output.value === '1';
-      onChange(output.value === '1', available, locked);
+      const {max, locked} = availability();
+      output.value = String(Math.min(count(), max));
+      minus.disabled = locked || count() === 0;
+      plus.disabled = locked || count() >= max;
+      onChange(count(), max, locked);
     }
-    minus.onclick = () => { output.value = '0'; sync(); };
-    plus.onclick = () => { output.value = '1'; sync(); };
+    minus.onclick = () => { output.value = String(count() - 1); sync(); };
+    plus.onclick = () => { output.value = String(count() + 1); sync(); };
     sync();
-    return {sync, read:()=>({value:output.value === '1', open:panel.open})};
+    return {sync, read:()=>({count:count(), open:panel.open})};
   }
 
   function canAddExtra(option, currentQuote) {
@@ -221,5 +234,5 @@
     return ()=>draft;
   }
 
-  window.ummaCafeCombo = {defaults, quote, lineKey, label, summary, mount, mountSingleExtra};
+  window.ummaCafeCombo = {defaults, quote, lineKey, label, summary, mount, eggLineKey, eggServing, mountEggExtras};
 })();

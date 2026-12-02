@@ -901,7 +901,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 <script src="js/vendor/qrcode-generator.js?v=1"></script>
 <script src="js/maps/delivery-zone.js"></script><script src="js/maps/umma-maps.js?v=5"></script><script src="js/vendor/libphonenumber-1.13.17.min.js"></script><script src="js/cafe/delivery-phone.js?v=1"></script><script src="js/cafe/public-menu-delivery.js?v=13"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script><script src="js/cafe/public-menu-nearby.js?v=6"></script><script src="js/cafe/data-epoch.js?v=2"></script><script src="js/cafe/order-alerts.js?v=messages-hub-1"></script><script src="js/cafe/order-inbox.js?v=direct-messages-1"></script><script src="js/cafe/public-menu-extras.js?v=combo-configurator-1"></script>
 <script src="js/cafe/product-photo.js?v=samsa-variants-1"></script>
-<script src="js/cafe/combo-configurator.js?v=breakfast-extra-2"></script>
+<script src="js/cafe/combo-configurator.js?v=egg-quantity-1"></script>
 <script src="js/cafe/public-storefront.js?v=readable-catalog-1"></script>
 <script src="js/cafe/public-menu-avatar.js?v=4"></script>
 <script src="js/cafe/public-menu-profile-name.js?v=3"></script>
@@ -1031,7 +1031,7 @@ function readCartDraft(){
      cart.set(id,quantity);
      continue;
    }
-   if(typeof id==='string' && /^[0-9a-f-]{36}(?:~[0-9a-f-]{36})?$/i.test(id)&&
+   if(typeof id==='string' && /^[0-9a-f-]{36}(?:~(?:[0-9a-f-]{36}|egg:[1-9][0-9]{0,5}))?$/i.test(id)&&
       Number.isInteger(quantity)&&quantity>=1&&quantity<=20)cart.set(id,quantity);
   }
  }catch{}
@@ -1258,6 +1258,14 @@ function expandBatches(rows,metadata=new Map()){const expanded=rows.flatMap(p=>{
  base={...base,...standard,price_vnd:standard?.price_vnd??p.price_vnd,available:standard?.available??0};
  }return [base,...(p.planRevision&&p.plannedQuantity>0&&Number.isFinite(Date.parse(p.plannedReadyAt))?[{...base,id:p.id+'~'+p.planRevision,productId:p.id,isPreorder:true,stockManaged:true,available:p.plannedAvailable}]:[])];});for(const id of cart.keys()){
  if(expanded.some(p=>p.id===id))continue;
+ const [eggBase,extras]=id.split('~egg:');
+ if(extras){
+   const base=expanded.find(p=>p.id===eggBase&&p.eggUnitsPerPortion);
+   const old=products.find(p=>p.id===id);
+   if(base)expanded.push(configurable.eggServing(base,Number(extras)));
+   else if(old)expanded.push({...old,available:0,eggStockAvailable:0});
+   continue;
+ }
  const draft=comboDrafts.get(id);
  if(draft){
    const base=expanded.find(p=>p.id===draft.productId);
@@ -1376,22 +1384,27 @@ function showDish(p, focusSelector, replacedProductId=null, currentSelection=nul
   $('dishDetails').dataset.replaceProductId=replacedProductId||'';
   if(extraEgg){
     const canAdd=choice=>qty(choice.id)<Math.min(20,cartLimit(choice));
-    eggChoice=configurable.mountSingleExtra($('eggConfigurator'),t('Дополнительное яйцо'),
-      extraEgg.price_vnd-p.price_vnd,comboView(),currentSelection,
-      ()=>({available:canAdd(extraEgg),locked:busy||!!pending}),
-      (selected,available,locked)=>{
-        const choice=selected?extraEgg:p;
+    const serving=extras=>p.eggUnitsPerPortion?configurable.eggServing(p,extras):extras?extraEgg:p;
+    eggChoice=configurable.mountEggExtras($('eggConfigurator'),t('Дополнительное яйцо'),
+      extraEgg.price_vnd-p.price_vnd,comboView(),currentSelection,()=>{
+        const used=[...cart].reduce((total,[id,quantity])=>
+          total+(products.find(row=>row.id===id)?.eggUnitsPerPortion||0)*quantity,0);
+        const max=p.eggUnitsPerPortion?Math.max(0,p.eggStockAvailable-used-p.eggUnitsPerPortion):Number(canAdd(extraEgg));
+        return {max,locked:busy||!!pending};
+      },(extras,max,locked)=>{
+        const choice=serving(extras);
         const price=money(choice.price_vnd);
         $('eggServingPrice').textContent=price;
-        $('extraEggAvailability').hidden=available;
+        $('extraEggAvailability').hidden=max>0;
         $('addEggServing').textContent=t('В корзину')+' · '+price;
         $('addEggServing').disabled=locked||!canAdd(choice);
       });
     $('addEggServing').addEventListener('click',()=>{
-      const id=eggChoice.read().value?extraEgg.id:p.id;
-      const before=qty(id);
-      change(id,1);
-      if(qty(id)>before)$('dishDetails').close();
+      const choice=serving(eggChoice.read().count);
+      const before=qty(choice.id);
+      if(!products.some(row=>row.id===choice.id))products.push(choice);
+      change(choice.id,1);
+      if(qty(choice.id)>before)$('dishDetails').close();
     });
   }
   if(!$('dishDetails').open){
@@ -1765,7 +1778,7 @@ function renderCartRow(product){
  </div>`;
 }
 function lock(){eggChoice?.sync();const limits=componentLimits();$('products').querySelectorAll('[data-inline-combo] .storefront-combo-configurator').forEach(panel=>{panel.inert=busy||!!pending;});document.querySelectorAll('[data-family-set]').forEach(button=>{button.disabled=!canAddFamilySet(familySetLines(familySetRecipes[Number(button.dataset.familySet)][1]));});$('backToCart').disabled=busy||!!pending;$('clearCart').hidden=!cart.size||busy||!!pending;$('customerFields').disabled=busy||!!pending;document.querySelectorAll('[data-change]').forEach(b=>{const p=products.find(p=>p.id===b.dataset.id);b.disabled=busy||!!pending||(Number(b.dataset.change)>0&&p&&qty(p.id)>=Math.min(20,cartLimit(p,limits)));});$('closeCart').disabled=busy;$('form').setAttribute('aria-busy',String(busy));}
-function change(id,delta){if(busy||pending)return;const p=products.find(p=>p.id===id);if(!p||p.catalog_preview)return;if(delta>0&&qty(id)>=Math.min(20,cartLimit(p)))return;const next=Math.max(0,qty(id)+delta);if(delta>0&&!p.comboSelection&&[...cart].some(([other,n])=>n>0&&other!==id&&(products.find(x=>x.id===other)?.productId||other)===(p.productId||p.id))){$('dishDetails').close();$('openCart').click();status('Для одного блюда выберите готовые порции или одну будущую партию.',true);return;}if(!qty(id)&&next&&cart.size>=25)return;dismissCartFeedback();if(next)cart.set(id,next);else{cart.delete(id);comboDrafts.delete(id);}const article=document.querySelector('[data-card="'+id+'"]');const row=menuDishes().find(({dish,batch})=>dish===p||batch===p);
+function change(id,delta){if(busy||pending)return;const p=products.find(p=>p.id===id);if(!p||p.catalog_preview)return;if(delta>0&&qty(id)>=Math.min(20,cartLimit(p)))return;const next=Math.max(0,qty(id)+delta);if(delta>0&&!p.comboSelection&&!p.eggUnitsPerPortion&&[...cart].some(([other,n])=>n>0&&other!==id&&(products.find(x=>x.id===other)?.productId||other)===(p.productId||p.id))){$('dishDetails').close();$('openCart').click();status('Для одного блюда выберите готовые порции или одну будущую партию.',true);return;}if(!qty(id)&&next&&cart.size>=25)return;dismissCartFeedback();if(next)cart.set(id,next);else{cart.delete(id);comboDrafts.delete(id);}const article=document.querySelector('[data-card="'+id+'"]');const row=menuDishes().find(({dish,batch})=>dish===p||batch===p);
 if(cafeSection==='custom'||p.comboComponents&&article)renderProducts();
 else if(row){
   const cardNode=article||[...$('products').querySelectorAll('[data-card]')].find(node=>node.dataset.card===row.dish.id);
@@ -2135,7 +2148,8 @@ $('form').onsubmit=async e=>{
    ...(cash===null?{}:{requestedCashVnd:cash}),
    items:[...cart].map(([id,quantity])=>{
     const p=products.find(p=>p.id===id);
-    return {productId:p.productId||id,quantity,...(p.isPreorder?{planRevision:p.planRevision}:{}),...(p.comboSelection?{comboSelection:p.comboSelection,expectedUnitPriceVnd:p.price_vnd}:{})};
+    return {productId:p.productId||id,quantity,...(p.isPreorder?{planRevision:p.planRevision}:{}),...(p.eggExtraCount?{comboSelection:{extraEggs:p.eggExtraCount},expectedUnitPriceVnd:p.price_vnd}:
+     p.comboSelection?{comboSelection:p.comboSelection,expectedUnitPriceVnd:p.price_vnd}:{})};
    })
   };
  }
@@ -2510,7 +2524,8 @@ try{
  const saved=JSON.parse(sessionStorage.getItem('umma-menu-pending'));
  if(saved?.action==='create'&&/^[a-f0-9-]{36}$/i.test(saved.requestKey)&&Array.isArray(saved.items)){
   pending=saved;
-  cart=new Map(saved.items.map(p=>[p.comboSelection&&configurable?configurable.lineKey(p.productId,p.comboSelection):
+  cart=new Map(saved.items.map(p=>[p.comboSelection?.extraEggs?configurable.eggLineKey(p.productId,p.comboSelection.extraEggs):
+   p.comboSelection&&configurable?configurable.lineKey(p.productId,p.comboSelection):
    p.productId+(p.planRevision?'~'+p.planRevision:''),p.quantity]));
   $('orderType').value=orderModeInputs.some(input=>input.value===saved.orderType)?saved.orderType:'pickup';
   if(saved.paymentMethod==='bank_transfer'||paymentInputs.some(input=>input.value===saved.paymentMethod)){
