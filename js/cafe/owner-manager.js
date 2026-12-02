@@ -6,13 +6,13 @@
     waste:"Списание",return:"Возврат",recipe:"Утвердить техкарту",mode:"Режим учёта",item:"Складская позиция",reorder:"Настроить закупку"};
   const units={kg:"кг",g:"г",l:"л",ml:"мл",pcs:"шт.",portion:"порций"};
   const areas={main:"Основной склад",kitchen:"Кухня"};
-  const tabs={ingredients:"Ингредиенты",finished:"Готовая продукция",batches:"Производство",recipes:"Техкарты",journal:"История"};
+  const tabs={ingredients:"Ингредиенты",finished:"Готовая продукция",batches:"Производство",recipes:"Техкарты",suppliers:"Поставщики",journal:"История"};
   const formatNumber=new Intl.NumberFormat("ru-RU",{maximumFractionDigits:6});
   const colors={positive:"owner-more",negative:"owner-less"};
   const displayQty=(qty,unit)=>formatNumber.format(Number(qty))+" "+(units[unit] || unit || "");
   const vnd=new Intl.NumberFormat("ru-RU",{style:"currency",currency:"VND"});
   const formatDate=new Intl.DateTimeFormat("ru-RU",{timeZone:"Asia/Ho_Chi_Minh",dateStyle:"short",timeStyle:"short"});
-  let cafe,data,info,editor,stats,pendingPanel,pending,recording,busy=false,question="",transcript="",activeTab="ingredients",query="",journalType="receipts",selectedDay="",nav,lastBatch;
+  let cafe,data,info,editor,stats,pendingPanel,pending,recording,busy=false,question="",transcript="",supplierData=null,activeTab="ingredients",query="",journalType="receipts",selectedDay="",nav,lastBatch;
   const catalog=id=>data?.stock.find(s=>s.id===id);
   const product=id=>catalog(id)?.name_ru || "Позиция";
   const quantity=(qty,id)=>displayQty(qty,catalog(id)?.base_unit);
@@ -314,8 +314,137 @@
     show();
     return box;
   }
+  async function loadSuppliers(){
+    supplierData=(await request("suppliers")).data;
+    render();
+  }
+  function saveSupplier(payload,message){
+    return run(async()=>{
+      supplierData=(await request("supplier_save",{payload})).data;
+      editor.replaceChildren();
+      render();
+      status(message);
+    },"Сохранение…");
+  }
+  function supplierEditor(title,submit){
+    const form=el("form",null,{className:"owner-card"});
+    const fields=el("div",null,{className:"owner-actions"});
+    form.append(el("h2",title),fields,el("button","Сохранить",{type:"submit",className:"owner-primary"}),
+      btn("Отмена",()=>{if(!busy) editor.replaceChildren();}));
+    form.onsubmit=event=>{event.preventDefault();submit();};
+    editor.replaceChildren(form);
+    editor.scrollIntoView?.({block:"start",behavior:"smooth"});
+    return fields;
+  }
+  function editSupplier(supplier={}){
+    const name=el("input",null,{value:supplier.name || "",maxLength:120,required:true});
+    const phone=el("input",null,{type:"tel",value:supplier.phone || "",maxLength:40});
+    const zaloPhone=el("input",null,{type:"tel",value:supplier.zaloPhone || "",maxLength:30,placeholder:"09… или +84…"});
+    const note=el("input",null,{value:supplier.notes || "",maxLength:500});
+    const auto=el("input",null,{type:"checkbox",checked:!!supplier.auto});
+    const group=supplierEditor(supplier.id ? "Редактировать поставщика" : "Добавить поставщика",()=>saveSupplier({
+      kind:"contact",id:supplier.id,name:name.value,phone:phone.value,zaloPhone:zaloPhone.value,notes:note.value,auto:auto.checked
+    },"Поставщик сохранён"));
+    group.append(field("Название",name),field("Телефон",phone),field("Номер Zalo",zaloPhone),field("Что поставляет",note),
+      field("Разрешить автоотправку на этот номер Zalo",auto));
+  }
+  function editSupplierItem(supplier,rule={}){
+    const purchasable=data.stock.filter(item=>["raw_material","packaging","other"].includes(item.item_type) && !item.linked_product_id);
+    const item=select(Object.fromEntries(purchasable.map(s=>[s.id,s.name_ru+" · "+units[s.base_unit]])),rule.item_id,"Выберите позицию");
+    item.required=true;
+    item.disabled=!!rule.item_id;
+    const min=number(rule.minimum);
+    const target=number(rule.target);
+    const hint=el("p");
+    function update(){
+      const unit=units[catalog(item.value)?.base_unit] || "";
+      hint.textContent=unit ? "Количество в "+unit+" Заполните оба поля, чтобы включить дозаказ по остатку." :
+        "Оставьте оба поля пустыми, если пока хотите только привязать товар.";
+      min.step=target.step=catalog(item.value)?.base_unit==="pcs" ? "1" : "0.001";
+      min.required=target.value!=="";
+      target.required=min.value!=="";
+    }
+    const group=supplierEditor(rule.item_id ? "Настроить дозаказ" : "Привязать товар",()=>saveSupplier({
+      kind:"link",id:supplier.id,itemId:item.value,minimum:min.value || null,target:target.value || null
+    },"Настройки товара сохранены"));
+    item.onchange=min.oninput=target.oninput=update;
+    group.append(field("Закупаемый товар",item),field("Минимальный остаток",min),field("До какого остатка пополнять",target),hint);
+    update();
+  }
+  function copyReorder(alert){
+    const count=new Intl.NumberFormat("vi-VN",{maximumFractionDigits:3}).format(alert.quantity);
+    const unit={pcs:"cái",kg:"kg",g:"g",l:"lít",ml:"ml"}[alert.base_unit] || alert.base_unit;
+    const location=root.ummaLocations.find(venue=>venue.id===cafe)?.name || "HALAL UMMA";
+    const message="Chào anh/chị, vui lòng giao cho "+location+": "+(alert.item_vi || alert.item)+" – "+count+" "+unit+
+      ". Anh/chị xác nhận giúp em thời gian giao hàng nhé. Cảm ơn anh/chị!";
+    if(!navigator.clipboard?.writeText){
+      const output=el("textarea",null,{value:message,readOnly:true});
+      supplierEditor("Текст дозаказа",()=>output.select()).append(field("Заявка на вьетнамском",output));
+      output.focus();output.select();
+      return;
+    }
+    navigator.clipboard.writeText(message).then(()=>status("Заявка скопирована для Zalo"),()=>status(message));
+  }
+  function supplierPanel(){
+    const box=el("section",null,{className:"owner-card"});
+    const reload=btn("Обновить поставщиков",()=>run(async()=>{await loadSuppliers();status("");}));
+    if(!supplierData){
+      box.append(el("p","Загружаем поставщиков…"),reload);
+      return box;
+    }
+    const {suppliers,alerts,canEdit,configured}=supplierData;
+    const tools=el("div",null,{className:"owner-actions"});
+    if(canEdit) tools.append(btn("Добавить поставщика",()=>editSupplier(),true));
+    tools.append(reload);
+    box.append(tools);
+    if(!configured) box.append(el("p","Zalo не подключён. Дозаказы по настроенным остаткам появятся в журнале ниже."));
+    for(const supplier of suppliers){
+      const card=el("details",null,{className:"owner-batch"});
+      card.append(el("summary",supplier.name+(supplier.items.length ? " · "+supplier.items.length+" поз." : "")));
+      if(supplier.notes) card.append(el("p",supplier.notes));
+      card.append(el("p","Телефон "+(supplier.phone || "не указан")+" · Zalo "+(supplier.zaloPhone || "не указан")));
+      card.append(el("p",supplier.auto ? "Автоотправка разрешена" : "Автоотправка выключена"));
+      if(canEdit){
+        const actions=el("div",null,{className:"owner-actions"});
+        actions.append(btn("Изменить контакты",()=>editSupplier(supplier)),
+          btn("Привязать товар",()=>editSupplierItem(supplier)));
+        card.append(actions);
+      }
+      if(!supplier.items.length) card.append(el("p","Товары ещё не привязаны."));
+      else card.append(table(["Товар","Доступно","Минимум","Целевой запас",...(canEdit?["Действия"]:[])],supplier.items.map(item=>{
+        const show=value=>value==null ? "—" : displayQty(value,item.base_unit);
+        const actions=el("div",null,{className:"owner-actions"});
+        if(canEdit) actions.append(btn("Настроить",()=>editSupplierItem(supplier,item)),btn("Отвязать",()=>{
+          if(window.confirm("Отвязать «"+item.name_ru+"» от поставщика?")){
+            saveSupplier({kind:"unlink",id:supplier.id,itemId:item.item_id},"Товар отвязан");
+          }
+        }));
+        return [item.name_ru,show(item.balance),show(item.minimum),show(item.target),...(canEdit?[actions]:[])];
+      })));
+      box.append(card);
+    }
+    const labels={waiting:"Ожидает отправки",submitted:"Передано на отправку",accepted:"Принято Zalo",rejected:"Zalo отклонил",
+      unknown:"Результат неизвестен",cancelled:"Отменено, потребность закрыта",manual:"Отправлено вручную"};
+    box.append(el("h2","Дозаказы"));
+    if(!alerts.length) box.append(el("p","Дозаказов пока нет."));
+    else box.append(table(["Дата","Поставщик","Товар","Дозаказать","Отправка","Действие"],alerts.map(a=>{
+      const available=!a.resolved_at && ["waiting","rejected","unknown"].includes(a.state);
+      const actions=el("div",null,{className:"owner-actions"});
+      if(canEdit && available) actions.append(btn("Скопировать заявку",()=>copyReorder(a)),btn("Отправлено вручную",()=>{
+        if(window.confirm("Подтвердить, что вы уже отправили эту заявку поставщику?")){
+          saveSupplier({kind:"sent_manually",id:a.id},"Ручная отправка записана");
+        }
+      }));
+      return [formatDate.format(new Date(a.created_at)),a.supplier,a.item,displayQty(a.quantity,a.base_unit),
+        labels[a.state]+(a.zalo_error ? " · код "+a.zalo_error : ""),actions];
+    })));
+    return box;
+  }
   function render(){
-    for(const button of nav.children) button.setAttribute("aria-pressed",String(button.dataset.warehouseTab===activeTab));
+    for(const button of nav.children){
+      button.hidden=button.dataset.warehouseTab==="suppliers" && (!data || data.role==="kitchen");
+      button.setAttribute("aria-pressed",String(button.dataset.warehouseTab===activeTab));
+    }
     stats.replaceChildren();
     if(!data) return;
     const embeddedKitchen=data.role==="kitchen" && !!root.closest("#webIngredients");
@@ -327,6 +456,7 @@
     if(activeTab==="ingredients" && embeddedKitchen) return;
     if(activeTab==="ingredients" || activeTab==="finished") stats.append(stockPanel());
     else if(activeTab==="recipes") stats.append(recipePanel());
+    else if(activeTab==="suppliers") stats.append(supplierPanel());
     else stats.append(historyPanel(activeTab==="batches"));
     if(activeTab==="journal" && data.role!=="kitchen") stats.append(analysisPanel());
   }
@@ -632,6 +762,7 @@
         if(busy || activeTab===id) return;
         if(editor.firstChild && !window.confirm("Закрыть незавершённую форму?")) return;
         editor.replaceChildren();activeTab=id;query="";render();
+        if(id==="suppliers") run(async()=>{await loadSuppliers();status("");});
       });
       button.dataset.warehouseTab=id;
       nav.append(button);
@@ -677,7 +808,8 @@
     panel.append(voice,invoices,form);
     root.append(info,pendingPanel,nav,editor,stats,panel);
     function venue(){
-      cafe=location.value;data=null;question="";query="";
+      cafe=location.value;data=null;supplierData=null;question="";query="";
+      if(activeTab==="suppliers") activeTab="ingredients";
       editor.replaceChildren();stats.replaceChildren();invoices.hidden=true;
       try{pending=JSON.parse(sessionStorage.getItem(pendingKey()) || "null");}catch{pending=null;}
       showPending();
