@@ -49,3 +49,251 @@
   cursor: pointer;
   font-weight: 700;
 }
+
+.cafe-dish-sheet .cafe-dish-sheet-header {
+  padding: 10px 16px;
+  background: var(--umma-brand-white);
+  color: var(--umma-brand-night);
+}
+.cafe-dish-sheet .cafe-dish-sheet-header h2 {
+  font-size: clamp(1.125rem, 4.7vw, 1.5rem);
+  letter-spacing: -.02em;
+  line-height: 1.2;
+}
+.cafe-dish-sheet .close {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--umma-brand-pale);
+  color: var(--umma-brand-deep);
+}
+.cafe-dish-sheet .cafe-dish-sheet-body {
+  display: grid;
+  gap: 12px;
+  padding: 12px 16px 16px;
+}
+.cafe-dish-sheet .cafe-dish-sheet-body .dish-detail-photo {
+  display: block;
+  width: 100%;
+  height: clamp(118px, 31dvh, 280px);
+  object-fit: contain;
+  background: #fff;
+  border: 1px solid #e6efed;
+  border-radius: 16px;
+}
+.cafe-dish-sheet .cafe-dish-sheet-body .dish-detail-photo[src$="/grilled-chicken-wings-white.webp"] {
+  padding: clamp(7px, 1.86dvh, 17px);
+}
+.dish-detail-facts {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dish-detail-facts strong {
+  font-size: clamp(1.35rem, 5vw, 1.75rem);
+  color: #76531c;
+  font-variant-numeric: tabular-nums;
+}
+.dish-detail-facts span {
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--umma-brand-pale);
+  color: var(--umma-brand-deep);
+  font-size: .875rem;
+  font-weight: 650;
+}
+.dish-detail-description {
+  margin: 0;
+  color: var(--umma-brand-text);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.dish-detail-order {
+  display: grid;
+  gap: 8px;
+}
+.dish-detail-order:empty { display: none; }
+.storefront-combo-saving {
+  justify-self: start;
+  width: fit-content;
+  margin: 0;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: #fff0bf;
+  color: #654500;
+  font-size: .875rem;
+  font-weight: 700;
+}
+
+.storefront-combo-configurator [data-combo-submit] {
+  min-height: 46px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--umma-brand-outline);
+  background: var(--umma-brand-primary);
+  color: white;
+  font-size: .92rem;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.storefront-combo-configurator {
+  display: grid;
+  gap: 12px;
+  margin-block-start: 6px;
+}
+
+.storefront-combo-included {
+  padding: 12px;
+  border: 1px solid var(--umma-brand-line);
+  border-radius: 12px;
+  background: var(--umma-brand-canvas);
+}
+
+.storefront-combo-included h3 {
+  margin: 0 0 8px;
+  font-size: .95rem;
+}
+
+.storefront-combo-configurator ul.storefront-combo-contents {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.storefront-combo-configurator .storefront-combo-contents li,
+.storefront-combo-choice {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.storefront-combo-thumb {
+  position: relative;
+  flex: 0 0 46px;
+  height: 46px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: white;
+}
+
+.storefront-combo-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.storefront-combo-choices {
+  display: grid;
+  gap: 6px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.storefront-combo-choices legend {
+  margin-block-end: 6px;
+  padding: 0;
+  font-size: .95rem;
+  font-weight: 700;
+}
+
+.storefront-combo-choice {
+  min-height: 50px;
+  padding: 4px 8px;
+  border: 1px solid var(--umma-brand-line);
+  border-radius: 10px;
+  background: white;
+  cursor: pointer;
+}
+
+.storefront-combo-choice:has(input:checked) {
+  border-color: var(--umma-brand-primary);
+  background: var(--umma-brand-canvas);
+}
+
+.storefront-combo-choice:has(input:disabled) {
+  color: var(--umma-brand-muted, #5d7374);
+  cursor: default;
+}
+
+.storefront-combo-choice input {
+  order: 1;
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  margin-inline-start: auto;
+  accent-color: var(--umma-brand-primary);
+}
+
+.storefront-combo-configurator [data-combo-price] {
+  display: grid;
+  gap: 6px;
+}
+
+.storefront-combo-configurator [data-combo-price] > strong {
+  font-size: 1.25rem;
+  color: var(--umma-brand-ink);
+}
+
+.storefront-combo-configurator .storefront-combo-extras > summary {
+  min-height: 32px;
+  border-radius: 8px;
+}
+
+.storefront-combo-configurator .storefront-combo-repeatable {
+  padding: 8px;
+  border: 1px solid var(--umma-brand-line);
+  border-radius: 12px;
+  background: white;
+}
+
+.storefront-combo-configurator .storefront-combo-extra-label {
+  flex: 1 1 145px;
+}
+
+.storefront-combo-extra-caption {
+  display: grid;
+  gap: 3px;
+  color: var(--umma-brand-ink);
+  font-size: .9rem;
+  line-height: 1.3;
+}
+
+.storefront-combo-extra-caption strong {
+  color: var(--umma-brand-text);
+}
+
+.storefront-combo-configurator .storefront-combo-stepper {
+  margin-inline-start: auto;
+}
+
+.storefront-combo-configurator [data-combo-price]:empty {
+  display: none;
+}
+
+.storefront-combo-configurator [data-combo-submit]:disabled {
+  opacity: .55;
+}
+
+
+.cafe-dish-sheet .storefront-combo-stepper button,
+.cafe-dish-sheet .storefront-combo-configurator [data-combo-submit] {
+  border-radius: 999px;
+}
+
+.cafe-dish-sheet .storefront-combo-stepper button {
+  padding: 0;
+}

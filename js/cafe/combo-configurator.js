@@ -5,6 +5,18 @@
   const hasStock = option => Number(option.availablePortions) >= Number(option.portions);
   let nextRadioScope = 0;
 
+  function menuConfiguration(config, selection) {
+    const variants = config.groups.filter(group => ["drink", "sauce"].includes(group.kind)).flatMap(group => group.options);
+    const variantIds = new Set(variants.map(option => option.productId));
+    return {...config, extras:config.extras.filter(extra =>
+      selection?.extras[extra.id] || variantIds.has(extra.productId) || config.fixed.some(option =>
+        option.productId === extra.productId && (
+          option.unit === "pcs" || option.pieceCount || (option.unit === extra.unit && option.amount === extra.amount)
+        )
+      )
+    )};
+  }
+
   function defaults(config) {
     return {
       choices:Object.fromEntries(config.groups.map(group => {
@@ -12,6 +24,19 @@
         return [group.id, (preferred || group.options.find(hasStock) || group.options[0]).id];
       })),
       extras:{},
+    };
+  }
+
+  function restoreSelection(config, previous) {
+    const standard = defaults(config);
+    if (!previous) return standard;
+    return {
+      choices:Object.fromEntries(config.groups.map(group => {
+        const selected = previous.choices[group.id];
+        return [group.id, group.options.some(option => option.id === selected) ? selected : standard.choices[group.id]];
+      })),
+      extras:Object.fromEntries(config.extras.filter(option => previous.extras[option.id])
+        .map(option => [option.id, previous.extras[option.id]])),
     };
   }
 
@@ -242,5 +267,5 @@
     return ()=>draft;
   }
 
-  window.ummaCafeCombo = {defaults, quote, lineKey, label, summary, mount, eggLineKey, eggServing, mountEggExtras};
+  window.ummaCafeCombo = {defaults, menuConfiguration, restoreSelection, quote, lineKey, label, summary, mount, eggLineKey, eggServing, mountEggExtras};
 })();

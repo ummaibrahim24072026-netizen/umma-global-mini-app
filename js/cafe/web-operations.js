@@ -180,33 +180,36 @@ function renderCounterCategories(groups){
     button.setAttribute('aria-pressed',String(button.dataset.posCategory===counterCategory));
   }
 }
-function renderCounterProduct(p, eggVariant){
-  const photo=window.ummaCafeProductPhoto?.(p);
-  const description=p.description_ru||p.description_en||p.description_vi;
-  const details=[description,p.ingredients_ru].filter(Boolean).join('\n');
-  const name=counterProductName(p);
-  const volume=p.weight_unit==='ml'&&Number(p.weight_value)>0 ? p.weight_value+' мл' : '';
-  const itemLabel=volume ? name+', '+volume : name;
-  return '<article class="pos-product" data-pos-product="'+esc(p.id)+'">'+
+const counterPortion=product=>{
+  const unit=({ml:'мл',l:'л',g:'г',kg:'кг',pcs:'шт.'})[product.weight_unit]||'г';
+  const value=Number(product.weight_value)||Number(product.weight_g);
+  return value>0 ? (unit==='г'?'≈ ':'')+new Intl.NumberFormat('ru').format(value)+' '+unit : '';
+};
+const counterMenuMoney=new Intl.NumberFormat('ru',{style:'currency',currency:'VND',maximumFractionDigits:0});
+const counterPhoto=product=>window.ummaCafeProductPhoto?.(product)||'';
+const counterDescription=product=>[product.description_ru||product.description_en||product.description_vi,
+  product.ingredients_ru].filter(Boolean).join('\n');
+const posPreorderButton=product=>hasPlannedBatch(product)?
+  '<button type="button" class="plain-btn" data-pos-preorder="'+esc(product.id)+'"'+
+  (product.plannedAvailable<=0?' disabled':'')+' aria-label="Предзаказ: '+esc(counterProductName(product))+'">Предзаказ</button>':'';
+
+function renderCounterProduct(product, eggVariant){
+  const {id,price_vnd,available,comboConfiguration}=product;
+  const photo=counterPhoto(product), name=counterProductName(product), portion=counterPortion(product);
+  const configures=Boolean(comboConfiguration||eggVariant);
+  return '<article class="pos-product" data-pos-product="'+esc(id)+'">'+
     '<span class="pos-product-media">'+
     (photo?'<img src="'+esc(photo)+'" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">':'')+
     '<span class="pos-product-no-photo">Фото пока нет</span></span>'+
-    '<strong>'+esc(name)+'</strong>'+
-    (volume?'<small class="pos-product-volume">'+esc(volume)+'</small>':'')+
-    (details?'<details class="pos-product-description"><summary>Состав и описание</summary><p>'+esc(details)+'</p></details>':'')+
-    stockLabel(p)+(hasPlannedBatch(p)?
-      '<button type="button" class="plain-btn" data-pos-preorder="'+esc(p.id)+'"'+(p.plannedAvailable<=0?' disabled':'')+
-      ' aria-label="Предзаказ: '+esc(itemLabel)+'">Предзаказ</button>':'')+
-    '<div class="pos-product-bottom"><b>'+money(p.price_vnd)+'</b>'+
-    '<div class="pos-product-quantity"><button type="button" data-pos-remove="'+esc(p.id)+'" aria-label="Убрать '+esc(itemLabel)+'" hidden>−</button>'+
-    '<b data-pos-count hidden></b><button type="button" class="primary pos-product-add" data-pos-add="'+esc(p.id)+'"'+(p.available<=0&&!p.comboConfiguration?' disabled':'')+
-    (eggVariant?' data-pos-egg':'')+
-    ' aria-label="Добавить '+esc(itemLabel)+'">+</button></div></div>'+
-    (eggVariant?'<button type="button" class="plain-btn pos-egg-extra" data-pos-egg data-pos-add="'+esc(eggVariant.id)+'"'+
-      (p.eggUnitsPerPortion?' data-pos-egg-config="'+esc(p.id)+'" aria-haspopup="dialog"':'')+
-      (eggVariant.available<=0?' disabled':'')+'>'+
-      (p.eggUnitsPerPortion?'Добавить яйца · +'+money(10000):'С доп. яйцом · '+money(eggVariant.price_vnd))+'</button>':'')+
-    '</article>';
+    '<h3><button type="button" class="pos-product-title" data-pos-open aria-haspopup="dialog">'+esc(name)+'</button></h3>'+
+    (portion?'<small class="pos-product-volume">'+esc(portion)+'</small>':'')+
+    stockLabel(product)+posPreorderButton(product)+
+    '<div class="pos-product-bottom"><b>'+counterMenuMoney.format(price_vnd)+'</b>'+
+    '<div class="pos-product-quantity"><button type="button" data-pos-remove="'+esc(id)+'" aria-label="Убрать '+esc(name)+'" hidden>−</button>'+
+    '<b data-pos-count hidden></b><button type="button" class="primary pos-product-add" data-pos-add="'+esc(id)+'"'+
+    (available<=0&&!comboConfiguration?' disabled':'')+
+    (configures?' aria-haspopup="dialog"':'')+(eggVariant?' data-pos-egg':'')+
+    ' aria-label="Добавить '+esc(name)+'">+</button></div></div></article>';
 }
 function menu(){
   const query=$('posSearch').value.trim().toLocaleLowerCase();
@@ -239,11 +242,7 @@ function menu(){
   }
   const markup=sections.join('')||(query?'<p>По этому запросу ничего нет.</p>':'<p>Сейчас нет блюд, доступных для продажи.</p>');
   if(markup!==lastMenuMarkup){
-    const expanded=new Set(Array.from($('posProducts').querySelectorAll('details[open]'),node=>node.closest('[data-pos-product]').dataset.posProduct));
     $('posProducts').innerHTML=markup;
-    for(const card of $('posProducts').querySelectorAll('[data-pos-product]')){
-     if(expanded.has(card.dataset.posProduct)&&card.querySelector('details'))card.querySelector('details').open=true;
-    }
     lastMenuMarkup=markup;
     renderProductCounts();
     if(variants.size)updateEggButtons(new Map(listed.map(product=>[product.id,product])));
@@ -424,14 +423,10 @@ function eggsRemaining(product){
  return (product?.eggStockAvailable||0)-used;
 }
 function updateEggButtons(currentProducts){
- posEggChoice?.sync();
+ posDishSync?.(currentProducts);
  for(const button of $('posProducts').querySelectorAll('[data-pos-egg]')){
   const id=button.dataset.posAdd;
-  const product=currentProducts.get(id);
-  const canAdd=button.dataset.posEggConfig
-   ? Boolean(product)&&eggsRemaining(product)>=product.eggUnitsPerPortion
-   : (cart.get(id)?.quantity||0)<Math.min(99,readyLimit(product,currentProducts));
-  button.disabled=busy||!canAdd;
+  button.disabled=busy||(cart.get(id)?.quantity||0)>=Math.min(99,readyLimit(currentProducts.get(id),currentProducts));
  }
 }
 function renderProductCounts(){
@@ -1144,92 +1139,125 @@ function changeQuantity(id,delta,plannedProductId,eggConfiguration){
  renderCart();
 }
 function posComboView(action){
- return {name:option=>option.name_ru||option.name_en||option.name_vi,
+ return {name:counterProductName,
   number:value=>new Intl.NumberFormat('ru',{maximumFractionDigits:3}).format(value),
-  t:(text,params={})=>text.replace('{amount}',params.amount||''),escape:esc,money,action};
+  t:(text,params={})=>text.replace('{amount}',params.amount||''),escape:esc,money:counterMenuMoney.format,action,customer:true,
+  photo:option=>option.photoUrl?counterPhoto({image_url:option.photoUrl}):
+   option.portions===1&&!option.hidePhoto?counterPhoto(products.find(product=>product.id===option.productId)||{}):''};
 }
-let posEggChoice;
-const eggDialog=$('posEggDialog');
-eggDialog.addEventListener('close',()=>{posEggChoice=null;});
-function configurePosEggs(product){
- if(busy||eggDialog.open)return;
- const helpers=window.ummaCafeCombo;
- const submit=$('posEggSubmit');
- let base;
- $('posEggTitle').textContent=counterProductName(product);
- posEggChoice=helpers.mountEggExtras($('posEggOptions'),'Дополнительное яйцо',10000,posComboView(),{count:1},()=>{
-  base=available().find(item=>item.id===product.id);
-  const max=Math.max(0,eggsRemaining(base)-(base?.eggUnitsPerPortion||3));
-  return {max,locked:busy};
- },(extras,_max,locked)=>{
-  submit.textContent='В корзину · '+money((base?.price_vnd||0)+extras*10000);
-  submit.disabled=locked||!base||eggsRemaining(base)<base.eggUnitsPerPortion+extras;
- });
- submit.onclick=()=>{
-  const serving=helpers.eggServing(base,posEggChoice.read().count);
-  const before=cart.get(serving.id)?.quantity||0;
-  changeQuantity(serving.id,1,null,serving.eggExtraCount?serving:null);
-  if((cart.get(serving.id)?.quantity||0)>before)eggDialog.close();
- };
- eggDialog.showModal();
-}
-function editPosCombo(product,oldId){
- if(busy)return;
+const posComboDrafts=new Map();
+let posDishSync;
+const posDishDialog=$('posDishDialog');
+const posDishBody=$('posDishBody');
+posDishDialog.addEventListener('close',()=>{if(!posDishDialog.open)posDishSync=null;});
+function showPosDish(product,oldId){
+ if(busy||posDishDialog.open)return;
  const combo=window.ummaCafeCombo;
+ const currentProducts=new Map(available().map(item=>[item.id,item]));
  const productId=product.productId||product.id;
- const base=available().find(item=>item.id===productId);
- if(!base?.comboConfiguration)return;
- const dialog=document.createElement('dialog');
- const title=document.createElement('h2');
- title.textContent=base.name_ru||base.name_en||base.name_vi;
- const close=document.createElement('button');
- close.className='plain-btn';
- close.type='button';
- close.textContent='Закрыть';
- close.onclick=()=>dialog.close();
- const fields=document.createElement('div');
- dialog.append(title,close,fields);
- document.body.append(dialog);
- dialog.addEventListener('close',()=>dialog.remove(),{once:true});
- combo.mount(fields,base.comboConfiguration,product.comboSelection||combo.defaults(base.comboConfiguration),
-   posComboView(oldId?'Сохранить':null),(selection,price)=>{
-   const id=combo.lineKey(productId,selection);
-   const quantity=(oldId===id?0:cart.get(id)?.quantity||0)+(oldId?cart.get(oldId)?.quantity||0:1);
-   if(busy||!quantity||quantity>price.available){
-     fields.querySelector('[data-combo-price]').textContent='Проверьте наличие компонентов.';
+ const base=currentProducts.get(productId);
+ if(!base)return;
+ const eggVariant=[...currentProducts.values()].find(item=>item.variantOf===productId);
+ const photo=counterPhoto(base), portion=counterPortion(base), description=counterDescription(base);
+ $('posDishTitle').textContent=counterProductName(base);
+ posDishBody.innerHTML=(photo?'<img class="dish-detail-photo" src="'+esc(photo)+'" alt="">':'')+
+  (base.comboConfiguration?'':'<div class="dish-detail-facts"><strong>'+counterMenuMoney.format(base.price_vnd)+'</strong>'+
+   (portion?'<span>'+esc(portion)+'</span>':'')+'</div>')+
+  (description?'<p class="dish-detail-description">'+esc(description)+'</p>':'')+
+  '<div class="dish-detail-order">'+(base.comboConfiguration?
+   '<div class="storefront-combo-configurator"></div>':
+   stockLabel(base)+(eggVariant?'<div id="posEggOptions"></div>':'')+
+   '<button type="button" class="cafe-add" data-pos-dish-submit>В корзину</button>'+posPreorderButton(base))+'</div>';
+ posDishSync=null;
+ if(base.comboConfiguration){
+  const fields=posDishBody.querySelector('.storefront-combo-configurator');
+  const draftKey=locationId()+':'+productId;
+  const previous=product.comboSelection||posComboDrafts.get(draftKey);
+  const config=combo.menuConfiguration(base.comboConfiguration,previous);
+  const view=posComboView(oldId?'Сохранить':null);
+  if(!oldId)view.onSelection=draft=>posComboDrafts.set(draftKey,draft);
+  combo.mount(fields,config,combo.restoreSelection(config,previous),view,(selection,displayPrice)=>{
+    const latest=available().find(item=>item.id===productId);
+    const price=combo.quote(latest?.comboConfiguration,selection);
+    const id=combo.lineKey(productId,selection);
+    const quantity=(oldId===id?0:cart.get(id)?.quantity||0)+(oldId?cart.get(oldId)?.quantity||0:1);
+    if(busy||!price||!quantity||quantity>price.available||price.price_vnd!==displayPrice.price_vnd){
+     fields.querySelector('[data-combo-price]').textContent='Проверьте цену и наличие компонентов. Откройте комбо заново.';
      return;
-   }
-   if(oldId)cart.delete(oldId);
-   if(!cart.size&&payOrder)showPayment(null);
-   cart.set(id,{product:{...base,...price,productId,comboSelection:selection},quantity});
-   dialog.close();
-   renderCart();
- });
- dialog.showModal();
+    }
+    if(oldId)cart.delete(oldId);
+    if(!cart.size&&payOrder)showPayment(null);
+    cart.set(id,{product:{...latest,...price,productId,comboSelection:selection},quantity});
+    posDishDialog.close();
+    renderCart();
+   });
+ }else{
+  const submit=posDishBody.querySelector('[data-pos-dish-submit]');
+  const price=posDishBody.querySelector('.dish-detail-facts strong');
+  let serving=base, latestProducts=currentProducts;
+  const sync=choice=>{
+   serving=choice;
+   const total=counterMenuMoney.format(choice?.price_vnd??0);
+   price.textContent=total;
+   submit.textContent='В корзину · '+total;
+   submit.disabled=busy||!choice||(cart.get(choice.id)?.quantity||0)>=Math.min(99,readyLimit(choice,latestProducts));
+  };
+  if(eggVariant){
+   const eggs=combo.mountEggExtras($('posEggOptions'),'Дополнительное яйцо',eggVariant.price_vnd-base.price_vnd,
+    posComboView(),null,()=>{
+     const current=latestProducts.get(productId);
+     const extra=latestProducts.get(eggVariant.id);
+     const max=!current||!extra?0:current.eggUnitsPerPortion?
+      Math.max(0,eggsRemaining(current)-current.eggUnitsPerPortion):
+      Number((cart.get(extra.id)?.quantity||0)<readyLimit(extra,latestProducts));
+     return {max,locked:busy};
+    },extras=>{
+     const current=latestProducts.get(productId);
+     sync(extras&&current?.eggUnitsPerPortion?combo.eggServing(current,extras):
+      latestProducts.get(extras?eggVariant.id:productId));
+    });
+   posDishSync=items=>{latestProducts=items;eggs.sync();};
+  }else{
+   posDishSync=items=>{latestProducts=items;sync(items.get(productId));};
+   sync(base);
+  }
+  submit.onclick=()=>{
+   if(!serving)return;
+   const {id,eggExtraCount}=serving;
+   const before=cart.get(id)?.quantity||0;
+   changeQuantity(id,1,null,eggExtraCount?serving:null);
+   if((cart.get(id)?.quantity||0)>before)posDishDialog.close();
+  };
+ }
+ posDishDialog.showModal();
 }
-$('posProducts').onclick=event=>{
- const button=event.target.closest('[data-pos-add],[data-pos-remove],[data-pos-preorder]');
+function addPosPreorder(id){
+ changeQuantity(plannedLineId(id),1,id);
+}
+posDishBody.addEventListener('click',event=>{
+ const button=event.target.closest('[data-pos-preorder]');
  if(!button)return;
- if(button.dataset.posPreorder){
-  const id=button.dataset.posPreorder;
-  changeQuantity(plannedLineId(id),1,id);
-  return;
- }
- const products=available();
- if(button.dataset.posEggConfig){
-  const base=products.find(item=>item.id===button.dataset.posEggConfig);
-  if(base)configurePosEggs(base);
-  return;
- }
- const product=products.find(item=>item.id===button.dataset.posAdd);
- if(product?.comboConfiguration)editPosCombo(product);
- else changeQuantity(button.dataset.posAdd||button.dataset.posRemove,button.dataset.posAdd?1:-1);
+ const id=button.dataset.posPreorder;
+ const before=cart.get(plannedLineId(id))?.quantity||0;
+ addPosPreorder(id);
+ if((cart.get(plannedLineId(id))?.quantity||0)>before)posDishDialog.close();
+});
+$('posProducts').onclick=event=>{
+ const card=event.target.closest('[data-pos-product]');
+ if(!card)return;
+ const button=event.target.closest('button');
+ if(button?.dataset.posPreorder)return addPosPreorder(button.dataset.posPreorder);
+ if(button?.dataset.posRemove)return changeQuantity(button.dataset.posRemove,-1);
+ const product=available().find(item=>item.id===card.dataset.posProduct);
+ if(!product)return;
+ if(button?.dataset.posAdd&&!button.hasAttribute('aria-haspopup'))changeQuantity(product.id,1);
+ else showPosDish(product);
 };
 $('posCart').onclick=event=>{
  const edit=event.target.closest('[data-pos-combo-edit]');
  if(edit){
    const line=cart.get(edit.dataset.posComboEdit);
-   if(line)editPosCombo(line.product,edit.dataset.posComboEdit);
+   if(line)showPosDish(line.product,edit.dataset.posComboEdit);
    return;
  }
  const button=event.target.closest('[data-pos-delta]');

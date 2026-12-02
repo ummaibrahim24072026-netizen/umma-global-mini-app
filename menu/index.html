@@ -505,7 +505,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   .public-cafe-menu #checkout #success[data-cash-pending="true"] #paymentState:before{flex-basis:36px;width:36px;height:36px}
   .public-cafe-menu #checkout #success[data-cash-pending="true"] #receiptHint{margin-left:45px!important}
 }
-</style><script defer src="js/core/screen-awake.js?v=profile-screen-1"></script><link rel="stylesheet" href="css/interface-polish.css?v=palette-1"><link rel="stylesheet" href="css/cafe-connect.css?v=direct-messages-1"><link rel="stylesheet" href="css/connect-video-circles.css?v=palette-1"><script defer src="js/core/pwa-registration.js?v=1"></script><link rel="stylesheet" href="css/customer-cafe.css?v=direct-messages-1"><link rel="stylesheet" href="css/connect-calls.css?v=call-stability-1"><link rel="stylesheet" href="css/delivery-chat.css?v=courier-web-alerts-1">
+</style><script defer src="js/core/screen-awake.js?v=profile-screen-1"></script><link rel="stylesheet" href="css/interface-polish.css?v=palette-1"><link rel="stylesheet" href="css/cafe-connect.css?v=direct-messages-1"><link rel="stylesheet" href="css/connect-video-circles.css?v=palette-1"><script defer src="js/core/pwa-registration.js?v=1"></script><link rel="stylesheet" href="css/customer-cafe.css?v=counter-parity-1"><link rel="stylesheet" href="css/connect-calls.css?v=call-stability-1"><link rel="stylesheet" href="css/delivery-chat.css?v=courier-web-alerts-1">
 <style id="umma-receipt-status-v49">
 /* Critical payment status styling: last in head to beat stale theme rules. */
 #checkout[data-stage="receipt"] .checkout-header {
@@ -557,7 +557,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 .public-cafe-menu :is(#menuHeading, .customer-heading h2[tabindex="-1"]):focus {
   outline: none;
 }
-</style><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/public-storefront.css?v=combo-controls-1"><link rel="stylesheet" href="css/cafe-extras.css?v=1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"></head><body class="public-cafe-menu">
+</style><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/public-storefront.css?v=counter-parity-1"><link rel="stylesheet" href="css/cafe-extras.css?v=counter-parity-1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"></head><body class="public-cafe-menu">
 <main id="cafePage">
 <header class="cafe-pinned-header" id="cafePinnedHeader">
 <div class="topbar">
@@ -730,12 +730,12 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
     <button type="submit" class="primary" data-i18n="Отправить запрос">Отправить запрос</button>
   </form>
 </dialog>
-<dialog id="dishDetails" closedby="closerequest" aria-labelledby="dishTitle">
-  <div class="checkout-header">
+<dialog id="dishDetails" class="cafe-dish-sheet" closedby="closerequest" aria-labelledby="dishTitle">
+  <div class="checkout-header cafe-dish-sheet-header">
     <div class="customer-heading"><img src="logo/assets/umma-icon-192.png" alt="" width="42" height="42"><div class="customer-heading-copy"><span class="customer-heading-brand">UMMA CAFE</span><h2 id="dishTitle"></h2></div></div>
     <form method="dialog"><button class="close" autofocus aria-label="Закрыть" data-i18n-label="Закрыть">×</button></form>
   </div>
-  <div class="checkout-body" id="dishDetailsBody"></div>
+  <div class="checkout-body cafe-dish-sheet-body" id="dishDetailsBody"></div>
 </dialog>
 <div class="dish-detail-scrim" aria-hidden="true"></div>
 <template id="customerHeadingTemplate"><div class="customer-heading"><img src="logo/assets/umma-icon-192.png" alt="" width="42" height="42"><div class="customer-heading-copy"><span class="customer-heading-brand">UMMA CAFE</span></div></div></template>
@@ -903,7 +903,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 <script src="js/vendor/qrcode-generator.js?v=1"></script>
 <script src="js/maps/delivery-zone.js"></script><script src="js/maps/umma-maps.js?v=5"></script><script src="js/vendor/libphonenumber-1.13.17.min.js"></script><script src="js/cafe/delivery-phone.js?v=1"></script><script src="js/cafe/public-menu-delivery.js?v=13"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script><script src="js/cafe/public-menu-nearby.js?v=6"></script><script src="js/cafe/data-epoch.js?v=2"></script><script src="js/cafe/order-alerts.js?v=messages-hub-1"></script><script src="js/cafe/order-inbox.js?v=direct-messages-1"></script><script src="js/cafe/public-menu-extras.js?v=combo-configurator-1"></script>
 <script src="js/cafe/product-photo.js?v=samsa-variants-1"></script>
-<script src="js/cafe/combo-configurator.js?v=combo-controls-1"></script>
+<script src="js/cafe/combo-configurator.js?v=counter-parity-1"></script>
 <script src="js/cafe/public-storefront.js?v=readable-catalog-1"></script>
 <script src="js/cafe/public-menu-avatar.js?v=4"></script>
 <script src="js/cafe/public-menu-profile-name.js?v=3"></script>
@@ -1007,18 +1007,6 @@ function comboPhoto(option){
  return product?safeImage(product):'';
 }
 function comboView(action){return {name,number:num,t,escape:esc,money,action,customer:true,photo:comboPhoto};}
-function customerComboConfiguration(config,selection){
- const variants=config.groups.filter(group=>['drink','sauce'].includes(group.kind)).flatMap(group=>group.options);
- const variantIds=new Set(variants.map(option=>option.productId));
- return {...config,extras:config.extras.filter(extra=>
-  selection?.extras[extra.id]||variantIds.has(extra.productId)||config.fixed.some(option=>
-   option.productId===extra.productId&&(
-    option.unit==='pcs'||option.pieceCount||(option.unit===extra.unit&&option.amount===extra.amount)
-   )
-  )
- )};
-}
-
 function readCartDraft(){
  try{
   const rows=JSON.parse(sessionStorage.getItem(cartStorageKey)||'[]');
@@ -1376,7 +1364,7 @@ function showDish(p, focusSelector, replacedProductId=null, currentSelection=nul
     const selection=currentSelection||p.comboSelection||configurable.defaults(p.comboConfiguration);
     const replacing=replacedProductId&&qty(replacedProductId)>0;
     const action=p.comboSelection?'Сохранить':replacing?'Заменить блюдо на комбо':null;
-    const config=customerComboConfiguration(p.comboConfiguration,selection);
+    const config=configurable.menuConfiguration(p.comboConfiguration,selection);
     readComboSelection=configurable.mount($('comboConfigurator'),config,selection,comboView(action),
       (draft,price)=>{
         if(saveComboSelection(p,draft,price,replacing?replacedProductId:null,$('comboConfigurator')))$('dishDetails').close();
@@ -1619,13 +1607,8 @@ function mountInlineCombos(combos){
    inlineComboId=product.id;
    if(container.firstChild)return;
    const previous=inlineComboSelections.get(product.id);
-   const config=customerComboConfiguration(product.comboConfiguration,previous);
-   const defaults=configurable.defaults(config);
-   const selection=previous ? {
-    choices:Object.fromEntries(config.groups.map(group=>[group.id,
-      group.options.some(option=>option.id===previous.choices[group.id])?previous.choices[group.id]:defaults.choices[group.id]])),
-    extras:Object.fromEntries(config.extras.filter(option=>previous.extras[option.id]).map(option=>[option.id,previous.extras[option.id]]))
-   } : defaults;
+   const config=configurable.menuConfiguration(product.comboConfiguration,previous);
+   const selection=configurable.restoreSelection(config,previous);
    configurable.mount(container,config,selection,{
     ...comboView('Оформить'),inline:true,extrasOpen:inlineComboExtrasOpen.get(product.id),
     onSelection:draft=>inlineComboSelections.set(product.id,draft)
