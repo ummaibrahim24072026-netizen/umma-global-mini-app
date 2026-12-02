@@ -1835,6 +1835,7 @@ function tab(name, cafeId, orderFilter){
  $('posCartJump').hidden=name!=='pos'||!cart.size;
  document.querySelector('.web-account-menu')?.removeAttribute('open');
  $('webPos').hidden=name!=='pos';$('webAdmin').hidden=name!=='admin';
+ $('webIngredients').hidden=name!=='stock';
  if($('webMessages').parentElement===$('counterMessagesHost')) $('webPos').before($('webMessages'));
  $('webMessages').hidden=name!=='messages';
  $('webCashViews').hidden=name!=='cashOrders';
@@ -1993,7 +1994,6 @@ const hasKitchen=owner||roles.some(a=>['kitchen','manager'].includes(a.staff_rol
 const hasOrderDesk=owner||sell||roles.some(a=>['manager','cashier','waiter'].includes(a.staff_role));
 const stockLocations=me.locations.filter(l=>owner||roles.some(a=>a.location_id===l.id&&['kitchen','manager'].includes(a.staff_role)));
 hasCombinedRole=!owner&&roles.some(a=>isCombinedRole(a)&&stockLocations.some(l=>l.id===a.location_id));
-$('webStockLink').hidden=requested==='stock'||!stockLocations.length;
 $('webOwnerManagerLink').hidden=requested==='owner-manager'||!stockLocations.length;
 if(requested==='owner-manager'){
  window.ummaCounterFullscreen?.leave();
@@ -2005,18 +2005,12 @@ if(requested==='owner-manager'){
  document.dispatchEvent(new Event('umma:owner-manager-open'));
  return;
 }
-if(requested==='stock'){
- window.ummaCounterFullscreen?.leave();
- currentTab='stock';
- document.body.dataset.workspace='stock';
- $('webWorkspace').hidden=true;
- $('webIngredients').hidden=!stockLocations.length;
- $('webStockDenied').hidden=!!stockLocations.length;
- if(stockLocations.length)document.dispatchEvent(new CustomEvent('umma:ingredient-stock-open',{detail:stockLocations}));
+if(requested==='stock'&&!stockLocations.length){
+ $('webStockDenied').hidden=false;
  return;
 }
 $('webWorkspace').hidden=false;
-for(const [name,allowed]of [['overview',!!managerLocations.length],['pos',sell],['kitchen',hasKitchen],['portions',!!stockLocations.length],['orders',hasOrderDesk],['courier',courier],['admin',!!managerLocations.length],['messages',canMessage]])document.querySelector('[data-web-tab="'+name+'"]').hidden=!allowed;
+for(const [name,allowed]of [['overview',!!managerLocations.length],['pos',sell],['kitchen',hasKitchen],['portions',!!stockLocations.length],['stock',!!stockLocations.length],['orders',hasOrderDesk],['courier',courier],['admin',!!managerLocations.length],['messages',canMessage]])document.querySelector('[data-web-tab="'+name+'"]').hidden=!allowed;
 const options=(sell&& !owner?me.locations.filter(l=>roles.some(a=>a.location_id===l.id&&['cashier','manager','kitchen'].includes(a.staff_role)&&a.can_accept_payments)):me.locations).map(l=>'<option value="'+esc(l.id)+'">'+esc(l.name)+'</option>').join('');$('posLocation').innerHTML=options;$('webStaffLocation').innerHTML=me.locations.map(l=>'<option value="'+esc(l.id)+'">'+esc(l.name)+'</option>').join('');
 $('counterCafeLabel').hidden=$('posLocation').options.length<2;
 if(sell)showPair(screen());
@@ -2025,11 +2019,13 @@ $('counterExit').textContent=hasCombinedRole?'Кухня':'К работе ка�
 $('webInvitePanel').hidden=!owner;
 $('webStaffDescription').textContent=owner?'Управляйте ролями и доступом сотрудников к рабочему кабинету.':'Сотрудники, назначенные в ваши кафе.';
 document.body.classList.toggle('work-owner',owner);
+document.body.classList.toggle('work-management',!!managerLocations.length);
 document.body.classList.toggle('work-counter-alerts',owner||roles.some(a=>['kitchen','manager'].includes(a.staff_role)&&a.can_accept_payments));
 document.body.classList.toggle('work-waiter',roles.some(a=>a.staff_role==='waiter')&&!owner&&!managerLocations.length);
 document.body.classList.toggle('work-cash-access', sell||!!managerLocations.length||roles.some(a=>a.staff_role==='waiter'&&a.can_accept_payments));
 document.dispatchEvent(new CustomEvent('umma:staff-ready',{detail:me}));
-tab(canMessage&&requested==='messages'?'messages':requested==='portions'&&stockLocations.length?'portions':requested==='counter'&&sell?'pos':managerLocations.length?'overview':hasCombinedRole?'workModes':sell?'pos':hasKitchen?'kitchen':kitchen?'orders':'courier');
+document.dispatchEvent(new CustomEvent('umma:ingredient-stock-configure',{detail:stockLocations}));
+tab(requested==='stock'?'stock':canMessage&&requested==='messages'?'messages':requested==='portions'&&stockLocations.length?'portions':requested==='counter'&&sell?'pos':managerLocations.length?'overview':hasCombinedRole?'workModes':sell?'pos':hasKitchen?'kitchen':kitchen?'orders':'courier');
 if(sell){
  try{
   const r=await fetch(base+'cafe-menu',{signal:AbortSignal.timeout(15000)}),d=await r.json();

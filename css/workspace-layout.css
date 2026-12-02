@@ -245,3 +245,31 @@ body.web-work-app{height:auto;min-height:100dvh;overflow:visible;position:relati
 .web-work-app .kitchen-order-items li{align-items:center}
 
 .pos-stock-info{display:grid;gap:5px;font-size:13px;line-height:1.5}.pos-stock-ready{color:#075e65;font-weight:700}.pos-stock-plan{color:#775516}.pos-product-add:disabled{opacity:.4;cursor:default}
+
+.web-work-app #webIngredients .ingredient-intro{margin:0 0 18px;color:var(--work-muted)}
+.web-work-app .ingredient-stock-tools{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+.web-work-app .ingredient-stock-tools label{display:grid;margin:0}
+.web-work-app .ingredient-stock-tools label:first-child{flex:1 1 250px}
+.web-work-app .ingredient-purchases{margin:16px 0;padding:0 16px;border:1px solid var(--work-line);border-radius:12px;background:white}
+.web-work-app .ingredient-purchases summary{padding-block:12px;cursor:pointer;font-weight:750}
+.web-work-app .ingredient-purchases[open]{padding-bottom:16px}
+.web-work-app .ingredient-purchases h2{margin-top:20px}
+.web-work-app #ingredientNotice:empty{display:none}
+.web-work-app #ingredientStockStatus{color:var(--work-muted)}
+.web-work-app #ingredientStock{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:12px}
+.web-work-app #ingredientStock article{margin:0}
+.web-work-app .ingredient-figures{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0 0}
+.web-work-app .ingredient-figures dt{font-size:13px;color:var(--work-muted)}
+.web-work-app .ingredient-figures dd{margin:4px 0 0;font-weight:750}
+
+@media(min-width:651px){
+ .web-work-app.work-management:has(#webMainNav:not([hidden])){padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+ .web-work-app.work-management #webMainNav{position:fixed;inset:auto 0 0;z-index:40;justify-content:center;border-top:1px solid var(--work-line);border-bottom:0;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+ .web-work-app.work-management #webMainNav button{gap:4px;padding-inline:4px}
+}
+@media(max-width:650px){
+ .web-work-app.work-management #webMainNav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+ .web-work-app.work-management #webMainNav button{flex-direction:column;gap:2px;min-height:44px;padding:3px;font-size:11px}
+ .web-work-app.work-management:has(#webMainNav:not([hidden])){--work-bottom-nav:calc(110px + env(safe-area-inset-bottom,0px))}
+ .web-work-app.work-management #webMainNav:has(button:nth-child(9 of :not([hidden]))){grid-template-columns:repeat(5,minmax(0,1fr))}
+}

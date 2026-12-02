@@ -15,7 +15,7 @@ for(const role of ['kitchen','cashier','kitchen_cashier']){
  }
  else if(b.action==='stockList')out={ok:true,products:[{id:'bread',name:'Лепёшка',quantity:2,reserved:0,available:2,confirmed:true,state:'ready'}]};
  else if(b.staffOrder)out={ok:true,order:{id:'order',orderNumber:25,totalVnd:25000}};
- else if(b.action==='ingredientList')out={ok:true,stock:[{id:'raw',name:'Мука',unit:'kg',quantity:qty,averageCostVnd:20000}],purchases:qty?[{id:'receipt',date:b.date,note:'QA store',totalVnd:40000,items:[{name:'Мука',unit:'kg',quantity:2,unitCostVnd:20000,totalVnd:40000}]}]:[],dayTotalVnd:qty?40000:0};
+ else if(b.action==='ingredientList')out={ok:true,stock:[{id:'raw',name:'Мука',unit:'kg',quantity:qty,averageCostVnd:20000,lastPurchaseCostVnd:21000},{id:'yeast',name:'Дрожжи',unit:'kg',quantity:0}],purchases:qty?[{id:'receipt',date:b.date,note:'QA store',totalVnd:40000,items:[{name:'Мука',unit:'kg',quantity:2,unitCostVnd:20000,totalVnd:40000}]}]:[],dayTotalVnd:qty?40000:0};
  else if(b.action==='ingredientReceive'){if(!receipts.has(b.requestKey)){qty+=b.items[0].quantity;receipts.set(b.requestKey,{ok:true,subtotalVnd:40000});}if(lost){lost=false;throw Error('Lost response after commit');}out=receipts.get(b.requestKey);}
  return new Response(JSON.stringify(out));};
  async function openWorkspace(path,token='a'){
@@ -156,8 +156,9 @@ for(const role of ['kitchen','cashier','kitchen_cashier']){
   assert.equal(card('pickup'),null,'a server refresh does not bring back a ready order');
  }
  assert.equal(d.getElementById('webIngredients').hidden,true);
- assert.equal(d.getElementById('webStockLink').hidden,role==='cashier');
- assert.equal(d.getElementById('webStockLink').getAttribute('href'),'staff.html?work=stock');
+ const stockTab=d.querySelector('#webMainNav [data-web-tab=stock]');
+ assert.equal(stockTab.hidden,role==='cashier');
+ assert.equal(d.querySelector('#webMainHeader a[href*="work=stock"]'),null);
  assert.equal(requests.some(b=>b.action==='ingredientList'),false);
  if(role==='kitchen_cashier'){
   const tones=[],speech=[],gains=[];
@@ -332,10 +333,31 @@ for(const role of ['kitchen','cashier','kitchen_cashier']){
  }
  staff.window.close();
  const dom=await openWorkspace('staff.html?work=stock'),w=dom.window,d=w.document;
- assert.equal(d.getElementById('webWorkspace').hidden,true);
+ assert.equal(d.getElementById('webWorkspace').hidden,role==='cashier');
  assert.equal(d.getElementById('webIngredients').hidden,role==='cashier');
  assert.equal(d.getElementById('webStockDenied').hidden,role!=='cashier');
  assert.equal(requests.some(b=>b.action==='ingredientList'),role!=='cashier');
+ if(assigned==='kitchen'){
+  const stock=d.getElementById('ingredientStock');
+  const search=d.getElementById('ingredientSearch');
+  const find=value=>{search.value=value;search.dispatchEvent(new w.Event('input'));};
+  assert.equal(d.querySelector('#webMainNav [data-web-tab=stock]').getAttribute('aria-current'),'true');
+  assert.match(stock.textContent,/Мука.*Закупочная цена.*21[. ]000/);
+  find('ДРОЖ');
+  assert.match(stock.textContent,/Дрожжи.*0 кг.*Нет цены/);
+  assert.doesNotMatch(stock.textContent,/Мука/);
+  find('несуществующая позиция');
+  assert.match(d.getElementById('ingredientStockStatus').textContent,/Товары не найдены/);
+  find('Мука');
+  d.querySelector('[data-web-tab=portions]').click();
+  assert.equal(d.getElementById('webIngredients').hidden,true);
+  assert.equal(d.getElementById('readyStockPanel').hidden,false);
+  d.querySelector('[data-web-tab=stock]').click();
+  assert.equal(d.getElementById('webIngredients').hidden,false);
+  assert.equal(d.getElementById('readyStockPanel').hidden,true);
+  assert.equal(search.value,'Мука');
+  await tick();
+ }
  if(assigned==='kitchen'){const set=(field,v)=>{const input=d.querySelector('[data-ingredient='+field+']');input.value=v;input.dispatchEvent(new w.Event('input',{bubbles:true}));};set('name','Мука');set('quantity','2');set('unitCostVnd','20000');d.getElementById('ingredientSupplier').value='QA store';const submit=()=>d.getElementById('ingredientForm').dispatchEvent(new w.Event('submit',{cancelable:true}));submit();await tick();assert.match(d.getElementById('ingredientNotice').textContent,/не продублируется/);assert.equal(d.getElementById('ingredientFields').disabled,true);submit();await tick();await tick();const calls=requests.filter(b=>b.action==='ingredientReceive');assert.equal(calls[0].requestKey,calls[1].requestKey);assert.equal(qty,2);assert.equal(d.getElementById('ingredientFields').disabled,false);assert.match(d.getElementById('ingredientHistory').textContent,/Мука/);assert.match(d.getElementById('ingredientDayTotal').textContent,/40/);
  if(role==='kitchen_cashier'){d.querySelectorAll('input').forEach(i=>i.setAttribute('value',i.value));mkdirSync('preview-dist',{recursive:true});writeFileSync('preview-dist/ingredients.html',dom.serialize());cpSync('css','preview-dist/css',{recursive:true});cpSync('logo','preview-dist/logo',{recursive:true});}
  }
