@@ -116,6 +116,11 @@ Deno.serve(async request => {
       if (!uuid.test(body.key || "") || body.confirmed!==true || !body.payload) throw new InputError("Подтвердите проведение документа");
       return json({ok:true,data:await rpc("post",{p_key:body.key,p_payload:body.payload})});
     }
+    if(body.action==="suppliers" || body.action==="supplier_save"){
+      if(body.action==="suppliers") return json({ok:true,data:await rpc("suppliers",{})});
+      if(!body.payload || !["contact","link","unlink","sent_manually"].includes(body.payload.kind)) throw new InputError("Проверьте данные поставщика");
+      return json({ok:true,data:await rpc("supplier_save",{p_payload:body.payload})});
+    }
     const bucket=db.storage.from("cafe-owner-invoices");
     if (body.action==="original") {
       const {path}=await rpc("invoice_access",{p_hash:body.hash,p_write:false});

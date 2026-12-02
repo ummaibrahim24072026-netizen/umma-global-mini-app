@@ -14,6 +14,7 @@ const db={
   async rpc(name,args){
     calls.push({name,args});
     if(name==="cafe_owner_dashboard") return {data:{...dashboard,role}};
+    if(name==="cafe_owner_suppliers" || name==="cafe_owner_supplier_save") return {data:{suppliers:[],alerts:[],canEdit:true}};
     if(name==="cafe_owner_ai_quota") return {data:true};
     if(name==="cafe_owner_invoice_access") return {data:{path:locationId+"/"+args.p_hash}};
     if(name==="cafe_owner_post") return {data:{id:args.p_key,kind:"purchase",total:500000}};
@@ -73,6 +74,10 @@ assert.equal((await request("dashboard",{historyDate:"2025-01-05"})).status,200)
 assert.equal(calls.at(-1).args.p_day,"2025-01-05");
 assert.equal((await request("dashboard",{historyDate:"invalid"})).status,400);
 assert.equal((await request("post",{key:randomUUID(),payload:{kind:"purchase"}})).status,400);
+assert.equal((await request("suppliers")).status,200);
+assert.equal(calls.at(-1).name,"cafe_owner_suppliers");
+assert.equal((await request("supplier_save",{payload:{kind:"contact",name:"QA"}})).status,200);
+assert.equal(calls.at(-1).args.p_payload.name,"QA");
 const voice=await (await request("voice",{language:"ru"},new Blob(["fixture"],{type:"audio/webm"}))).json();
 assert.match(voice.text,/20 килограммов/);
 const recognized=await (await request("interpret",{text:voice.text,source:"voice"})).json();

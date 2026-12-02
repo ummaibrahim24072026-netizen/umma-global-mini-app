@@ -171,6 +171,67 @@ try{
   assert.equal(kitchen.result.rows[0].cost,undefined);
   assert.equal(kitchen.result.total,undefined);
   assert.equal((await balance(samsa)).quantity,90);
+  await db.exec(`
+    create schema vault;
+    create table vault.decrypted_secrets(id uuid default gen_random_uuid(), name text, decrypted_secret text,
+      updated_at timestamptz default now());
+    create schema net;
+    create table net.requests(id bigint generated always as identity, url text, body jsonb, headers jsonb);
+    create table net._http_response(id bigint,status_code integer,content text,timed_out boolean,error_msg text);
+    create function net.http_post(url text,body jsonb,headers jsonb,timeout_milliseconds integer) returns bigint
+    language sql as $$insert into net.requests(url,body,headers) values($1,$2,$3) returning id$$;
+    create type umma_private.http_request as (method text, uri text, headers text[],content_type text,content text);
+    create type umma_private.http_response as (status int,content text);
+    create function umma_private.http(umma_private.http_request) returns umma_private.http_response
+    language sql as $$select row(200,'{"access_token":"refreshed","refresh_token":"next"}')::umma_private.http_response$$;
+    create function umma_private.http_header(text,text) returns text language sql as $$select $1||': '||$2$$;
+    create function umma_private.urlencode(jsonb) returns text language sql as $$select $1::text$$;
+    create function vault.create_secret(text,text) returns uuid language sql as
+      $$insert into vault.decrypted_secrets(name,decrypted_secret) values($2,$1) returning id$$;
+    create function vault.update_secret(uuid,text) returns void language sql as
+      $$update vault.decrypted_secrets set decrypted_secret=$2,updated_at=now() where id=$1$$;
+  `);
+  const newMigration=readFileSync("supabase/migrations/20261202101240_cafe_supplier_restock.sql","utf8");
+  await db.exec(newMigration.replace("create extension if not exists http with schema umma_private;",""));
+  const saveSupplier=(payload,actor=10)=>result("select cafe_owner_supplier_save($1,$2,$3::jsonb) result",[actor,cafe,JSON.stringify(payload)]);
+  const listSuppliers=(actor=10)=>result("select cafe_owner_suppliers($1,$2) result",[actor,cafe]);
+  const tick=()=>q("select umma_private.cafe_supplier_restock_tick()");
+  const [supplier]=(await saveSupplier({kind:"contact",name:"QA Basmat",zaloPhone:"0901234567",auto:true})).suppliers;
+  assert.equal(supplier.zaloPhone,"84901234567");
+  assert.equal((await listSuppliers(13)).canEdit,false);
+  await assert.rejects(listSuppliers(12),/Недостаточно прав/);
+  await assert.rejects(saveSupplier({kind:"contact",name:"QA denied"},13),/Недостаточно прав/);
+  assert.equal(await result("select has_function_privilege('anon','cafe_owner_suppliers(bigint,uuid)','execute') result"),false);
+  const riceStock=await balance(rice);
+  const currentRice=riceStock.quantity+riceStock.kitchen;
+  await saveSupplier({kind:"link",id:supplier.id,itemId:rice,minimum:currentRice,target:currentRice+8});
+  await tick();
+  await tick();
+  let reorder=(await listSuppliers()).alerts;
+  assert.equal(reorder.length,1);
+  assert.equal(reorder[0].quantity,8);
+  assert.equal(reorder[0].state,"waiting");
+  assert.equal(Number(await result("select count(*) result from net.requests")),0);
+  await q("insert into vault.decrypted_secrets(name,decrypted_secret) values ('umma_supplier_zalo_template_id','fixture'),('umma_supplier_zalo_refresh_token','fixture'),('umma_supplier_zalo_app_id','fixture'),('umma_supplier_zalo_app_secret','fixture')");
+  await q("select umma_private.cafe_supplier_zalo_refresh()");
+  assert.equal((await listSuppliers()).configured,true);
+  await tick();
+  await tick();
+  const [{id:netId,body:zaloOrder,headers:zaloHeaders}]=(await q("select id,body,headers from net.requests")).rows;
+  assert.equal(zaloHeaders.access_token,"refreshed");
+  assert.equal(zaloOrder.phone,"84901234567");
+  assert.equal(zaloOrder.template_data.quantity,"8");
+  assert.equal(Number(await result("select count(*) result from net.requests")),1);
+  await q("insert into net._http_response(id,status_code,content) values($1,200,$2)",[netId,JSON.stringify({error:0,data:{msg_id:"fixture"}})]);
+  await tick();
+  assert.equal((await listSuppliers()).alerts[0].state,"accepted");
+  await post({...purchase,lines:[row(rice,10,"kg",{unitCost:25000})]});
+  await tick();
+  assert.ok((await listSuppliers()).alerts[0].resolved_at);
+  await post({kind:"waste",area:"main",note:"QA low again",lines:[row(rice,10,"kg")]});
+  await tick();
+  assert.equal((await listSuppliers()).alerts.length,2);
+  assert.equal(Number(await result("select count(*) result from net.requests")),2);
   console.log("PASS: owner receipt, duplicate invoice, roles, transfer, count, combo sale costing, write-off, measured norms and approved recipe.");
 }catch(error){
   console.error(error.message);

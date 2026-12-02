@@ -25,6 +25,10 @@ try{
     assert.equal(options.headers["x-umma-staff"],"web:qa");
     const request=JSON.parse(options.body);
     requests.push(request);
+    if(request.action==="suppliers" || request.action==="supplier_save"){
+      return Response.json({ok:true,data:{canEdit:true,configured:false,alerts:[],
+        suppliers:[{id:"basmati",name:"Басмати",items:[{item_id:"rice",name_ru:"Рис",base_unit:"kg",balance:22}]}]}});
+    }
     if(request.action==="interpret") return Response.json({ok:true,draft:{kind:"purchase",source:"text",lines:[
       {itemId:"rice",label:"Gạo <img src=x onerror=alert(1)>",quantity:20,unit:"kg",unitCost:25000,uncertain:true},
     ]}});
@@ -73,5 +77,18 @@ try{
   button("Взять партию за основу техкарты").click();
   const draft=[...root.querySelectorAll(".owner-line input")].map(i=>i.value);
   assert.deepEqual(draft,["90","10"]);
+  button("Отмена").click();
+  button("Поставщики").click();
+  await tick();
+  assert.match(root.textContent,/Басмати/);
+  assert.match(root.textContent,/Zalo не подключён/);
+  button("Настроить").click();
+  const limits=[...root.querySelectorAll(".owner-card input[type=number]")];
+  limits[0].value="5";
+  limits[1].value="15";
+  button("Сохранить").click();
+  await tick();
+  assert.deepEqual(requests.find(r=>r.action==="supplier_save").payload,
+    {kind:"link",id:"basmati",itemId:"rice",minimum:"5",target:"15"});
   console.log("PASS owner UI: inventory, safe invoice review, explicit confirmation and exact network replay.");
 } finally {w.close();}
