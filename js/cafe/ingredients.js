@@ -1,5 +1,5 @@
 /* Daily ingredient receipts reuse the purchasing ledger and stock balances. */
-(()=>{'use strict';const $=id=>document.getElementById(id),panel=$('webIngredients');if(!panel)return;const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),money=n=>new Intl.NumberFormat('vi',{style:'currency',currency:'VND',maximumFractionDigits:0}).format(Number(n)||0),units={kg:'кг',l:'л',pcs:'шт.'};let busy=false,pending=null,locations=[],initialized=false,stock=null,listedLocation='',loadVersion=0;const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());const storage=()=> 'umma:ingredient-pending:'+window.ummaStaffAuth.actorId();
+(()=>{'use strict';const $=id=>document.getElementById(id),panel=$('webIngredients');if(!panel)return;const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),money=n=>new Intl.NumberFormat('vi',{style:'currency',currency:'VND',maximumFractionDigits:0}).format(Number(n)||0),units={kg:'кг',l:'л',pcs:'шт.'};let busy=false,pending=null,locations=[],initialized=false,stock=null,listedLocation='',loadVersion=0,kitchenOnly=false;const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());const storage=()=> 'umma:ingredient-pending:'+window.ummaStaffAuth.actorId();
 function message(s){$('ingredientNotice').textContent=s;}
 function controls(){$('ingredientFields').disabled=busy||!!pending;$('ingredientLocation').disabled=busy||!!pending;$('ingredientDate').disabled=busy||!!pending;$('ingredientSave').disabled=busy;$('ingredientSave').textContent=pending?'Повторить сохранение закупки':'Сохранить закупку и поставить на приход';}
 async function api(action,payload={}){const response=await fetch('https://zwzojugspldexyyljwpr.supabase.co/functions/v1/cafe-web',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action,initData:window.ummaStaffAuth.credential(),locationId:$('ingredientLocation').value,date:$('ingredientDate').value,...payload}),cache:'no-store',signal:AbortSignal.timeout(20000)});const data=await response.json();if(!response.ok||!data.ok){const e=Error(data.error||'Нет связи с кафе');e.status=response.status;throw e;}return data;}
@@ -83,18 +83,33 @@ $('ingredientLines').onchange=event=>{
  }
 };
 
-document.addEventListener('umma:ingredient-stock-configure',event=>{locations=event.detail;});
-document.addEventListener('umma:staff-tab',event=>{
- if(event.detail!=='stock')return;
- if(initialized){void load();return;}
- initialized=true;
+const legacy=$('ingredientRecovery');
+document.addEventListener('umma:ingredient-stock-configure',event=>{
+ locations=event.detail.locations;
+ kitchenOnly=event.detail.kitchenOnly;
+});
+function openLegacy(locationId){
+ let saved;
+ try{saved=localStorage.getItem(storage());}catch{}
+ if(legacy){
+  legacy.hidden=!locationId&&!kitchenOnly&&!saved;
+  if(legacy.hidden)return;
+  $('ingredientLegacyTitle').textContent=locationId||kitchenOnly?'Остатки и закупки ингредиентов':'Незавершённая закупка';
+ }
  const location=$('ingredientLocation');
+ if(initialized){
+  if(locationId&&!pending)location.value=locationId;
+  void load();
+  return;
+ }
+ initialized=true;
  location.innerHTML=locations.map(l=>'<option value="'+esc(l.id)+'">'+esc(l.name)+'</option>').join('');
- $('ingredientLocationLabel').hidden=locations.length===1;
+ $('ingredientLocationLabel').hidden=locations.length===1||Boolean(locationId);
  if(locations.some(l=>l.id==='e22788bd-4734-4b3a-911e-ba103d52617a'))location.value='e22788bd-4734-4b3a-911e-ba103d52617a';
+ if(locationId)location.value=locationId;
  const date=$('ingredientDate');
  date.value=date.max=today();
- try{pending=JSON.parse(localStorage.getItem(storage())||'null');}catch{}
+ try{pending=JSON.parse(saved||'null');}catch{}
  if(pending){
   $('ingredientPurchases').open=true;
   if(locations.some(l=>l.id===pending.locationId)){
@@ -112,6 +127,14 @@ document.addEventListener('umma:staff-tab',event=>{
  }else line();
  controls();
  void load();
+}
+document.addEventListener('umma:staff-tab',event=>{
+ if(event.detail==='stock'&&!initialized)openLegacy();
 });
-setInterval(()=>{if(!panel.hidden&&!document.hidden&&!panel.contains(document.activeElement)&&!pending)void load();},10000);
+document.addEventListener('umma:warehouse-ingredients',event=>{
+ const {locationId,visible}=event.detail;
+ if(visible)openLegacy(locationId);
+ else if(legacy&&!pending)legacy.hidden=true;
+});
+setInterval(()=>{if(initialized&&!panel.hidden&&!legacy?.hidden&&!document.hidden&&!panel.contains(document.activeElement)&&!pending)void load();},10000);
 })();

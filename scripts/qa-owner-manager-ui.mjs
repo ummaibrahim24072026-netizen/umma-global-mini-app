@@ -7,8 +7,12 @@ const dom=new JSDOM(source,{runScripts:"outside-only",url:"https://qa.invalid/st
 const {window:w}=dom;
 const root=w.document.getElementById("webOwnerManager");
 const requests=[];
-const data={role:"owner",mode:"A",days:7,stock:[{id:"rice",name_ru:"Рис",base_unit:"kg",item_type:"raw_material",quantity:22,kitchen:0}],
-  history:[],norms:[],recipes:[],reorder:[],menuLinks:[],flows:[],sales:{portions:0,grossLineRevenue:0,knownCost:0,unpricedPortions:0},
+const data={role:"owner",mode:"A",days:7,stock:[{id:"rice",name_ru:"Рис",base_unit:"kg",item_type:"raw_material",quantity:22,kitchen:0,unit_cost:25000},
+    {id:"samsa",name_ru:"Самса",base_unit:"pcs",item_type:"finished_good",quantity:90,kitchen:0,unit_cost:2800}],
+  history:[],norms:[],recipes:[],reorder:[],
+  standards:[{id:"standard",output_id:"samsa",version:1,yield:100,rows:[{itemId:"rice",quantity:10}]}],
+  batches:[{id:"batch",date:"2026-12-02",result:{outputId:"samsa",yield:90,plannedYield:100,usageBasis:"actual",
+    rows:[{itemId:"rice",quantity:10}],standard:{version:1,yield:100,rows:[{itemId:"rice",quantity:10}]}}}],menuLinks:[],flows:[],sales:{portions:0,grossLineRevenue:0,knownCost:0,unpricedPortions:0},
   valuation:{knownValue:550000,unpriced:0}};
 const button=name=>[...root.querySelectorAll("button")].find(el=>el.textContent===name);
 const tick=()=>new Promise(resolve=>setTimeout(resolve,30));
@@ -32,6 +36,7 @@ try{
   };
   root.ummaLocations=[{id:"cafe",name:"HALAL UMMA"}];
   root.hidden=false;
+  root.closest("#webIngredients").hidden=false;
   w.eval(readFileSync("js/cafe/owner-manager.js","utf8"));
   await tick();
   assert.match(root.textContent,/550[\s\u00a0]000/);
@@ -57,6 +62,16 @@ try{
   const picker=button("Провести").closest("form").querySelector("select");
   picker.value="full";
   picker.dispatchEvent(new w.Event("change",{bubbles:true}));
-  assert.equal(root.querySelectorAll(".owner-line").length,2);
+  assert.equal(root.querySelectorAll(".owner-line").length,3);
+  button("Отмена").click();
+  button("Готовая продукция").click();
+  assert.match(root.querySelector(".owner-table").textContent,/Самса/);
+  assert.doesNotMatch(root.querySelector(".owner-table").textContent,/Рис/);
+  button("Производство").click();
+  assert.match(root.querySelector(".owner-batch").textContent,/−10 шт/);
+  assert.match(root.querySelector(".owner-batch").textContent,/\+1 кг/);
+  button("Взять партию за основу техкарты").click();
+  const draft=[...root.querySelectorAll(".owner-line input")].map(i=>i.value);
+  assert.deepEqual(draft,["90","10"]);
   console.log("PASS owner UI: inventory, safe invoice review, explicit confirmation and exact network replay.");
 } finally {w.close();}
