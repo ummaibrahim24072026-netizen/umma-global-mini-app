@@ -3,6 +3,7 @@
   const groupLabels = {drink:"Напитки", sauce:"Соусы", filling:"Начинка", other:"Выберите вариант"};
   const unitLabels = {g:"г",ml:"мл",pcs:"шт."};
   const hasStock = option => Number(option.availablePortions) >= Number(option.portions);
+  let nextRadioScope = 0;
 
   function defaults(config) {
     return {
@@ -87,7 +88,7 @@
       '" alt="" loading="lazy" decoding="async"></span>';
   }
 
-  function groupControl(group, selection, view) {
+  function groupControl(group, selection, view, radioScope) {
     const {escape, t, money} = view;
     const heading = escape(t(groupLabels[group.kind]));
     const groupId = escape(group.id);
@@ -100,7 +101,7 @@
       if (!view.customer) {
         return '<option value="' + id + '"' + disabled + (selected ? ' selected' : '') + '>' + caption + '</option>';
       }
-      return '<label class="storefront-combo-choice"><input type="radio" name="combo-' + groupId +
+      return '<label class="storefront-combo-choice"><input type="radio" name="combo-' + radioScope + '-' + groupId +
         '" data-combo-choice="' + groupId + '" value="' + id + '"' + disabled + (selected ? ' checked' : '') + '>' +
         optionPhoto(option, view) + '<span>' + caption + '</span></label>';
     }).join('');
@@ -116,9 +117,11 @@
     const caption = name + ' +' + money(option.surchargeVnd);
     const id = escape(option.id);
     const photo = optionPhoto(option, view);
-    if (option.repeatable) {
+    if (option.repeatable || view.customer) {
+      const text = view.customer ? '<span class="storefront-combo-extra-caption"><span>' + escape(name) +
+        '</span><strong>+' + escape(money(option.surchargeVnd)) + '</strong></span>' : '<span>' + escape(caption) + '</span>';
       return '<div class="storefront-combo-repeatable"><span class="storefront-combo-extra-label">' +
-        photo + '<span>' + escape(caption) + '</span></span>' +
+        photo + text + '</span>' +
         '<div class="storefront-combo-stepper" role="group" aria-label="' + escape(caption) + '">' +
         '<button type="button" data-combo-step="-1" aria-label="' + escape('− ' + name) + '">−</button>' +
         '<output data-combo-extra="' + id + '">' + count + '</output>' +
@@ -179,6 +182,7 @@
 
   function mount(container, config, selection, view, save) {
     const {escape, t, money} = view;
+    const radioScope = ++nextRadioScope;
     const priceMarkup = '<div data-combo-price aria-live="polite"></div>';
     container.innerHTML = (view.customer && !view.inline ? priceMarkup : '') +
       (config.fixed.length ? '<div class="storefront-combo-included">' +
@@ -186,7 +190,7 @@
       '<ul class="storefront-combo-contents">' + config.fixed.map(option =>
         '<li>' + optionPhoto(option, view) + '<span>' + escape(label(option, view)) + '</span></li>').join('') +
       '</ul></div>' : '') +
-      config.groups.map(group => groupControl(group, selection, view)).join('') +
+      config.groups.map(group => groupControl(group, selection, view, radioScope)).join('') +
       (config.extras.length ? extrasPanel(
         config.extras.map(option => extraControl(option, selection.extras[option.id] || 0, view)).join(''),
         view, view.extrasOpen ?? Boolean(Object.keys(selection.extras).length)) : '') +
@@ -215,7 +219,11 @@
       view.onSelection?.(draft);
       for (const {output, minus, plus, option} of steppers) {
         minus.disabled = Number(output.value) === 0;
-        plus.disabled = !canAddExtra(option, currentQuote);
+        const count = Number(output.value);
+        const limit = option.exclusiveGroup ? 1 : option.repeatable ? Infinity : option.maxQuantity || 1;
+        const conflicting = option.exclusiveGroup && config.extras.some(other =>
+          other.id !== option.id && other.exclusiveGroup === option.exclusiveGroup && draft.extras[other.id]);
+        plus.disabled = count >= limit || Boolean(conflicting) || !canAddExtra(option, currentQuote);
       }
       const available = currentQuote?.available > 0;
       const saving = currentQuote?.savingVnd > 0

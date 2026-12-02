@@ -5,6 +5,7 @@ import {JSDOM} from 'jsdom';
 const read = path => readFileSync(path,'utf8');
 const tick = () => new Promise(resolve=>setTimeout(resolve,30));
 const id = '33333333-3333-4333-8333-333333333333';
+const secondComboId = '22222222-2222-4222-8222-222222222222';
 const dishId = '44444444-4444-4444-8444-444444444444';
 const drinkId = '55555555-5555-4555-8555-555555555555';
 const thirdId = '66666666-6666-4666-8666-666666666666';
@@ -31,9 +32,12 @@ const combo = {id,sku:'UMMA-COMBO-'+id,name_ru:'COMBO №1',name_en:'COMBO №1'
   extras:[
    {...option('sauce',sauceId,'Соус',1,'pcs',10000,10000),repeatable:true},
    {...option('kulcha-100',breadId,'Кульча',100,'g',15000,15000),repeatable:true},
+   option('extra-drink',drinkId,'Дополнительный айран',300,'ml',30000,30000),
    option('bread-220',breadId,'Лепёшка',220,'g',25000,25000),
    option('different-dish',dishId,'Лишнее блюдо',450,'g',60000,60000)
   ]}};
+const secondCombo = {...combo,id:secondComboId,sku:'UMMA-COMBO-'+secondComboId,
+ name_ru:'COMBO №2',name_en:'COMBO №2',name_vi:'COMBO №2'};
 const calls = [];
 const dom = new JSDOM(read('menu/index.html'),{url:'https://qa.invalid/menu/',runScripts:'dangerously',pretendToBeVisual:true,
  beforeParse(window){
@@ -43,7 +47,7 @@ const dom = new JSDOM(read('menu/index.html'),{url:'https://qa.invalid/menu/',ru
   window.HTMLDialogElement.prototype.close=function(){this.open=false;};
   for(const path of ['js/cafe/public-menu-i18n.js','js/cafe/public-menu-extras.js','js/cafe/product-photo.js','js/cafe/combo-configurator.js'])window.eval(read(path));
   window.fetch=async (url,request)=>{
-   if(!request?.body)return new Response(JSON.stringify({ok:true,products:[dish,...drinks,combo]}));
+   if(!request?.body)return new Response(JSON.stringify({ok:true,products:[dish,...drinks,combo,secondCombo]}));
    calls.push(JSON.parse(request.body));
    return new Response(JSON.stringify({ok:false,code:'COMBO_PRICE_CHANGED'}),{status:409});
   };
@@ -79,13 +83,32 @@ try {
  assert.match(d.querySelector(button).textContent,/95\s*000/);
  kulcha.parentElement.querySelector('[data-combo-step="-1"]').click();
 
+ const extraDrink=card.querySelector('[data-combo-extra="extra-drink"]');
+ assert.equal(extraDrink.tagName,'OUTPUT');
+ const extraDrinkPlus=extraDrink.parentElement.querySelector('[data-combo-step="1"]');
+ extraDrinkPlus.click();
+ assert.equal(extraDrink.value,'1');
+ assert.equal(extraDrinkPlus.disabled,true);
+ assert.match(d.querySelector(button).textContent,/110\s*000/);
+ extraDrink.parentElement.querySelector('[data-combo-step="-1"]').click();
+
+ const second=d.querySelector('[data-inline-combo="'+secondComboId+'"]');
+ second.open=true;
+ await tick();
+ assert.equal(card.querySelector('details').open,false);
+ click('[data-inline-combo="'+secondComboId+'"] [data-combo-choice="drink"][value="large"]');
+ assert.equal(card.querySelector('[data-combo-choice="drink"]:checked').value,'regular');
+ card.querySelector('details').open=true;
+ await tick();
+ assert.equal(second.open,false);
+ assert.equal(second.querySelector('[data-combo-choice="drink"]:checked').value,'large');
  assert.match(d.querySelector(button).textContent,/Оформить · 80\s*000/);
  click(button);
  assert.equal(d.querySelector('#dishDetails').open,false);
  assert.equal(d.querySelector('#checkout').open,true);
  assert.equal(d.querySelector('#checkout').dataset.stage,'checkout');
  click('#closeCart');
- click('[data-combo-choice="drink"][value="large"]');
+ click(inline+' [data-combo-choice="drink"][value="large"]');
  const extra=d.querySelector('[data-combo-extra="sauce"]');
  const stepper=extra.closest('.storefront-combo-stepper');
  for(let quantity=0;quantity<3;quantity++)stepper.querySelector('[data-combo-step="1"]').click();
