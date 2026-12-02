@@ -1167,7 +1167,7 @@ function showPosDish(product,oldId){
   '<div class="dish-detail-order">'+(base.comboConfiguration?
    '<div class="storefront-combo-configurator"></div>':
    stockLabel(base)+(eggVariant?'<div id="posEggOptions"></div>':'')+
-   '<button type="button" class="cafe-add" data-pos-dish-submit>В корзину</button>'+posPreorderButton(base))+'</div>';
+   '<button type="button" class="dish-detail-submit" data-pos-dish-submit>В корзину</button>'+posPreorderButton(base))+'</div>';
  posDishSync=null;
  if(base.comboConfiguration){
   const fields=posDishBody.querySelector('.storefront-combo-configurator');

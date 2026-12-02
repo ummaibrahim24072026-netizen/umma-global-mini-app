@@ -878,14 +878,12 @@
   background: #fff;
   color: var(--umma-brand-deep);
 }
-#dishDetails :is(.cafe-add, .cafe-preorder-action) {
+#dishDetails :is(.dish-detail-submit, .cafe-preorder-action) {
   border: 0;
   background: var(--umma-action);
   color: var(--umma-brand-on-primary);
 }
-#dishDetails .cafe-add {
-  width: 100%;
-  min-height: 48px;
+#dishDetails .dish-detail-submit {
   padding: 8px 12px;
   border-radius: 14px;
   font-size: 1rem;
@@ -1484,12 +1482,12 @@
   transition: background-color .18s ease, color .18s ease, border-color .18s ease, box-shadow .18s ease;
 }
 .public-cafe-menu :is(#customerProfile, #customerChatSettings, #dishDetails, #customerOrders, #checkout, #customerChatDialog)
-  :is(.primary, .cafe-add, .cafe-preorder-action, .connect-send, .connect-record-send, #saveProfileName, #continueCheckout, #newOrder) {
+  :is(.primary, .cafe-add, .dish-detail-submit, .cafe-preorder-action, .connect-send, .connect-record-send, #saveProfileName, #continueCheckout, #newOrder) {
   color: #fff;
   -webkit-text-fill-color: #fff;
 }
 .public-cafe-menu :is(#customerProfile, #customerChatSettings, #dishDetails, #customerOrders, #checkout, #customerChatDialog)
-  :is(.primary, .cafe-add, .cafe-preorder-action, .connect-send, .connect-record-send, #saveProfileName, #continueCheckout, #newOrder) :is(svg, path) {
+  :is(.primary, .cafe-add, .dish-detail-submit, .cafe-preorder-action, .connect-send, .connect-record-send, #saveProfileName, #continueCheckout, #newOrder) :is(svg, path) {
   color: #fff;
 }
 .public-cafe-menu :is(#customerProfile, #customerChatSettings, #dishDetails, #customerOrders, #checkout, #customerChatDialog)

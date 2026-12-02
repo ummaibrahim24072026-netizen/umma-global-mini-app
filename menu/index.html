@@ -505,7 +505,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   .public-cafe-menu #checkout #success[data-cash-pending="true"] #paymentState:before{flex-basis:36px;width:36px;height:36px}
   .public-cafe-menu #checkout #success[data-cash-pending="true"] #receiptHint{margin-left:45px!important}
 }
-</style><script defer src="js/core/screen-awake.js?v=profile-screen-1"></script><link rel="stylesheet" href="css/interface-polish.css?v=palette-1"><link rel="stylesheet" href="css/cafe-connect.css?v=direct-messages-1"><link rel="stylesheet" href="css/connect-video-circles.css?v=palette-1"><script defer src="js/core/pwa-registration.js?v=1"></script><link rel="stylesheet" href="css/customer-cafe.css?v=counter-parity-1"><link rel="stylesheet" href="css/connect-calls.css?v=call-stability-1"><link rel="stylesheet" href="css/delivery-chat.css?v=courier-web-alerts-1">
+</style><script defer src="js/core/screen-awake.js?v=profile-screen-1"></script><link rel="stylesheet" href="css/interface-polish.css?v=palette-1"><link rel="stylesheet" href="css/cafe-connect.css?v=direct-messages-1"><link rel="stylesheet" href="css/connect-video-circles.css?v=palette-1"><script defer src="js/core/pwa-registration.js?v=1"></script><link rel="stylesheet" href="css/customer-cafe.css?v=dish-actions-1"><link rel="stylesheet" href="css/connect-calls.css?v=call-stability-1"><link rel="stylesheet" href="css/delivery-chat.css?v=courier-web-alerts-1">
 <style id="umma-receipt-status-v49">
 /* Critical payment status styling: last in head to beat stale theme rules. */
 #checkout[data-stage="receipt"] .checkout-header {
@@ -557,7 +557,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 .public-cafe-menu :is(#menuHeading, .customer-heading h2[tabindex="-1"]):focus {
   outline: none;
 }
-</style><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/public-storefront.css?v=counter-parity-1"><link rel="stylesheet" href="css/cafe-extras.css?v=counter-parity-1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"></head><body class="public-cafe-menu">
+</style><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/public-storefront.css?v=counter-parity-1"><link rel="stylesheet" href="css/cafe-extras.css?v=dish-actions-1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"></head><body class="public-cafe-menu">
 <main id="cafePage">
 <header class="cafe-pinned-header" id="cafePinnedHeader">
 <div class="topbar">
@@ -1354,7 +1354,7 @@ function showDish(p, focusSelector, replacedProductId=null, currentSelection=nul
     (custom?'<div id="comboConfigurator" class="storefront-combo-configurator"></div>':p.comboComponents?comboDetails(p):'')+
     (extraEgg?`<div id="eggConfigurator"></div><small id="extraEggAvailability" hidden>${esc(t('Добавка сейчас недоступна'))}</small>
     <div class="dish-detail-order">${stockSummary(p)}
-      <button type="button" class="cafe-add" id="addEggServing">${esc(t('В корзину'))}</button>
+      <button type="button" class="dish-detail-submit" id="addEggServing">${esc(t('В корзину'))}</button>
     </div>`:custom?'':'<div class="dish-detail-order">'+stockSummary(p)+
       (!p.catalog_preview&&(stockLeft(p)>0||qty(p.id))?cardQuantity(p,n,true):'')+'</div>')+
     (future?preorderCard(future,n):'')+(!isCombo(p)?comboRecommendations(p):'');
@@ -1455,7 +1455,8 @@ function cardQuantity(p,n,detail=false){
   if(q)return '<div class="cafe-card-quantity"><button type="button" class="cafe-qty-btn" data-change="-1" data-id="'+id+'" aria-label="'+esc(t('Уменьшить {dish}',{dish:n}))+'">−</button><strong>'+num(q)+'</strong><button type="button" class="cafe-qty-btn" data-add-product="'+id+'" data-change="1" data-id="'+id+'" aria-label="'+esc(t('Добавить ещё {dish}',{dish:n}))+'">+</button></div>';
   const label=p.isPreorder?t('Предзаказать'):detail?t('В корзину'):'+';
   const accessibleName=detail?'':' aria-label="'+esc(t('Добавить {dish}',{dish:n}))+'"';
-  return '<button type="button" class="'+(p.isPreorder?'cafe-preorder-action':'cafe-add')+
+  const buttonClass=p.isPreorder?'cafe-preorder-action':detail?'dish-detail-submit':'cafe-add';
+  return '<button type="button" class="'+buttonClass+
     '" data-change="1" data-id="'+id+'"'+accessibleName+'>'+esc(label)+'</button>';
 }
 function publishedCombos(){return products.filter(p=>isCombo(p)&&!p.catalog_preview&&!p.unlisted).sort((a,b)=>(a.comboConfiguration?.position||0)-(b.comboConfiguration?.position||0));}

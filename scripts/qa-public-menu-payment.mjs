@@ -125,7 +125,7 @@ for(const method of ['cash','qr']){
  assert.equal(d.getElementById('dishTitle').textContent,'Шурпа');
  assert.equal(d.getElementById('dishDetails').dataset.testModal,undefined);
  assert.equal(d.getElementById('cafePage').inert,true);
- assert.equal(d.querySelector('#dishDetails .cafe-add').textContent,'В корзину');
+ assert.equal(d.querySelector('#dishDetails .dish-detail-submit').textContent,'В корзину');
  d.querySelector('#dishDetails [data-change="1"]').click();
  assert.equal(d.querySelector('#dishDetails .cafe-card-quantity strong').textContent,'1');
  assert.equal(cartCount.hidden,false);

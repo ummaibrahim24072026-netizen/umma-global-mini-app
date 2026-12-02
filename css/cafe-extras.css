@@ -116,6 +116,15 @@
   gap: 8px;
 }
 .dish-detail-order:empty { display: none; }
+
+.cafe-dish-sheet :is(.dish-detail-submit, .cafe-preorder-action, [data-pos-preorder], [data-combo-submit]) {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 48px;
+  block-size: auto;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
 .storefront-combo-saving {
   justify-self: start;
   width: fit-content;
@@ -129,7 +138,7 @@
 }
 
 .storefront-combo-configurator [data-combo-submit] {
-  min-height: 46px;
+  min-height: 48px;
   padding: 10px 14px;
   border-radius: 12px;
   border: 1px solid var(--umma-brand-outline);
