@@ -442,6 +442,14 @@
       <div id="counterIssueRows" class="counter-issue-rows"></div>
     </details>
     <div id="counterOrderList" class="counter-board"></div>
+    <dialog id="posEggDialog" class="web-fulfillment-dialog" aria-labelledby="posEggTitle">
+      <h2 id="posEggTitle"></h2>
+      <form method="dialog">
+        <div id="posEggOptions"></div>
+        <button type="button" class="primary" id="posEggSubmit">В корзину</button>
+        <button>Назад</button>
+      </form>
+    </dialog>
     <dialog id="counterPreorderHandover" class="web-fulfillment-dialog" aria-labelledby="counterPreorderHandoverTitle">
       <h2 id="counterPreorderHandoverTitle">Подтвердить выдачу заказа</h2>
       <p>Подтвердите, что клиент уже получил все позиции этого заказа.</p>
@@ -578,7 +586,7 @@
   <button type="button" id="cafeDeliveryMapConfirm" disabled>Доставить сюда</button>
 <div hidden><button id="cafeDeliveryMapOpen" type="button">Открыть карту</button><button id="cafeDeliveryPointClear" type="button">Сбросить</button><p id="cafeDeliveryPointSummary"></p></div>
 </dialog>
-<main id="webOwnerManager" class="owner-manager" hidden></main><script src="js/cafe/data-epoch.js?v=1"></script><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="js/maps/umma-maps.js?v=moped-1"></script><script src="js/cafe/order-requests.js?v=counter-payments-1"></script><script src="js/cafe/courier-desk.js?v=courier-web-alerts-1"></script><script src="js/cafe/courier-workflow.js?v=handover-photo-1"></script><script src="js/cafe/delivery-tracking.js?v=gps-3s-2"></script><script src="js/cafe/product-photo.js?v=samsa-variants-1"></script><script src="js/delivery/green-sm-adapter.js?v=inhouse-1"></script><script src="js/cafe/kitchen.js?v=91"></script><script src="js/cafe/kitchen-live.js?v=counter-message-alert-1"></script><script src="js/maps/delivery-zone.js?v=1"></script><script src="js/maps/delivery-location.js?v=11"></script><script src="js/maps/nha-trang-router.js?v=1"></script><script src="js/maps/courier-route.js?v=navigation-2"></script><script src="js/cafe/ready-stock.js?v=menu-prices-1"></script><script src="js/cafe/ingredients.js?v=warehouse-1"></script><script src="js/cafe/owner-manager.js?v=1" defer></script><script src="js/cafe/combo-admin.js?v=repeatable-extras-2"></script><script src="js/cafe/combo-configurator.js?v=breakfast-extra-2"></script><dialog id="counterFullscreenHelp" class="web-fulfillment-dialog" aria-labelledby="counterFullscreenTitle">
+<main id="webOwnerManager" class="owner-manager" hidden></main><script src="js/cafe/data-epoch.js?v=1"></script><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="js/maps/umma-maps.js?v=moped-1"></script><script src="js/cafe/order-requests.js?v=counter-payments-1"></script><script src="js/cafe/courier-desk.js?v=courier-web-alerts-1"></script><script src="js/cafe/courier-workflow.js?v=handover-photo-1"></script><script src="js/cafe/delivery-tracking.js?v=gps-3s-2"></script><script src="js/cafe/product-photo.js?v=samsa-variants-1"></script><script src="js/delivery/green-sm-adapter.js?v=inhouse-1"></script><script src="js/cafe/kitchen.js?v=91"></script><script src="js/cafe/kitchen-live.js?v=counter-message-alert-1"></script><script src="js/maps/delivery-zone.js?v=1"></script><script src="js/maps/delivery-location.js?v=11"></script><script src="js/maps/nha-trang-router.js?v=1"></script><script src="js/maps/courier-route.js?v=navigation-2"></script><script src="js/cafe/ready-stock.js?v=menu-prices-1"></script><script src="js/cafe/ingredients.js?v=warehouse-1"></script><script src="js/cafe/owner-manager.js?v=1" defer></script><script src="js/cafe/combo-admin.js?v=repeatable-extras-2"></script><script src="js/cafe/combo-configurator.js?v=egg-quantity-1"></script><dialog id="counterFullscreenHelp" class="web-fulfillment-dialog" aria-labelledby="counterFullscreenTitle">
   <h2 id="counterFullscreenTitle">Стойка без панели браузера</h2>
   <p>Откройте эту страницу в Chrome или Safari. В меню браузера выберите «Установить приложение» или «Добавить на главный экран», затем запустите UMMA Work с главного экрана.</p>
   <form method="dialog"><button type="submit">Понятно</button></form>
@@ -595,4 +603,4 @@
     </div>
   </form>
 </dialog>
-<script src="js/cafe/counter-issues.js?v=1"></script><script src="js/cafe/sales-overview.js?v=3"></script><script src="js/cafe/web-operations.js?v=egg-stock-2"></script><script src="js/cafe/connect-local-translation.js?v=6"></script><script src="js/cafe/connect-media.js?v=staff-mobile-1"></script><script src="js/cafe/connect-composer.js?v=courier-chat-layout-1"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/connect-admin.js?v=counter-reply-1"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/connect-realtime.js?v=staff-inbox-1" data-fulfillment-realtime></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script></body></html>
+<script src="js/cafe/counter-issues.js?v=1"></script><script src="js/cafe/sales-overview.js?v=3"></script><script src="js/cafe/web-operations.js?v=egg-stock-3"></script><script src="js/cafe/connect-local-translation.js?v=6"></script><script src="js/cafe/connect-media.js?v=staff-mobile-1"></script><script src="js/cafe/connect-composer.js?v=courier-chat-layout-1"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/connect-admin.js?v=counter-reply-1"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/connect-realtime.js?v=staff-inbox-1" data-fulfillment-realtime></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script></body></html>

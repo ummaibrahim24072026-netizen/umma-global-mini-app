@@ -4,11 +4,11 @@ import {JSDOM} from 'jsdom';
 
 const dishId='11111111-1111-4111-8111-111111111111';
 const extraId='22222222-2222-4222-8222-222222222222';
-const base={id:dishId,name_ru:'Яичница из трёх яиц',price_vnd:40000,available:2,stockManaged:true};
-const extra={id:extraId,variantOf:dishId,name_ru:'Яичница из четырёх яиц',price_vnd:50000,available:1,stockManaged:true};
+const base={id:dishId,name_ru:'Яичница из трёх яиц',price_vnd:40000,eggUnitsPerPortion:3,stockManaged:true};
+const extra={id:extraId,variantOf:dishId,name_ru:'Яичница из четырёх яиц',price_vnd:50000,eggUnitsPerPortion:4,stockManaged:true};
 const html=readFileSync('menu/index.html','utf8');
 const calls=[];
-let eggStock=1;
+let eggStock=10;
 const dom=new JSDOM(html,{url:'https://qa.invalid/menu/',runScripts:'dangerously',pretendToBeVisual:true,
   beforeParse(window){
     window.AbortSignal=AbortSignal;
@@ -23,7 +23,7 @@ const dom=new JSDOM(html,{url:'https://qa.invalid/menu/',runScripts:'dangerously
         calls.push(JSON.parse(request.body));
         return new Response(JSON.stringify({ok:false,code:'STOCK_UNAVAILABLE'}),{status:409});
       }
-      return new Response(JSON.stringify({ok:true,products:[base,{...extra,available:eggStock}]}));
+      return new Response(JSON.stringify({ok:true,products:[base,extra].map(row=>({...row,eggStockAvailable:eggStock,available:Math.floor(eggStock/row.eggUnitsPerPortion)}))}));
     };
   }});
 const {window}=dom;
@@ -42,29 +42,29 @@ try{
   const minus=extraRow+' [data-combo-step="-1"]';
   assert.equal(find(extraRow).open,true);
   assert.equal(find(extraRow+' output').value,'0');
-  find(plus).click();
-  assert.equal(find(plus).disabled,true,'one additional egg per portion');
-  find(minus).click();
-  assert.match(find('#eggServingPrice').textContent,/40\s*000/);
-  find(plus).click();
-  assert.match(find('#eggServingPrice').textContent,/50\s*000/);
+  for(let i=0;i<7;i++)find(plus).click();
+  assert.equal(find(plus).disabled,true,'the stepper stops at the warehouse balance');
+  assert.equal(find(extraRow+' output').value,'7');
+  for(let i=0;i<3;i++)find(minus).click();
+  assert.match(find('#eggServingPrice').textContent,/80\s*000/);
   find('#addEggServing').click();
   openDish();
   assert.equal(find(extraRow+' output').value,'0');
-  assert.equal(find(plus).disabled,true);
+  assert.equal(find(plus).disabled,true,'only the three base eggs remain');
   assert.match(find('#eggServingPrice').textContent,/40\s*000/);
   find('#addEggServing').click();
   assert.equal(window.document.querySelectorAll('#cartItems .cart-row').length,2);
-  assert.match(find('#cartItems').textContent,/из четырёх яиц/);
-  assert.match(find('#cartTotal').textContent,/90\s*000/);
+  assert.match(find('#cartItems').textContent,/доп. яиц: 4/);
+  assert.match(find('#cartTotal').textContent,/120\s*000/);
   assert.equal(find(`#cartItems [data-id="${dishId}"][data-change="1"]`).disabled,true);
-  assert.equal(find(`#cartItems [data-id="${extraId}"][data-change="1"]`).disabled,true);
+  assert.equal(find(`#cartItems [data-id="${dishId}~egg:4"][data-change="1"]`).disabled,true);
   find('#openCart').click();
   find('#continueCheckout').click();
   find('#form').dispatchEvent(new window.Event('submit',{cancelable:true}));
   await new Promise(resolve=>setTimeout(resolve,25));
-  assert.deepEqual(calls.find(call=>call.action==='create')?.items.toSorted((a,b)=>a.productId.localeCompare(b.productId)),[
-    {productId:dishId,quantity:1},{productId:extraId,quantity:1},
+  assert.deepEqual(calls.find(call=>call.action==='create')?.items,[
+    {productId:dishId,quantity:1,comboSelection:{extraEggs:4},expectedUnitPriceVnd:80000},
+    {productId:dishId,quantity:1},
   ]);
   eggStock=0;
   await window.eval('refreshAvailability()');
