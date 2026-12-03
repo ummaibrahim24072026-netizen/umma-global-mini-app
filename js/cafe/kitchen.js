@@ -200,7 +200,8 @@
     if ([kitchenEmptyMessage, "Активных заказов пока нет.", "Заказов пока нет.", "Нет заказов, ожидающих оплаты.", "Заказ с таким номером не найден."].includes(byId("cafeKitchenMessage")?.textContent)) showMessage("", false);
     const html = shown.map(order => {
       const notice=window.ummaKitchenLive?.notice(order)||"";
-      const items = Array.isArray(order.cafe_order_items) ? order.cafe_order_items : [];
+      const allItems = Array.isArray(order.cafe_order_items) ? order.cafe_order_items : [];
+      const items = order.table_number && kitchenQueue ? allItems.filter(item=>!item.table_prepared) : allItems;
       const next = nextStep[order.status];
       const orderStaffRole = order.staffRole || staffRole;
       const allowedForRole = orderStaffRole !== "courier" && ["manager", "cashier", "waiter", "kitchen"].includes(orderStaffRole);
@@ -221,7 +222,7 @@
         ["manager", "cashier", "waiter", "kitchen"].includes(orderStaffRole);
       const cancel = canCancel ? '<button type="button" class="kitchen-cancel" data-order-id="' + esc(order.id) + '" data-new-status="cancelled">Отменить</button>' : "";
       const type = { pickup:"С собой", dine_in: webBoard ? "На месте" : "В кафе", delivery:"Доставка" }[order.order_type] || order.order_type;
-      if(kitchenQueue) return renderPreparationCard(order, items, type, notice, action);
+      if(kitchenQueue) return renderPreparationCard(order, items, order.table_number ? "Стол №"+order.table_number : type, notice, action);
       const itemHtml = items.map(item => '<li><span class="work-order-item-name">' + orderItemPhoto(item) + '<span>' + esc(item.product_name_ru) + (item.ready_stock_state==='planned'?' · готовится к '+esc(new Intl.DateTimeFormat('ru',{timeZone:'Asia/Ho_Chi_Minh',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date(item.preorder_ready_at))):'') + ' × ' + Number(item.quantity) + '</span></span><strong>' + money(item.line_total_vnd) + '</strong></li>').join("");
       const paymentMethod = rubleAmount(order)?"Сбер · "+rubleAmount(order):{ cash:"Наличные", qr:"QR-платёж", bank_transfer:"Банковский перевод", card:"Карта" }[order.payment_method] || order.payment_method;
       const paymentStatus = order.payment_status === "paid" ? "Оплачено" : order.payment_status === "refunded" ? "Возвращено" : "Ожидает оплаты";
@@ -257,7 +258,7 @@
         ? '<div class="kitchen-courier-assignment"><select aria-label="Выбрать курьера" data-courier-select="' + esc(order.id) + '" class="kitchen-courier-select"><option value="">Выберите курьера</option>' + availableCouriers.map(c => '<option value="' + esc(c.telegram_id) + '"' + (Number(c.telegram_id)===Number(order.courier_telegram_id)?' selected':'') + '>' + esc(c.name) + '</option>').join("") + '</select><button type="button" class="kitchen-action" data-assign-courier="' + esc(order.id) + '"' + (availableCouriers.length?'':' disabled') + '>Предложить курьеру</button></div>' : "";
       const canManagePayment = order.canAcceptPayments === true && ["manager","cashier","waiter","kitchen","courier"].includes(orderStaffRole) && !["completed","cancelled"].includes(order.status)
         && (orderStaffRole !== "courier" || (Number(order.courier_telegram_id) === Number(actorTelegramId) && ["picked_up","delivered"].includes(order.delivery_status) && cashOnDelivery(order)));
-      const paymentAction = canManagePayment && order.payment_status !== "paid"
+      const paymentAction = !order.table_number && canManagePayment && order.payment_status !== "paid"
         ? '<button type="button" class="kitchen-action" data-order-id="' + esc(order.id) + '" data-payment-status="paid">' + (orderStaffRole==="courier"?'Принять оплату · '+money(order.total_vnd):'Подтвердить оплату') + '</button>'
         : "";
       const refundAction=orderStaffRole==="manager"&&order.payment_status==="paid"?'<button type="button" class="kitchen-cancel" data-refund-order="'+esc(order.id)+'">Возврат и отмена</button>':"";
@@ -443,7 +444,8 @@
           throw new Error("Заказ принят, но начало приготовления не подтверждено. Нажмите «Начать готовить» ещё раз. "+(startError instanceof Error?startError.message:""));
         }
       } else {
-        await api({ action:"updateStatus", orderId, status, ...(note ? {note} : {}) });
+        await api({ action:"updateStatus", orderId, status, ...(note ? {note} : {}),
+          ...(status==="ready" && current.table_number ? {tableRevision:current.table_revision} : {}) });
       }
       applyStatus(status);
     } catch (error) {
@@ -1207,8 +1209,8 @@
       const next=nextStep[o.status],role=o.staffRole||staffRole;
       const canAdvance=next&&!awaitingCounterPayment(o)&&["manager","waiter","cashier","kitchen"].includes(role)&&(next.status!=="completed"||(o.payment_status==="paid"&&(o.order_type!=="delivery"||o.delivery_status==="delivered")));
       const step=canAdvance?'<button type="button" class="kitchen-action" data-order-id="'+esc(o.id)+'" data-new-status="'+next.status+'">'+next.label+'</button>':"";
-      const add=o.order_type==="dine_in"&&o.payment_status!=="paid"?'<button type="button" class="kitchen-action" data-add-to-bill="'+esc(o.id)+'">＋ Добавить блюда</button>':"";
-      const settle=o.order_type==="dine_in"&&o.payment_status!=="paid"?'<button type="button" class="kitchen-action" data-settle-bill="'+esc(o.id)+'">Перейти к оплате</button>':"";
+      const add=!o.table_number&&o.order_type==="dine_in"&&o.payment_status!=="paid"?'<button type="button" class="kitchen-action" data-add-to-bill="'+esc(o.id)+'">＋ Добавить блюда</button>':"";
+      const settle=!o.table_number&&o.order_type==="dine_in"&&o.payment_status!=="paid"?'<button type="button" class="kitchen-action" data-settle-bill="'+esc(o.id)+'">Перейти к оплате</button>':"";
       return '<article class="staff-active-order"><div class="staff-active-order-head"><strong>Заказ №'+esc(o.order_number)+'</strong><small>'+esc(formatDate(o.created_at))+' · '+esc(type)+'</small></div><div class="staff-active-order-meta"><span class="staff-status-pill">'+esc(awaitingCounterPayment(o)?"Ожидает оплаты у кассира":statusNames[o.status]||o.status)+'</span><span class="staff-payment-pill '+(o.payment_status==="paid"?"is-paid":"is-unpaid")+'">'+esc((rubleAmount(o)?'Сбер · '+rubleAmount(o):{cash:'Наличные',qr:'QR-платёж',bank_transfer:'Банковский перевод',card:'Карта'}[o.payment_method]||o.payment_method||''))+' · '+payment+'</span></div><ul class="staff-active-order-items">'+itemList+'</ul>'+'<div class="staff-active-order-total"><span>Итого</span><strong>'+money(o.total_vnd)+'</strong></div><div class="staff-order-actions-inline">'+counterPaymentButton(o)+paymentProofButton(o)+add+settle+step+'</div></article>';
     }).join(""):'<p class="cafe-empty-cart">Активных заказов пока нет.</p>';
   }

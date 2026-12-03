@@ -64,7 +64,7 @@ for(const [method,service] of [['cash','dine_in'],['qr','pickup'],['qr','deliver
  assert.equal(d.getElementById('webWorkspace').hidden,false);assert.equal(d.querySelector('[data-web-tab="courier"]').hidden,true);
  assert.equal(d.body.dataset.workspace,'pos');
  assert.equal(d.getElementById('webCashViews').hidden,true);
- assert.deepEqual([...d.querySelectorAll('[data-counter-view]:not([hidden])')].map(b=>b.textContent.trim()),['Продажа','Заказы','Сообщения']);
+ assert.deepEqual([...d.querySelectorAll('[data-counter-view]:not([hidden])')].map(b=>b.textContent.trim()),['Продажа','Столики','Заказы','Сообщения']);
  if(method==='qr'){
   const connect=d.getElementById('counterDisplayOpen'),dialog=d.getElementById('counterDisplayDialog');
   const language=d.getElementById('screenLanguageSetting'),layout=d.getElementById('screenLayout');
@@ -674,3 +674,107 @@ for(const [method,service] of [['cash','dine_in'],['qr','pickup'],['qr','deliver
  w.close();
 }
 console.log('PASS counter payment, customer display and authorized incoming message alerts.');
+
+
+// The same counter cart opens a table bill and adds later courses before a single settlement.
+{
+ const dom=new JSDOM(html,{runScripts:'outside-only',url:'https://qa.invalid/staff.html',pretendToBeVisual:true});
+ const w=dom.window,d=w.document;
+ w.AbortSignal=AbortSignal;
+ w.scrollTo=()=>{};
+ w.ummaKitchen={open(){}};
+ w.eval(readFileSync('js/cafe/web-session.js','utf8'));
+ w.ummaStaffAuth.save('a'.repeat(64));
+ const dish={id:'bread',name_ru:'Лепёшка',price_vnd:25000,sku:'UMMA-CAFE-FLATBREAD'};
+ const location={id:'cafe',name:'UMMA'};
+ let bill=null,settlements=0;
+ w.fetch=async(url,options)=>{
+  const body=options?.body?JSON.parse(options.body):{};
+  let data={ok:true};
+  if(url.endsWith('cafe-menu'))Object.assign(data,{products:[dish],inventory:[],locations:[location]});
+  else if(url.includes('catalog=1'))data.products=[dish];
+  else if(body.action==='me')Object.assign(data,{user:{id:1000000000001,name:'Cashier',role:'employee'},
+   assignments:[{location_id:'cafe',staff_role:'cashier',can_accept_payments:true}],locations:[location]});
+  else if(body.action==='list')data.orders=bill?[bill]:[];
+  else if(body.staffOrder){
+   assert.equal(body.tableNumber,4);
+   assert.equal(body.paymentTiming,'later');
+   assert.equal(body.items[0].productId,dish.id);
+   bill={id:'test-table-bill',order_number:501,table_number:4,table_revision:0,location_id:'cafe',order_type:'dine_in',
+    created_via:'staff',staffRole:'cashier',canAcceptPayments:true,status:'pending',payment_status:'pending',
+    payment_method:'cash',total_vnd:25000,cafe_order_items:[{product_name_ru:dish.name_ru,quantity:1}]};
+   data.order={id:bill.id,orderNumber:501,totalVnd:25000,status:'pending'};
+  }else if(body.action==='addItems'){
+   assert.equal(body.orderId,bill.id);
+   assert.equal(body.items[0].productId,dish.id);
+   bill.table_revision++;
+   bill.total_vnd+=25000;
+   bill.status='pending';
+   bill.table_served_at=null;
+   bill.cafe_order_items.push({product_name_ru:dish.name_ru,quantity:1});
+   data.orderId=bill.id;
+  }else if(body.action==='tableServe'){
+   assert.equal(body.revision,bill.table_revision);
+   assert.equal(bill.status,'ready');
+   data.servedAt=bill.table_served_at='2026-12-03T10:00:00Z';
+  }else if(body.action==='tableCheckout'){
+   assert.equal(body.revision,bill.table_revision);
+   assert.ok(bill.table_served_at);
+   bill.table_checkout_by=1000000000001;
+   Object.assign(data,{paymentMethod:'cash',totalVnd:bill.total_vnd});
+  }else if(body.action==='settle'){
+   assert.equal(body.orderId,bill.id);
+   assert.equal(body.tenderedAmountVnd,60000);
+   assert.equal(body.changeGivenVnd,10000);
+   bill.status='completed';
+   bill.payment_status='paid';
+   data.order={status:'completed',paymentStatus:'paid'};
+   settlements++;
+  }
+  return new Response(JSON.stringify(data));
+ };
+ w.eval(readFileSync('js/cafe/order-requests.js','utf8'));
+ w.eval(readFileSync('js/cafe/web-operations.js','utf8'));
+ const click=selector=>{const element=d.querySelector(selector);assert.ok(element,selector);element.click();};
+ const refresh=async()=>{click('#counterTablesRefresh');await tick();};
+ const add=async()=>{
+  click('[data-table-action="add"]');
+  assert.match(d.querySelector('#counterTableDraftName').textContent,/Стол №4/);
+  click('[data-pos-add="bread"]');
+  click('#counterCheckout');
+  await tick();await tick();
+ };
+ await tick();await tick();
+ click('[data-counter-view="tables"]');
+ await tick();
+ assert.equal(d.querySelectorAll('[data-table-number]').length,6);
+ click('[data-table-number="4"]');
+ await add();
+ assert.equal(d.querySelector('[data-table-action="pay"]'),null);
+ assert.equal(settlements,0);
+ bill.status='ready';
+ await refresh();
+ click('[data-table-action="serve"]');
+ await tick();
+ await add();
+ assert.equal(bill.total_vnd,50000);
+ assert.equal(settlements,0);
+ bill.status='ready';
+ await refresh();
+ click('[data-table-action="serve"]');
+ await tick();
+ click('[data-table-action="pay"]');
+ await tick();
+ assert.equal(d.querySelector('#counterPayment').hidden,false);
+ const cash=d.querySelector('#posCash');
+ cash.value='60000';
+ cash.dispatchEvent(new w.Event('input',{bubbles:true}));
+ click('#posSubmit');
+ await tick();await tick();
+ assert.equal(settlements,1);
+ click('#counterPaymentBack');
+ await tick();
+ assert.equal(d.querySelector('[data-table-number="4"]').dataset.occupied,'false');
+ dom.window.close();
+}
+console.log('PASS numbered table opens unpaid, sends two courses, serves and closes on one cash settlement.');
