@@ -1,7 +1,7 @@
 /* POS and account control for the standalone web staff app. Server prices are authoritative. */
 (()=>{'use strict';const $=id=>document.getElementById(id),base='https://zwzojugspldexyyljwpr.supabase.co/functions/v1/',auth=window.ummaStaffAuth;
 const money=v=>new Intl.NumberFormat('vi-VN',{style:'currency',currency:'VND',maximumFractionDigits:0}).format(Number(v)||0),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let catalog=null,catalogLocation='',me=null,products=[],inventory=[],stockControl=false,cart=new Map(),busy=false,installPrompt=null,currentTab='';
+let catalog=null,catalogLocation='',catalogStockPaused=false,me=null,products=[],inventory=[],stockControl=false,cart=new Map(),busy=false,installPrompt=null,currentTab='';
 const requested=new URLSearchParams(location.search).get('work');
 const invite=new URLSearchParams(location.hash.slice(1)).get('invite');
 if(requested==='stock'){
@@ -101,20 +101,24 @@ async function loadAvailability(){
  if(!r.ok||!d.ok||!Array.isArray(d.products))throw Error('Не удалось обновить наличие и план готовки');
  if(id!==$('posLocation').value)return;
  catalog=new Map(d.products.map(p=>[p.id,p]));catalogLocation=id;
+ catalogStockPaused=d.stockChecksPaused===true;
 }
 function available(){
- const id=$('posLocation').value,ready=me?.locations?.find(l=>l.id===id)?.ready_stock_enabled===true;
+ const id=$('posLocation').value;
+ const paused=catalogLocation===id?catalogStockPaused:cafeLocations.find(l=>l.id===id)?.cafe_stock_checks_paused===true;
+ const ready=!paused&&me?.locations?.find(l=>l.id===id)?.ready_stock_enabled===true;
+ const managed=stockControl&&!paused;
  return products.flatMap(p=>{
   const i=inventory.find(i=>i.location_id===id&&i.product_id===p.id),row=catalogLocation===id?catalog?.get(p.id):null;
-  const c=ready||row?.eggUnitsPerPortion?row:null;
+  const c=ready||paused||row?.eggUnitsPerPortion?row:null;
   if(p.sku==='UMMA-CAFE-FRIED-EGGS-EXTRA'&&!c?.variantOf)return [];
   if(p.sku?.startsWith('UMMA-COMBO-')&&!c?.comboComponents&&!c?.comboConfiguration)return [];
   if(c?.comboConfiguration&&window.ummaCafeCombo){
     const config=c.comboConfiguration;
     return {...p,...c,...window.ummaCafeCombo.quote(config,window.ummaCafeCombo.defaults(config))};
   }
-  const quantity=ready?(!i?.ready_stock_confirmed||i.ready_stock_state!=='ready'||i.is_available===false?0:Math.max(0,Math.floor(Number(i.quantity)-Number(i.reserved_quantity||0)))):stockControl?(i?.is_available===false?0:Math.max(0,Number(i?.quantity||0)-Number(i?.reserved_quantity||0))):99;
-  return {...p,price_vnd:!ready&&stockControl&&i?.price_vnd!=null?Number(i.price_vnd):Number(p.price_vnd),stockManaged:ready||stockControl||c?.stockManaged,variantOf:c?.variantOf,eggUnitsPerPortion:c?.eggUnitsPerPortion,eggStockAvailable:c?.eggStockAvailable,available:c?Math.max(0,Number(c.available)||0):quantity,plannedQuantity:c?.plannedQuantity||0,plannedAvailable:Math.max(0,Number(c?.plannedAvailable)||0),plannedReadyAt:c?.plannedReadyAt,planRevision:c?.planRevision};
+  const quantity=ready?(!i?.ready_stock_confirmed||i.ready_stock_state!=='ready'||i.is_available===false?0:Math.max(0,Math.floor(Number(i.quantity)-Number(i.reserved_quantity||0)))):managed?(i?.is_available===false?0:Math.max(0,Number(i?.quantity||0)-Number(i?.reserved_quantity||0))):99;
+  return {...p,price_vnd:!ready&&managed&&i?.price_vnd!=null?Number(i.price_vnd):Number(p.price_vnd),stockManaged:ready||managed||c?.stockManaged,variantOf:c?.variantOf,eggUnitsPerPortion:c?.eggUnitsPerPortion,eggStockAvailable:c?.eggStockAvailable,available:c?Math.max(0,Number(c.available)||0):quantity,plannedQuantity:c?.plannedQuantity||0,plannedAvailable:Math.max(0,Number(c?.plannedAvailable)||0),plannedReadyAt:c?.plannedReadyAt,planRevision:c?.planRevision};
  });
 }
 function readyLimit(product, currentProducts){

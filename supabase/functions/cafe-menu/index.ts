@@ -38,7 +38,7 @@ Deno.serve(async (req) => {
         .order("sort_order", { ascending: true }),
       supabase
         .from("locations")
-        .select("id, name, address, city, country, latitude, longitude, delivery_zone, ready_stock_enabled")
+        .select("id, name, address, city, country, latitude, longitude, delivery_zone, ready_stock_enabled, cafe_stock_checks_paused")
         .eq("location_type", "cafe")
         .eq("is_active", true)
         .order("name", { ascending: true }),
@@ -62,7 +62,12 @@ Deno.serve(async (req) => {
     }
 
     const staffedLocationIds = new Set((staffAssignments ?? []).map((item) => item.location_id));
-    const availableLocations = (locations ?? []).filter((item) => staffedLocationIds.has(item.id));
+    const availableLocations = (locations ?? [])
+      .filter((item) => staffedLocationIds.has(item.id))
+      .map((item) => ({
+        ...item,
+        ready_stock_enabled: item.ready_stock_enabled && !item.cafe_stock_checks_paused,
+      }));
 
     return respond({
       ok: true,

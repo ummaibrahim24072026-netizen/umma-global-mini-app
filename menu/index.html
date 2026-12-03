@@ -1043,7 +1043,7 @@ function sectionIncludes(section,{dish,batch}){
   return Boolean(placement)||(dish.catalog_preview&&cafeSku(dish)?.startsWith('BREAKFAST-'));
  }
  if(!placement)return false;
- const available=stockLeft(dish)>0&&(section!=='daily'||dish.stockManaged);
+ const available=stockLeft(dish)>0&&(section!=='daily'||dish.stockManaged||dish.stockChecksPaused);
  return available||placement.allowPreorder===true&&orderableFuture(batch);
 }
 function displayBatch(dish,batch){
@@ -1276,7 +1276,7 @@ function catalogRows(rows){
 function visibleDish(p){
  return !p.unlisted&&!p.variantOf&&(!p.isPreorder||p.plannedQuantity>0);
 }
-function stockLeft(p){return p.catalog_preview?0:p.stockManaged?Math.max(0,Number(p.available)||0):99;}
+function stockLeft(p){return p.catalog_preview?0:p.stockManaged||p.stockChecksPaused?Math.max(0,Number(p.available)||0):99;}
 function componentLimits(){
  const limits=new Map();
  for(const combo of publishedCombos()){
@@ -1322,7 +1322,7 @@ function shortages(){
  return [...cart].some(([id,n])=>n>cartLimit(products.find(p=>p.id===id)||{stockManaged:true},limits));
 }
 function stockSummary(p){
- if(p.catalog_preview||!p.stockManaged)return '';
+ if(p.catalog_preview||!p.stockManaged||p.stockChecksPaused)return '';
  const ready=['daily','family'].includes(cafeSection)&&stockLeft(p)>0?t('Готово сегодня')+' · ':'';
  return '<div class="cafe-availability"><small class="cafe-stock-count">'+esc(ready+t('В наличии: {count}',{count:num(stockLeft(p))}))+'</small></div>';
 }
@@ -1660,13 +1660,14 @@ function renderOrderCatalog(terms,dishes){
   const image=safeImage(dish), title=name(dish);
   const scheduled=orderableFuture(batch);
   const ready=dish.stockManaged&&stockLeft(dish)>0;
+  const canOrder=ready||dish.stockChecksPaused&&stockLeft(dish)>0;
   const unit=weight(dish);
   return '<article class="storefront-order-card">'+(image?'<img src="'+esc(image)+'" alt="" loading="lazy">':'')+
    '<div><h3>'+esc(title)+'</h3>'+(unit?'<p>'+esc(unit)+'</p>':'')+
    (scheduled?'<strong class="cafe-product-price">'+esc(money(batch.price_vnd))+'</strong>'+preorderCard(batch,title):
-    ready?'<p>'+esc(t('Готово сегодня'))+'</p><strong class="cafe-product-price">'+esc(money(dish.price_vnd))+'</strong>'+cardQuantity(dish,title):
+    canOrder?(ready?'<p>'+esc(t('Готово сегодня'))+'</p>':'')+'<strong class="cafe-product-price">'+esc(money(dish.price_vnd))+'</strong>'+cardQuantity(dish,title):
     '<p>'+esc(t('Цену и время подтвердит кафе'))+'</p>')+
-   '<button class="plain-btn" type="button" data-dish-inquiry="'+esc(title)+'">'+esc(t(scheduled||ready?'Другой размер или время':'Уточнить заказ'))+'</button></div></article>';
+   '<button class="plain-btn" type="button" data-dish-inquiry="'+esc(title)+'">'+esc(t(scheduled||canOrder?'Другой размер или время':'Уточнить заказ'))+'</button></div></article>';
  }).join('');
  const cakes=preorderDate?[]:['Медовик','Наполеон','Красный бархат','Шоколад'].filter(cake=>!terms.length||matchesMenuSearch({name_ru:t(cake)},terms));
  const wholeCake=cakes.length?'<article class="storefront-order-card storefront-whole-cakes"><div><h3>'+esc(t('Торты целиком'))+'</h3><p>'+esc(t('20 порций · цену и время подтвердит кафе'))+'</p>'+
