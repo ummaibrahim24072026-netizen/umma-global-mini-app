@@ -142,7 +142,7 @@
   function openCancel(row){
     openEditor({action:'cancel',location:hooks.location(),id:row.id},'Отменить запись',
       '<label>Причина отмены<input name="note" maxlength="300" required></label>'+
-      (row.status==='issued'?'<label><input name="restore" type="checkbox" required> Вернуть ошибочно списанные порции в остаток</label>':''),
+      (row.status==='issued'&&!row.stockBypassed?'<label><input name="restore" type="checkbox" required> Вернуть ошибочно списанные порции в остаток</label>':''),
       'Подтвердить отмену');
   }
   function rowMarkup(row,manager,isKitchen){
