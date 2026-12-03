@@ -64,7 +64,7 @@ for(const [method,service] of [['cash','dine_in'],['qr','pickup'],['qr','deliver
  assert.equal(d.getElementById('webWorkspace').hidden,false);assert.equal(d.querySelector('[data-web-tab="courier"]').hidden,true);
  assert.equal(d.body.dataset.workspace,'pos');
  assert.equal(d.getElementById('webCashViews').hidden,true);
- assert.deepEqual([...d.querySelectorAll('[data-counter-view]:not([hidden])')].map(b=>b.textContent.trim()),['Продажа','Заказы','Сообщения']);
+ assert.deepEqual([...d.querySelectorAll('[data-counter-view]:not([hidden])')].map(b=>b.textContent.trim()),['Продажа','Столики','Заказы','Сообщения']);
  if(method==='qr'){
   const connect=d.getElementById('counterDisplayOpen'),dialog=d.getElementById('counterDisplayDialog');
   const language=d.getElementById('screenLanguageSetting'),layout=d.getElementById('screenLayout');
