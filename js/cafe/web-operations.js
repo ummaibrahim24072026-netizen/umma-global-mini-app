@@ -258,6 +258,10 @@ $('posProducts').addEventListener('error',event=>{
 const amount=()=>[...cart.values()].reduce((sum,line)=>sum+line.quantity*line.product.price_vnd,0);
 const cartItems=()=>[...cart.values()].map(({product,quantity})=>({product_name_ru:product.name_ru||product.name_en||product.name_vi,quantity,
  combo_components:product.comboComponents,preorder_ready_at:product.preorderRevision?product.plannedReadyAt:null}));
+const saleItems=()=>[...cart].map(([id,{product,quantity}])=>({productId:product.productId||id,quantity,
+ ...(product.preorderRevision?{planRevision:product.preorderRevision}:{}),
+ ...(product.eggExtraCount?{comboSelection:{extraEggs:product.eggExtraCount},expectedUnitPriceVnd:product.price_vnd}:
+  product.comboSelection?{comboSelection:product.comboSelection,expectedUnitPriceVnd:product.price_vnd}:{})}));
 const itemsMarkup=items=>'<ul>'+items.map(item=>'<li>'+esc(item.product_name_ru)+' × '+esc(item.quantity)+
  (item.preorder_ready_at?'<small> · Предзаказ к '+esc(batchTime.format(new Date(item.preorder_ready_at)))+'</small>':'')+
  (item.combo_components?.length?'<ul>'+item.combo_components.map(option=>'<li>'+
@@ -283,7 +287,7 @@ const readyForCourier=order=>order.order_type==='delivery'&&order.status==='read
  !['picked_up','delivered'].includes(order.delivery_status)&&canPrepareCounterOrder(order);
 const counterOrderReady=order=>readyForCounterPickup(order)||readyForCourier(order);
 const canTakePayment=order=>order.canAcceptPayments===true&&order.payment_status==='pending'&&!closedOrder(order);
-const needsCounterPayment=order=>canTakePayment(order)&&order.payment_timing!=='on_delivery'&&
+const needsCounterPayment=order=>!order.table_number&&canTakePayment(order)&&order.payment_timing!=='on_delivery'&&
  ['cash','qr','bank_transfer'].includes(order.payment_method);
 const newCounterOrder=order=>order.created_via==='customer'&&!order.accepted_by_telegram_id&&
  ['pending','confirmed'].includes(order.status);
@@ -365,11 +369,15 @@ const result=message=>{$('posResult').textContent=message;};
 const counterStatus=message=>{$('counterStatus').textContent=message;};
 const serviceLabels={pickup:'С собой',dine_in:'На месте',delivery:'Доставка'};
 let saleService='',saleDeliveryPoint=null,cafeLocations=[];
+let tableDraft=null,selectedTable=1;
 const deliveryDetails=()=>saleService==='delivery'?{
  deliveryAddress:$('posDeliveryAddress').value.trim(),customerPhone:$('posDeliveryPhone').value.trim(),
 }:{};
 function resetSaleService(){
  delete $('counterSale').dataset.basket;
+ delete $('counterSale').dataset.tableOrder;
+ tableDraft=null;
+ $('counterTableDraft').hidden=true;
  saleService='';
  saleDeliveryPoint=null;
  $('posDeliveryMapStatus').textContent='';
@@ -414,6 +422,7 @@ function counterStage(order){
  if(delivery&&order.delivery_status==='delivered')return 'Доставлен';
  if(delivery&&order.delivery_status==='picked_up')return 'Курьер в пути';
  if(order.preorder_waiting)return 'Ожидается партия';
+ if(order.table_number&&order.status==='ready')return tableStage(order);
  if(order.status==='ready')return delivery&&readyForCourier(order)?'Готов к передаче курьеру':
   readyToIssue(order)?'Готов к выдаче':'Готов, выдача после оплаты';
  return {pending:'Новый',confirmed:'Принят',preparing:'Готовится'}[order.status]||'В работе';
@@ -462,7 +471,7 @@ function updateCartJump(){
  $('posCartJump').hidden=!cart.size||currentTab!=='pos'||counterView!=='sale'||$('counterSale').dataset.basket==='open';
 }
 function paymentFields(){
- window.ummaCounterIssues?.stock(locationId(),cart.size>0,busy);
+ window.ummaCounterIssues?.stock(locationId(),!tableDraft&&cart.size>0,busy);
  const cash=paymentMethod()==='cash',fx=fxCash()&&!switchingPayment,due=paymentDue(),received=Number($('posCash').value);
  const draft=!payOrder&&cart.size>0;
  const isDelivery=saleService==='delivery';
@@ -524,7 +533,11 @@ function paymentFields(){
   if(fx)fxInfo.textContent=fxReady()?'К оплате ≈ '+fxFormat(Math.ceil(due/activeFxQuote().vndPerUnit*100)/100)+' · 1 '+fxCurrency()+' = '+money(activeFxQuote().vndPerUnit)+' · Google Finance · '+new Date(activeFxQuote().quotedAt).toLocaleString('ru-RU'):'Ожидаем актуальный курс Google Finance';
  $('posCash').disabled=!activeCash||busy;
  $('posLocation').disabled=busy;
- $('counterCheckout').disabled=busy||!cart.size||unavailable||!serviceReady;
+ $('counterCheckout').disabled=busy||!cart.size||unavailable||(tableDraft
+  ? Boolean($('counterStatus').dataset.offline)||[...cart.values()].some(line=>line.product.preorderRevision)
+  : !serviceReady);
+ $('counterCheckout').textContent=tableDraft?'Отправить на кухню':'К оплате';
+ $('counterTableDraftCancel').disabled=busy;
  $('counterSummaryToolbar').hidden=!draft;
  $('counterAddProducts').disabled=busy;
  $('posSubmit').disabled=busy||(payOrder?.guestCash===true&&!payOrder.guestCashLoaded)||
@@ -609,7 +622,7 @@ function showPayment(order,payment=null){
   $('posReloadQr').hidden=!(pending&&electronic&&!canConfirm);
   $('posShowScreen').hidden=!(pending&&order.paymentMethod==='qr'&&payment&&screen());
   $('counterNewSale').hidden=pending||paymentFrom==='orders';
-  $('counterPaymentBack').textContent=paymentFrom==='orders'||order.paymentStatus==='paid'?'К заказу':'К продаже';
+  $('counterPaymentBack').textContent=paymentFrom==='tables'?'К столикам':paymentFrom==='orders'||order.paymentStatus==='paid'?'К заказу':'К продаже';
   $('posPaymentHint').textContent=order.paymentStatus==='paid'?'Оплачено. Назовите гостю номер заказа.'
    :!pending?'Заказ закрыт.'
    :order.paymentMethod==='cash'?''
@@ -724,10 +737,7 @@ async function sell(event){
     fulfillment.dispatchMode='manual';
    }
    const common={initData:auth.credential(),staffOrder:true,locationId:locationId(),...fulfillment,
-    items:[...cart].map(([id,{product,quantity}])=>({productId:product.productId||id,quantity,
-     ...(product.preorderRevision?{planRevision:product.preorderRevision}:{}),
-     ...(product.eggExtraCount?{comboSelection:{extraEggs:product.eggExtraCount},expectedUnitPriceVnd:product.price_vnd}:
-      product.comboSelection?{comboSelection:product.comboSelection,expectedUnitPriceVnd:product.price_vnd}:{})}))};
+    items:saleItems()};
    const response=await window.ummaCafeRequests.request(base+(foreign?'cafe-counter-payment':'create-cafe-order'),foreign
     ? {...common,action:'create',method}
     : {...common,paymentMethod:fx?'cash':method,paymentTiming:'now',customerName:'Гость',customerPhone:common.customerPhone||'',customerNote:''});
@@ -784,7 +794,7 @@ function counterOrderMarkup(order){
  const start=canStartCounterOrder(order);
  const issue=canIssuePreorder(order)?counterOrderButton(order,'issue-preorder','Заказ выдан'):
   canIssue(order)?counterOrderButton(order,'issue',ready?'Выдано':'Собрать и выдать',!start):'';
- const action=mayPay?counterOrderButton(order,'pay',order.hasPendingPaymentProof?'Проверить оплату':order.payment_method==='cash'?'Принять оплату':'Открыть оплату'):
+ const action=order.table_number&&!closedOrder(order)?counterOrderButton(order,'table','Открыть счёт'):mayPay?counterOrderButton(order,'pay',order.hasPendingPaymentProof?'Проверить оплату':order.payment_method==='cash'?'Принять оплату':'Открыть оплату'):
   start?counterOrderButton(order,'start','Взять в работу'):canFinishCounterDelivery(order)?counterOrderButton(order,'ready','Заказ готов'):issue;
  const actor=order.preparationActor&&order.status==='preparing'?
   '<p>'+esc((order.preparation_station==='kitchen'?'Готовится на кухне':'Собирается на стойке')+' · '+order.preparationActor)+'</p>':'';
@@ -798,7 +808,7 @@ function counterOrderMarkup(order){
   '<details class="counter-order-details"><summary><span class="counter-order-ident">'+
   (fresh?'<span class="counter-order-mark is-new" aria-hidden="true"></span>':'')+
   '<strong>№'+esc(order.order_number)+'</strong></span><strong class="counter-order-total">'+money(order.total_vnd)+'</strong>'+
-  '<small class="counter-order-stage">'+esc(serviceLabels[order.order_type]||'')+' · '+esc(counterStage(order))+'</small>'+
+  '<small class="counter-order-stage">'+esc(order.table_number?'Стол №'+order.table_number:serviceLabels[order.order_type]||'')+' · '+esc(counterStage(order))+'</small>'+
   '<span class="counter-order-payment '+paymentClass+'">'+counterPaymentLabel(order)+'</span>'+
   (readyForCourier(order)&&order.delivery_status==='waiting_courier'?'<small>Ожидает курьера</small>':'')+
   (readyForCourier(order)&&order.delivery_status==='courier_assigned'?'<small>Курьер назначен</small>':'')+
@@ -925,6 +935,8 @@ async function refreshCounterOrders({afterMutation=false}={}){
   loadedLocation=selected;
   if($('counterStatus').dataset.offline){delete $('counterStatus').dataset.offline;counterStatus('');}
   renderCounterOrders();
+  renderCounterTables();
+  if(tableDraft)paymentFields();
   window.ummaKitchenLive?.update(counterOrders);
   const open=payOrder,latest=counterOrders.find(order=>order.id===open?.id);
   if(open&&latest){
@@ -962,6 +974,8 @@ async function refreshCounterOrders({afterMutation=false}={}){
    $('counterStatus').dataset.offline='true';
    counterStatus('Не удалось обновить заказы. Нажмите «Обновить».');
    renderCounterOrders();
+   renderCounterTables();
+   if(tableDraft)paymentFields();
   }
  }finally{
   orderFetch=null;
@@ -976,7 +990,7 @@ function syncCounterMessageAlert(){
 }
 function setCounterView(view,{draft=false,from='sale',refresh=true,openUnread=false}={}){
  if(currentTab!=='pos')return;
- const ids={sale:'counterSale',payment:'counterPayment',orders:'counterOrders',messages:'webMessages'};
+ const ids={sale:'counterSale',tables:'counterTables',payment:'counterPayment',orders:'counterOrders',messages:'webMessages'};
  counterView=view;
  $('webPos').dataset.counterScreen=view;
  syncCounterMessageAlert();
@@ -985,7 +999,7 @@ function setCounterView(view,{draft=false,from='sale',refresh=true,openUnread=fa
  if(view==='payment'){
   if(!$('counterStatus').dataset.offline)counterStatus('');
   paymentFrom=from;
-  $('counterPaymentBack').textContent=from==='orders'?'К заказу':'К продаже';
+  $('counterPaymentBack').textContent=from==='tables'?'К столикам':from==='orders'?'К заказу':'К продаже';
  }
  const activeView=view==='payment'?paymentFrom:view;
  for(const [name,id] of Object.entries(ids))$(id).hidden=name!==view;
@@ -1003,6 +1017,11 @@ function setCounterView(view,{draft=false,from='sale',refresh=true,openUnread=fa
   showPickupPair();
   if(refresh)void refreshCounterOrders();
  }else syncCounterReadyShortcut();
+ if(view==='tables'){
+  renderCounterTables();
+  if(refresh)void refreshCounterOrders();
+ }
+ if(view==='sale')paymentFields();
  updateCartJump();
  syncCustomerScreen();
  if(view==='messages')document.dispatchEvent(new CustomEvent('umma:counter-messages',{detail:{openUnread}}));
@@ -1011,6 +1030,111 @@ function setCounterView(view,{draft=false,from='sale',refresh=true,openUnread=fa
  syncCounterChatViewport();
  if(document.body.classList.contains('counter-cash-keyboard'))syncCashKeyboard();
 }
+const tableBill=number=>counterOrders.find(order=>order.table_number===number&&!closedOrder(order));
+const tableName=number=>'Стол №'+number;
+const tableStage=order=>order.table_checkout_by?'Идёт оплата':order.table_served_at?'Подано':
+ order.status==='ready'?'Готов к подаче':order.status==='preparing'?'Готовится':'На кухне';
+function renderCounterTables(){
+ const grid=$('counterTableGrid'),bill=$('counterTableBill');
+ const online=Boolean(locationId())&&loadedLocation===locationId()&&!$('counterStatus').dataset.offline;
+ const markup=Array.from({length:6},(_,index)=>{
+  const number=index+1, order=tableBill(number);
+  return '<button type="button" data-table-number="'+number+'" data-occupied="'+Boolean(order)+'" aria-pressed="'+
+    (selectedTable===number)+'"><strong>'+tableName(number)+'</strong><small>'+(!online?'—':order?tableStage(order):'Свободен')+
+    '</small>'+(online&&order?'<b>'+money(order.total_vnd)+'</b>':'')+'</button>';
+ }).join('');
+ if(grid.tableMarkup!==markup){
+  const focused=grid.contains(document.activeElement)&&document.activeElement.dataset.tableNumber;
+  grid.innerHTML=markup;
+  grid.tableMarkup=markup;
+  if(focused)grid.querySelector('[data-table-number="'+focused+'"]')?.focus({preventScroll:true});
+ }
+ const order=tableBill(selectedTable);
+ const button=(action,label,primary=false)=>'<button type="button" data-table-action="'+action+'"'+
+   (primary?' class="primary"':'')+(busy?' disabled':'')+'>'+label+'</button>';
+ let body='<h2>'+tableName(selectedTable)+'</h2>';
+ if(!online)body+='<p>'+($('counterStatus').dataset.offline?'Нет связи со стойкой. Обновите счета.':'Загружаем счета…')+'</p>';
+ else if(!order)body+='<p>Свободен</p><div class="counter-actions">'+button('add','Добавить блюда',true)+'</div>';
+ else{
+  body+='<p>'+tableStage(order)+' · Заказ №'+esc(order.order_number)+'</p>'+itemsMarkup(order.cafe_order_items||[])+
+   '<div class="pos-total"><span>К оплате</span><strong>'+money(order.total_vnd)+'</strong></div><div class="counter-actions">'+
+   (order.table_checkout_by?'':button('add','Добавить блюда',order.status!=='ready'))+
+   (order.status==='ready'?(order.table_served_at?button('pay',order.table_checkout_by?'Открыть оплату':'Оплатить счёт',true):
+    button('serve','Отметить подачу',true)):'')+'</div>';
+ }
+ if(bill.tableMarkup!==body){bill.innerHTML=body;bill.tableMarkup=body;}
+}
+$('counterTablesRefresh').onclick=()=>void refreshCounterOrders();
+$('counterTableGrid').onclick=event=>{
+ const button=event.target.closest('[data-table-number]');
+ if(!button||busy)return;
+ selectedTable=Number(button.dataset.tableNumber);
+ if(!$('counterStatus').dataset.offline)counterStatus('');
+ renderCounterTables();
+};
+$('counterTableBill').onclick=event=>{
+ const button=event.target.closest('[data-table-action]');
+ if(!button||busy||loadedLocation!==locationId()||$('counterStatus').dataset.offline)return;
+ const action=button.dataset.tableAction,order=tableBill(selectedTable);
+ if(action==='add'){
+  if(tableDraft?.number===selectedTable&&tableDraft.id===(order?.id||null)){setCounterView('sale');return;}
+  if(cart.size){counterStatus('Сначала завершите набор блюд в корзине.');return;}
+  showPayment(null);resetSaleService();
+  tableDraft={number:selectedTable,id:order?.id||null};
+  saleService='dine_in';
+  $('counterSale').dataset.tableOrder='';
+  $('counterTableDraft').hidden=false;
+  $('counterTableDraftName').textContent=tableName(selectedTable)+' · '+(order?'Дозаказ':'Новый заказ');
+  counterStatus('');
+  setCounterView('sale');
+  $('posSearch').focus({preventScroll:true});
+ }else if(order){
+  if(action==='pay'&&cart.size){counterStatus('Сначала завершите набор блюд в корзине.');return;}
+  void updateTableBill(order,action);
+ }
+};
+$('counterTableDraftCancel').onclick=()=>{
+ if(busy)return;
+ cart.clear();resetSaleService();renderCart();setCounterView('tables');
+};
+async function sendTableItems(){
+ if(busy||!tableDraft||$('counterCheckout').disabled)return;
+ const draft=tableDraft,location=locationId(),items=saleItems();
+ busy=true;paymentFields();
+ counterStatus('Отправляем блюда на кухню…');
+ try{
+  const response=await window.ummaCafeRequests.request(base+(draft.id?'cafe-kitchen':'create-cafe-order'),
+   draft.id?{initData:auth.credential(),action:'addItems',orderId:draft.id,items}:
+    {initData:auth.credential(),staffOrder:true,locationId:location,tableNumber:draft.number,orderType:'dine_in',paymentMethod:'cash',paymentTiming:'later',items});
+  const data=await response.json();
+  if(!response.ok||!data.ok)throw Error(data.error||'Не удалось сохранить блюда.');
+  selectedTable=draft.number;
+  cart.clear();resetSaleService();renderCart();setCounterView('tables',{refresh:false});
+  counterStatus('Блюда отправлены на кухню.');
+ }catch(error){counterStatus(error.message);}
+ finally{busy=false;paymentFields();renderCounterTables();void refreshCounterOrders({afterMutation:true});}
+}
+async function updateTableBill(order,action){
+ busy=true;renderCounterTables();paymentFields();counterStatus('');
+ try{
+  const data=await api(action==='serve'?'tableServe':'tableCheckout',{orderId:order.id,revision:order.table_revision},'cafe-kitchen');
+  if(action==='serve'){
+   order.table_served_at=data.servedAt;
+   counterStatus('Подача отмечена.');
+   return;
+  }
+  const target={id:order.id,orderNumber:order.order_number,totalVnd:data.totalVnd,paymentStatus:order.payment_status,
+   paymentMethod:data.paymentMethod,status:order.status,items:order.cafe_order_items,staffCounter:true,tableNumber:order.table_number};
+  selectedMethod=target.paymentMethod;
+  $('posCash').value='';result('');
+  setCounterView('payment',{from:'tables'});showPayment(target);
+  showPayment(target,await paymentDetails(target));
+ }catch(error){
+  if(counterView==='payment')result(error.message);
+  else counterStatus(error.message);
+ }
+ finally{busy=false;paymentFields();renderCounterTables();void refreshCounterOrders({afterMutation:true});}
+}
 const preorderHandover=$('counterPreorderHandover');
 function counterOrderAction(event){
  const button=event.target.closest('[data-counter-action]');
@@ -1018,6 +1142,11 @@ function counterOrderAction(event){
  const order=counterOrders.find(order=>order.id===button.dataset.orderId);
  if(!order)return;
  const action=button.dataset.counterAction;
+ if(action==='table'){
+  selectedTable=order.table_number;
+  setCounterView('tables');
+  return;
+ }
  if(action==='issue-preorder'){
   if(!canIssuePreorder(order))return;
   preorderHandover.dataset.orderId=order.id;
@@ -1110,7 +1239,7 @@ $('posLocation').onchange=()=>{
  counterOrdersRevision++;
  cart.clear();resetSaleService();counterOrders=[];loadedLocation='';result('');counterStatus('');
  $('pickupPairStatus').textContent='';
- renderCounterOrders();
+ renderCounterOrders();renderCounterTables();
  showPayment(null);renderCart();menu();showPair(screen());showPickupPair();
  void loadAvailability().then(()=>{menu();paymentFields();}).catch(error=>counterStatus(error.message));
  void refreshCounterOrders();
@@ -1467,12 +1596,14 @@ function openPaidCounterSale({refresh=false}={}){
 }
 $('counterPaymentBack').onclick=()=>{
  if(busy)return;
- if(paymentFrom==='orders')returnToCounterOrder();
+ if(paymentFrom==='tables'){showPayment(null);setCounterView('tables');}
+ else if(paymentFrom==='orders')returnToCounterOrder();
  else if(payOrder?.paymentStatus==='paid')openPaidCounterSale({refresh:true});
  else setCounterView('sale');
 };
 $('counterCheckout').onclick=()=>{
  if(busy)return;
+ if(tableDraft){void sendTableItems();return;}
  if(cart.size){result('');if(payOrder)showPayment(null);}
  setCounterView('payment');
 };
@@ -2120,7 +2251,21 @@ $('webLoginForm').onsubmit=async e=>{e.preventDefault();$('webLoginSubmit').disa
 // A recovered order still needs its payment checked against the actual receipt.
 document.addEventListener('umma:cafe-operation-recovered',async event=>{
  const {payload,result:recovered}=event.detail;
- if(!payload.staffOrder||!recovered.order||currentTab!=='pos')return;
+ if(currentTab!=='pos')return;
+ const recoveredTable=payload.tableNumber||(payload.action==='addItems'&&
+   (counterOrders.find(order=>order.id===payload.orderId)?.table_number||(tableDraft?.id===payload.orderId&&tableDraft.number)));
+ if(recoveredTable){
+  if(payload.locationId&&payload.locationId!==locationId()&&
+     Array.from($('posLocation').options).some(option=>option.value===payload.locationId)){
+   $('posLocation').value=payload.locationId;
+   $('posLocation').dispatchEvent(new Event('change'));
+  }
+  selectedTable=recoveredTable;
+  cart.clear();resetSaleService();renderCart();setCounterView('tables',{refresh:false});
+  counterStatus('Блюда сохранены и переданы на кухню.');
+  void refreshCounterOrders({afterMutation:true});return;
+ }
+ if(!payload.staffOrder||!recovered.order)return;
  if(payload.locationId!==locationId()){
   if(!Array.from($('posLocation').options).some(option=>option.value===payload.locationId))return;
   $('posLocation').value=payload.locationId;

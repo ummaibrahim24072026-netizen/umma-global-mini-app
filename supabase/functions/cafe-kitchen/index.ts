@@ -555,6 +555,24 @@ Deno.serve(async req => {
       return response({ ok: true, dispatchBoard, orders: enrichedOrders, courierOffers:dispatchBoard?.offers||offers||[], staffRole, locationIds: assignedLocationIds, couriers, actorTelegramId: telegramId, locations: mapLocations ?? [] });
     }
 
+    if (body.action === "tableServe" || body.action === "tableCheckout") {
+      if (typeof body.orderId !== "string" || !/^[0-9a-f-]{36}$/i.test(body.orderId) ||
+          !Number.isSafeInteger(body.revision) || body.revision < 0 || body.revision > 2147483647) {
+        return response({ok:false,error:"Обновите счёт столика."},400);
+      }
+      const {data,error}=await supabase.rpc("cafe_table_action",{
+        p_actor:telegramId,p_order:body.orderId,p_action:body.action==="tableServe"?"serve":"checkout",p_revision:body.revision,
+      });
+      if(error){
+        if(error.message==="TABLE_ACCESS")return response({ok:false,error:"Нет доступа к счёту столика."},403);
+        if(error.message==="TABLE_NOT_SERVED")return response({ok:false,error:"Сначала отметьте подачу блюд."},409);
+        if(error.message==="TABLE_ITEMS_CHANGED")return response({ok:false,error:"Счёт изменился. Проверьте блюда и повторите действие."},409);
+        console.error("Table action failed",error.message);
+        return response({ok:false,error:"Не удалось обновить счёт столика."},500);
+      }
+      return response(data);
+    }
+
     if (body.action === "addItems") {
       const orderId = body.orderId;
       const items = body.items;
@@ -572,6 +590,9 @@ Deno.serve(async req => {
         })),
       });
       if (error) {
+        if(error.message==="TABLE_CHECKOUT_STARTED")return response({ok:false,error:"Оплата уже началась. Счёт закрыт для дозаказов."},409);
+        if(/READY_STOCK_UNAVAILABLE|INVALID_COMBO_SELECTION|COMBO_PRICE_CHANGED/.test(error.message))
+          return response({ok:false,error:"Цена, состав или наличие блюда изменились. Проверьте корзину."},409);
         const clientError = /Invalid idempotent order request|Idempotency key reused|Staff operation access denied|Order operation access denied|Invalid staff|Staff access denied|Order not found|Only dine-in bills|Bill is already closed|Staff cannot add items|Invalid order items|Invalid item|Invalid item quantity|Product not found or unavailable/.test(error.message);
         return response({ ok: false, error: clientError ? error.message : "Не удалось добавить блюда в счёт" }, clientError ? 400 : 500);
       }
@@ -610,7 +631,8 @@ Deno.serve(async req => {
         p_order_id: orderId,
         p_actor_telegram_id: telegramId,
         p_payment_status: paymentStatus,
-        p_note: typeof body.note === "string" ? body.note.trim().slice(0, 500) : null,
+        p_note: status==="ready" && Number.isSafeInteger(body.tableRevision) && body.tableRevision>=0 && body.tableRevision<=2147483647
+          ? "table_ready:"+body.tableRevision : typeof body.note==="string" ? body.note.trim().slice(0,500) : null,
         p_tendered_amount_vnd: tenderedAmount,
         p_change_given_vnd: changeGiven,
       });
@@ -663,6 +685,8 @@ Deno.serve(async req => {
         p_note: typeof body.note === "string" ? body.note.trim().slice(0, 500) : null,
       });
       if (error) {
+        if(error.message==="TABLE_ITEMS_CHANGED")return response({ok:false,error:"В счёте есть изменения. Проверьте блюда и снова нажмите «Готово»."},409);
+        if(error.message==="TABLE_ALREADY_SERVED")return response({ok:false,error:"К столу уже подали блюда. Закройте счёт через стойку."},409);
         const clientError = /Paid order requires recorded refund before cancellation|Staff role cannot perform this order status transition|SELF_SERVICE_PAYMENT_REQUIRED|Invalid order status transition|Order cannot be completed before payment is confirmed|Delivery must be confirmed before completing the order|Order already has this status|Order already accepted by another employee|Order not found|Order management access denied|Invalid order status/.test(error.message);
         return response({ ok: false, error: clientError ? (error.message.includes("SELF_SERVICE_PAYMENT_REQUIRED")?"Сначала примите и подтвердите оплату заказа":error.message) : "Не удалось обновить статус" }, clientError ? 400 : 500);
       }

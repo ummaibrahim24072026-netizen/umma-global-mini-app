@@ -516,3 +516,51 @@ body.web-work-app[data-workspace="pos"] { min-height: 0; height: 100dvh; overflo
   border-color: #89c5be;
   background: #eef9f6;
 }
+
+.counter-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.counter-nav:has(#counterMessagesTab:not([hidden])) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.counter-table-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+#webPos .counter-table-grid button {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  min-height: 92px;
+  padding: 10px 4px;
+  background: #eefbfd;
+  border: 1px solid #bcebee;
+  border-radius: 14px;
+  color: #075965;
+}
+#webPos .counter-table-grid button[data-occupied="true"] {
+  background: #fff8e6;
+  border-color: #e8c978;
+  color: #76550c;
+}
+#webPos .counter-table-grid button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--umma-brand-primary);
+}
+.counter-table-grid small { font-weight: 500; }
+.counter-table-bill h2 { margin-top: 0; }
+.counter-table-bill > ul { padding-inline-start: 22px; }
+.counter-table-bill li { margin-block: 6px; }
+.counter-table-bill .counter-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.counter-table-bill .counter-actions button { flex: 1 1 145px; }
+.counter-table-draft:not([hidden]) {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  color: #075965;
+  background: #eefbfd;
+  border: 1px solid #bcebee;
+  border-radius: 14px;
+}
+#counterSale[data-table-order] :is([data-pos-preorder], #counterIssueOpen, #posService) { display: none; }

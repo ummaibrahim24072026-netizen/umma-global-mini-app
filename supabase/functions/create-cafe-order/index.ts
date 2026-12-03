@@ -114,6 +114,13 @@ Deno.serve(async (req) => {
     }
 
     const orderType = body.orderType;
+    const tableNumber = body.tableNumber;
+    if (tableNumber !== undefined && (body.staffOrder !== true || orderType !== "dine_in" ||
+        body.paymentMethod !== "cash" || body.paymentTiming !== "later" ||
+        !Number.isInteger(tableNumber) || tableNumber < 1 || tableNumber > 6 ||
+        items.some(item => item.planRevision != null))) {
+      return response({ok:false,error:"Выберите столик от 1 до 6 и блюда для текущей подачи."},400);
+    }
     const paymentMethod = body.paymentMethod === "courier" && orderType === "delivery" ? "cash" : (body.paymentMethod ?? "cash");
     const paymentTiming = body.paymentMethod === "courier" && orderType === "delivery" ? "on_delivery" : (body.paymentTiming ?? "now");
     if (!["now", "later", "on_delivery"].includes(paymentTiming) || (paymentTiming === "later" && orderType !== "dine_in") || (paymentTiming === "on_delivery" && (orderType !== "delivery" || paymentMethod !== "cash"))) {
@@ -159,7 +166,8 @@ Deno.serve(async (req) => {
         p_location_id: body.locationId,
         p_items: orderItems,
         p_order_type: orderType,
-        p_customer_name: typeof body.customerName === "string" ? body.customerName.slice(0, 120) : null,
+        ...(tableNumber === undefined ? {} : {p_table_number:tableNumber}),
+        p_customer_name: tableNumber !== undefined ? "Стол №"+tableNumber : typeof body.customerName === "string" ? body.customerName.slice(0, 120) : null,
         p_customer_phone: typeof body.customerPhone === "string" ? body.customerPhone.slice(0, 40) : null,
         p_delivery_address: typeof body.deliveryAddress === "string" ? body.deliveryAddress.slice(0, 500) : null,
         p_payment_method: paymentMethod,
