@@ -9,7 +9,7 @@
     const variants = config.groups.filter(group => ["drink", "sauce"].includes(group.kind)).flatMap(group => group.options);
     const variantIds = new Set(variants.map(option => option.productId));
     return {...config, extras:config.extras.filter(extra =>
-      selection?.extras[extra.id] || variantIds.has(extra.productId) || config.fixed.some(option =>
+      extra.visibleInMenu === true || selection?.extras[extra.id] || variantIds.has(extra.productId) || config.fixed.some(option =>
         option.productId === extra.productId && (
           option.unit === "pcs" || option.pieceCount || (option.unit === extra.unit && option.amount === extra.amount)
         )
@@ -115,7 +115,7 @@
 
   function groupControl(group, selection, view, radioScope) {
     const {escape, t, money} = view;
-    const heading = escape(t(groupLabels[group.kind]));
+    const heading = escape((group.name_ru && view.name(group)) || t(groupLabels[group.kind]));
     const groupId = escape(group.id);
     const options = group.options.map(option => {
       const id = escape(option.id);
