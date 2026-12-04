@@ -139,8 +139,13 @@ body.web-work-app[data-workspace="pos"] { min-height: 0; height: 100dvh; overflo
   display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 3px 3px;
 }
 #webPos .counter-categories button {
-  flex: none; min-height: 44px; padding: 6px 12px; font-size: 14px; font-weight: 650;
+  display: inline-flex; align-items: center; gap: 6px; flex: none;
+  min-height: 48px; padding: 4px 10px 4px 6px; font-size: 14px; font-weight: 650;
   background: white; color: var(--counter-ink); border: 1px solid var(--counter-line);
+}
+#webPos .counter-categories img {
+  flex: none; width: 36px; height: 36px; object-fit: contain;
+  border-radius: 50%; background: white;
 }
 #webPos .counter-categories [aria-pressed="true"] {
   background: var(--counter-teal); color: white; border-color: var(--counter-teal);

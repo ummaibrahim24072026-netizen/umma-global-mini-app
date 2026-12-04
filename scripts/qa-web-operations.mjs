@@ -1,4 +1,4 @@
-import {JSDOM} from 'jsdom';import {readFileSync} from 'node:fs';import assert from 'node:assert/strict';
+import {JSDOM} from 'jsdom';import {existsSync,readFileSync} from 'node:fs';import assert from 'node:assert/strict';
 const html=readFileSync('staff.html','utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'');
 const tick=()=>new Promise(r=>setTimeout(r,20));
 for(const [method,service] of [['cash','dine_in'],['qr','pickup'],['qr','delivery'],['sber','dine_in'],['kaspi','delivery'],['usdt','pickup']]){
@@ -98,8 +98,15 @@ for(const [method,service] of [['cash','dine_in'],['qr','pickup'],['qr','deliver
   const items=()=>[...d.querySelectorAll('[data-pos-product]')].map(card=>card.dataset.posProduct);
   assert.deepEqual(groups(),['Супы','Горячее','Выпечка','Напитки']);
   assert.deepEqual(items(),['ugro','damlama','pilaf','bread','ayran300','ayran500']);
+  for(const category of d.querySelectorAll('[data-pos-category]')){
+   const image=category.querySelector('img');
+   const artwork='assets/menu-category-art/'+category.dataset.posCategory+'.webp';
+   assert.equal(image.getAttribute('src'),artwork);
+   assert.equal(image.alt,'');
+   assert.ok(existsSync(artwork));
+  }
   const drinks=d.querySelector('[data-pos-category="drinks"]');
-  drinks.click();
+  drinks.querySelector('img').click();
   assert.equal(drinks.getAttribute('aria-pressed'),'true');
   assert.deepEqual(items(),['ayran300','ayran500']);
   assert.match(d.querySelector('[data-pos-product="ayran500"]').textContent,/500 мл/);
