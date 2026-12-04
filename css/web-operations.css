@@ -70,26 +70,57 @@
   background: #fff;
 }
 .counter-tables h2 { margin: 0 0 8px; font-size: 1rem; }
-.counter-table-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
-.counter-table-grid button {
+.counter-table-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+#webPos .counter-table-grid button {
   display: grid;
-  gap: 2px;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
   align-content: center;
-  min-height: 52px;
-  padding: 4px;
-  border: 1px solid #a8ded8;
-  border-radius: 10px;
+  align-items: center;
+  gap: 2px 8px;
+  min-height: 64px;
+  padding: 6px 8px;
+  border: 1px solid #b7e1db;
+  border-radius: 15px;
   color: #164b49;
   background: #f0fbfa;
+  line-height: 1.2;
+  text-align: start;
 }
-.counter-table-grid button[data-occupied] { border-color: #d3af57; background: #fff7dc; }
-.counter-table-grid button[aria-pressed="true"] { border-color: #087b83; background: #087b83; color: #fff; }
-.counter-table-grid small { font-size: .75rem; font-variant-numeric: tabular-nums; }
+.counter-table-icon {
+  grid-row: 1 / span 2;
+  width: clamp(28px, 3.2vw, 40px);
+  aspect-ratio: 1;
+  border-radius: 10px;
+  background: #fff url("../assets/counter-table.png") center / contain no-repeat;
+}
+.counter-table-grid strong { grid-column: 2; font-size: .9375rem; }
+.counter-table-grid small {
+  grid-column: 2;
+  font-size: .8125rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+#webPos .counter-table-grid button[data-occupied] { border-color: #d3af57; background: #fff3d4; color: #674613; }
+#webPos .counter-table-grid button[aria-pressed="true"] { border-color: #087b83; background: #087b83; color: #fff; }
+#webPos .counter-table-grid button[data-occupied][aria-pressed="true"] { box-shadow: inset 0 -3px #e5b654; }
+#webPos .counter-table-grid button:focus-visible { outline: 2px solid #087b83; outline-offset: 2px; }
 .counter-table-bill { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px; padding-top: 10px; }
 .counter-table-bill details { flex: 1 1 160px; padding: 8px 0; }
 .counter-table-bill button { min-height: 44px; }
 #counterTableStatus:empty { display: none; }
 #counterTableStatus, #posTableHint { margin: 8px 0 0; font-size: .875rem; }
-@media (max-width: 560px) {
+@media (max-width: 760px) {
   .counter-table-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 420px) {
+  #webPos .counter-table-grid button {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    justify-items: center;
+    gap: 4px;
+    text-align: center;
+  }
+  .counter-table-icon { grid-row: auto; }
+  .counter-table-grid :is(strong, small) { grid-column: 1; }
 }
