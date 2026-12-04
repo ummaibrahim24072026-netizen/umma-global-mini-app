@@ -241,7 +241,7 @@
           .map(select => [select.dataset.comboExtra, Number(select.value)])),
       };
       currentQuote = quote(config,draft);
-      view.onSelection?.(draft);
+      view.onSelection?.(draft, currentQuote);
       for (const {output, minus, plus, option} of steppers) {
         minus.disabled = Number(output.value) === 0;
         const count = Number(output.value);
