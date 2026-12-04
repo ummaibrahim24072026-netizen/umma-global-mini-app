@@ -175,7 +175,9 @@ function renderCounterCategories(groups){
   const categories=counterCategories.filter(category=>groups.has(category.id)||category.id===counterCategory);
   counterCategoryButtons.hidden=!categories.length;
   const markup=[{id:'all',label:'Все'},...categories].map(({id,label})=>
-    '<button type="button" data-pos-category="'+id+'" aria-controls="posProducts">'+label+'</button>').join('');
+    '<button type="button" data-pos-category="'+id+'" aria-controls="posProducts">'+
+    '<img src="assets/menu-category-art/'+id+'.webp" alt="" width="36" height="36">'+
+    label+'</button>').join('');
   if(lastCategoryMarkup!==markup){
     counterCategoryButtons.innerHTML=markup;
     lastCategoryMarkup=markup;
@@ -300,7 +302,7 @@ const internalIssueItems=()=>[...cart.entries()].map(([id,{product,quantity}])=>
  planned:Boolean(product.preorderRevision)
 }));
 window.ummaCounterIssues?.setup({
- api,location:locationId,items:internalIssueItems,order:()=>payOrder,
+ api,location:locationId,items:internalIssueItems,
  removeIssuedItems(key,location,items){
   if(location!==locationId()||internalIssueItems().map(item=>item.productId+':'+item.quantity).join(',')!==key)return;
   const issued=new Map();
@@ -318,10 +320,6 @@ window.ummaCounterIssues?.setup({
  },
  notice(message){result(message);counterStatus(message);},
  stockChanged(){document.dispatchEvent(new Event('umma:stock-changed'));}
-});
-$('counterOrderList').addEventListener('click',event=>{
- const button=event.target.closest('[data-counter-payer]');
- if(button)window.ummaCounterIssues?.payer({id:button.dataset.counterPayer});
 });
 const foreignMethods=new Set(['rub','tenge','kaspi','sber','usdt']);
 const fxMethods=new Set(['usd','eur']);
@@ -646,7 +644,6 @@ function showPayment(order,payment=null){
   $('counterPaymentReference').value='';
  }
  payOrder=order;
- window.ummaCounterIssues?.payment(order);
  updateProofAction(order);
  if(order?.paymentMethod==='bank_transfer'&&payment)order.foreignPayment=payment;
  $('posReceipt').hidden=!order;
@@ -872,8 +869,6 @@ function counterOrderMarkup(order){
   (items.length?itemsMarkup(items):'')+(delivery?counterDeliveryDetails(order):'')+
   (order.customer_note?'<p class="counter-order-note"><strong>Комментарий</strong> '+esc(order.customer_note)+'</p>':'')+
   actor+(start?issue:'')+
-  (window.ummaCounterIssues&&(mayPay||order.payment_status==='paid')
-    ?'<button type="button" data-counter-payer="'+esc(order.id)+'">Указать, кто оплатил</button>':'')+
   '</div></details>'+
   (action||green||transfer?'<div class="counter-order-actions">'+action+green+transfer+'</div>':'')+'</article>';
 }

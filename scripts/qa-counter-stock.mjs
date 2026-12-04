@@ -35,7 +35,10 @@ w.fetch=async(url,o)=>{
   counterIssues.push(b);
   if(b.action==='catalog')out={ok:true,manager:false,products:dishes.map(p=>({id:p.id,label:p.name_ru,quantity:3})),staff:[]};
   if(b.action==='create')internalIssue=b;
-  if(b.action==='list')out={ok:true,manager:false,operations:[]};
+  if(b.action==='list')out={ok:true,manager:false,operations:[
+   {id:'historic-payer',kind:'payer',recipient:'Имя из старой записи',createdAt:'2026-11-11T11:30:00Z',items:[]},
+   {id:'family-issue',kind:'family',status:'issued',destination:'home',createdAt:'2026-11-11T11:30:00Z',items:[]},
+  ]};
  }
  else if(b.action==='list'&&settled)out.orders=[
   {...paidPreorder,...(handover?{status:'completed',preorder_waiting:false}:{})},
@@ -90,8 +93,17 @@ assert.equal(settled.orderId,'counter-preorder');
 assert.equal(settled.tenderedAmountVnd,300000);
 assert.equal(settled.changeGivenVnd,30000);
 assert.match(d.getElementById('posPaymentHint').textContent,/Оплачено/);
+assert.equal(d.getElementById('counterIssuePayer'),null);
 d.querySelector('[data-counter-view=orders]').click();
 await tick();await tick();
+assert.ok(d.querySelector('[data-counter-order=counter-preorder]'));
+assert.equal(d.querySelector('[data-counter-payer]'),null);
+const journal=d.getElementById('counterIssueJournal');
+journal.open=true;
+await tick();await tick();
+assert.match(journal.textContent,/Питание семьи/);
+assert.doesNotMatch(journal.textContent,/Имя из старой записи/);
+journal.open=false;
 const button=d.querySelector('[data-counter-action=issue-preorder]');
 assert.equal(d.querySelectorAll('[data-counter-action=issue-preorder]').length,1);
 assert.equal(button.dataset.orderId,'counter-preorder');
