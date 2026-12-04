@@ -132,7 +132,11 @@
   function renderPreparationCard(order, items, type, notice, action) {
     const batch = waitingBatch(order);
     const status = batch ? "Ждёт партию" : kitchenStatuses[order.status] || statusNames[order.status] || order.status;
-    const itemHtml = items.map(item => '<li><span class="work-order-item-name">' + orderItemPhoto(item) +
+    const table = order.order_type === "dine_in" && tableNumberForOrder(order) !== null;
+    const lastReady = Date.parse(order.lastReadyAt);
+    const outstanding = table && order.created_via === "staff" && order.payment_timing === "later" && Number.isFinite(lastReady)
+      ? items.filter(item => !item.created_at || Date.parse(item.created_at) >= lastReady) : items;
+    const itemHtml = outstanding.map(item => '<li><span class="work-order-item-name">' + orderItemPhoto(item) +
       '<span>' + esc(item.product_name_ru) + comboComposition(item) + '</span></span><strong class="kitchen-item-quantity">× ' +
       esc(item.quantity) + '</strong></li>').join("");
     const note = order.customer_note ? '<p class="kitchen-prep-note"><strong>Комментарий</strong> ' + esc(order.customer_note) + '</p>' : "";
@@ -142,8 +146,9 @@
     return '<article data-kitchen-order="' + esc(order.id) + '" class="kitchen-order-card status-' + esc(order.status) + '">' +
       notice + '<div class="kitchen-order-top"><div><span class="kitchen-order-number">Заказ №' + esc(order.order_number) +
       '</span><small>' + esc(formatDate(order.created_at)) + '</small></div><span class="kitchen-status" data-order-type="' +
-      esc(order.order_type) + '">' + esc(type) + '</span></div><p class="kitchen-prep-status">' + esc(status) +
-      '</p>' + batchTime + '<ul class="kitchen-order-items">' + itemHtml + '</ul>' + note + actor +
+      esc(order.order_type) + '">' + esc(table ? order.customer_name : type) + '</span></div><p class="kitchen-prep-status">' + esc(status) +
+      '</p>' + batchTime + (outstanding.length < items.length ? '<p class="kitchen-prep-note">Дозаказ</p>' : '') +
+      '<ul class="kitchen-order-items">' + itemHtml + '</ul>' + note + actor +
       (action ? '<div class="kitchen-order-actions">' + action + '</div>' : "") + '</article>';
   }
 

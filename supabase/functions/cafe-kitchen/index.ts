@@ -534,7 +534,13 @@ Deno.serve(async req => {
       const statusActorById=new Map((statusActors??[]).map((u:any)=>[Number(u.telegram_id),[u.first_name,u.last_name].filter(Boolean).join(" ")||(u.username?"@"+u.username:"Сотрудник")]));
       const latestEventByOrder=new Map<string,any>();
       for(const event of statusEvents??[]){if(!latestEventByOrder.has(event.order_id))latestEventByOrder.set(event.order_id,{...event,actor_name:statusActorById.get(Number(event.actor_telegram_id))||("Сотрудник ID "+event.actor_telegram_id)});}
-      const ordersWithAudit=ordersWithRoles.map((o:any)=>({...o,...(o.staffRole==="courier"?courierContactSummary(o,telegramId):{}),lastStatusEvent:latestEventByOrder.get(o.id)||null,preparationActor:statusActorById.get(Number(o.accepted_by_telegram_id))||null}));
+      const lastReadyByOrder = new Map<string, string>();
+      for (const event of statusEvents ?? []) {
+        if (event.to_status === "ready" && event.from_status !== "ready" && !lastReadyByOrder.has(event.order_id)) {
+          lastReadyByOrder.set(event.order_id, event.created_at);
+        }
+      }
+      const ordersWithAudit=ordersWithRoles.map((o:any)=>({...o,...(o.staffRole==="courier"?courierContactSummary(o,telegramId):{}),lastStatusEvent:latestEventByOrder.get(o.id)||null,lastReadyAt:lastReadyByOrder.get(o.id)||null,preparationActor:statusActorById.get(Number(o.accepted_by_telegram_id))||null}));
       const [{data:offers,error:offersError},{data:proofs,error:proofsError}]=await Promise.all([
         supabase.rpc("list_cafe_courier_offers",{p_actor:telegramId}),
         orderIds.length?supabase.from("cafe_delivery_proofs").select("id,order_id,courier_telegram_id,kind,verified_at").in("order_id",orderIds).not("verified_at","is",null):Promise.resolve({data:[],error:null})

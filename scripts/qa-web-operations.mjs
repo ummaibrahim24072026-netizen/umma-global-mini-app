@@ -674,3 +674,75 @@ for(const [method,service] of [['cash','dine_in'],['qr','pickup'],['qr','deliver
  w.close();
 }
 console.log('PASS counter payment, customer display and authorized incoming message alerts.');
+
+{
+ const dom=new JSDOM(html,{runScripts:'outside-only',url:'https://qa.invalid/staff.html',pretendToBeVisual:true});
+ const w=dom.window,d=w.document,byId=id=>d.getElementById(id);
+ w.AbortSignal=AbortSignal;
+ w.scrollTo=()=>{};
+ w.ummaKitchen={open(){}};
+ w.eval(readFileSync('js/cafe/web-session.js','utf8'));
+ w.ummaStaffAuth.save('a'.repeat(64));
+ let bill=null;
+ let settlements=0;
+ const product={id:'dish',name_ru:'Плов',price_vnd:120000,sku:'UMMA-CAFE-PLOV'};
+ w.fetch=async(url,options)=>{
+  const request=JSON.parse(options?.body||'{}');
+  const response={ok:true};
+  if(url.endsWith('cafe-menu')||url.includes('cafe-guest-order?catalog'))response.products=[product];
+  if(request.action==='me')Object.assign(response,{user:{id:1000000000001,name:'Cashier',role:'employee'},
+   assignments:[{location_id:'cafe',staff_role:'cashier',can_accept_payments:true}],locations:[{id:'cafe',name:'UMMA'}]});
+  if(request.action==='list')response.orders=bill?[bill]:[];
+  if(request.staffOrder){
+   assert.equal(bill,null);
+   assert.equal(request.customerName,'Стол №3');
+   assert.equal(request.paymentTiming,'later');
+   assert.equal(request.paymentMethod,'cash');
+   bill={id:'table-bill',customer_name:'Стол №3',order_number:445,total_vnd:120000,order_type:'dine_in',location_id:'cafe',created_via:'staff',
+    staffRole:'cashier',canAcceptPayments:true,payment_status:'pending',payment_method:'cash',payment_timing:'later',
+    status:'ready',requires_prepayment:false,cafe_order_items:[{product_name_ru:'Плов',quantity:1}]};
+   response.order={id:bill.id,orderNumber:bill.order_number,totalVnd:bill.total_vnd};
+  }
+  if(request.action==='addItems'){
+   assert.equal(request.orderId,bill.id);
+   assert.deepEqual(request.items,[{productId:'dish',quantity:1}]);
+   bill.total_vnd+=120000;
+   Object.assign(response,{orderId:bill.id,orderNumber:445,totalVnd:bill.total_vnd});
+  }
+  if(request.action==='settle'){
+   settlements++;
+   assert.equal(request.orderId,bill.id);
+   assert.equal(request.expectedAmount,240000);
+   assert.equal(request.changeGivenVnd,10000);
+   bill.payment_status='paid';
+   response.order={status:'ready'};
+  }
+  return new Response(JSON.stringify(response));
+ };
+ w.eval(readFileSync('js/cafe/order-requests.js','utf8'));
+ w.eval(readFileSync('js/cafe/web-operations.js','utf8'));
+ await tick();await tick();
+ assert.equal(d.querySelectorAll('[data-counter-table]').length,6);
+ const table=d.querySelector('[data-counter-table="3"]');
+ table.click();
+ for(const [message,amount] of [['Заказ отправлен',120000],['Дозаказ отправлен',240000]]){
+  d.querySelector('[data-pos-add="dish"]').click();
+  byId('counterCheckout').click();
+  await tick();await tick();
+  assert.ok(byId('counterTableStatus').textContent.includes(message));
+  assert.equal(bill.total_vnd,amount);
+  assert.equal(byId('counterPayment').hidden,true);
+ }
+ assert.equal(settlements,0);
+ byId('counterTablePay').click();
+ await tick();
+ assert.equal(byId('counterPayment').hidden,false);
+ assert.match(byId('counterPaymentSummary').textContent,/Стол 3.*240/);
+ byId('posCash').value='250000';
+ byId('posForm').dispatchEvent(new w.Event('submit',{cancelable:true}));
+ await tick();await tick();
+ assert.equal(settlements,1);
+ assert.equal(table.querySelector('small').textContent,'Свободен');
+ w.close();
+}
+console.log('PASS counter table selection, one deferred bill, add-ons, cash settlement and table release.');
