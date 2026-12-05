@@ -6,13 +6,16 @@
     waste:"Списание",return:"Возврат",recipe:"Утвердить техкарту",mode:"Режим учёта",item:"Складская позиция",reorder:"Настроить закупку"};
   const units={kg:"кг",g:"г",l:"л",ml:"мл",pcs:"шт.",portion:"порций"};
   const areas={main:"Основной склад",kitchen:"Кухня"};
-  const tabs={ingredients:"Ингредиенты",finished:"Готовая продукция",batches:"Производство",recipes:"Техкарты",suppliers:"Поставщики",journal:"История"};
+  const tabs={ingredients:"Ингредиенты",purchases:"Закупки",finished:"Готовая продукция",batches:"Производство",recipes:"Техкарты",suppliers:"Поставщики",journal:"История"};
   const formatNumber=new Intl.NumberFormat("ru-RU",{maximumFractionDigits:6});
   const colors={positive:"owner-more",negative:"owner-less"};
   const displayQty=(qty,unit)=>formatNumber.format(Number(qty))+" "+(units[unit] || unit || "");
   const vnd=new Intl.NumberFormat("ru-RU",{style:"currency",currency:"VND"});
   const formatDate=new Intl.DateTimeFormat("ru-RU",{timeZone:"Asia/Ho_Chi_Minh",dateStyle:"short",timeStyle:"short"});
-  let cafe,data,info,editor,stats,pendingPanel,pending,recording,busy=false,question="",transcript="",supplierData=null,activeTab="ingredients",query="",journalType="receipts",selectedDay="",nav,lastBatch;
+  let cafe,data,info,editor,stats,pendingPanel,pending,recording,busy=false,question="",transcript="",supplierData=null,activeTab="ingredients",query="",journalType="other",selectedDay="",nav,lastBatch;
+  const purchaseFilters={supplier:"all",query:"",day:"",days:30};
+  let historyDays=30, loadedDay="", loadedDays=0;
+  const warehousePeriods={"7":"7 дней","14":"14 дней","30":"30 дней","90":"90 дней"};
   const catalog=id=>data?.stock.find(s=>s.id===id);
   const product=id=>catalog(id)?.name_ru || "Позиция";
   const quantity=(qty,id)=>displayQty(qty,catalog(id)?.base_unit);
@@ -82,6 +85,10 @@
       activeTab="batches";lastBatch=result.data.id;selectedDay=result.data.date || "";
     }
     if(result.data.kind==="recipe") activeTab="recipes";
+    if(result.data.kind==="purchase" && activeTab==="purchases"){
+      purchaseFilters.day=value.payload.date || "";
+      purchaseFilters.supplier="all";purchaseFilters.query="";
+    }
     const saved=operations[result.data.kind]+" · сохранено"+(result.data.total==null ? "" : " · "+vnd.format(result.data.total));
     try{await refresh();status(saved);}
     catch(error){status(saved+". Остатки ещё не обновились. "+error.message,true);}
@@ -412,13 +419,122 @@
     }
     return box;
   }
+  const missingSupplier="Поставщик не указан";
+  const supplierName=receipt=>receipt.supplier?.trim() || "";
+  const purchaseSearchKey=value=>normalize(value).normalize("NFD").replace(/\p{Diacritic}/gu,"").replaceAll("đ","d");
+
+  function receiptCard(receipt, rows, hash){
+    const card=el("details",null,{className:"owner-receipt"});
+    const heading=el("summary");
+    const identity=el("span",null,{className:"owner-receipt-identity"});
+    identity.append(el("strong",supplierName(receipt) || missingSupplier),
+      el("time",dayLabel(receipt.date),{dateTime:receipt.date}));
+    if(receipt.number) identity.append(el("small","Накладная № "+receipt.number));
+    const amount=el("span",null,{className:"owner-receipt-amount"});
+    amount.append(el("strong",vnd.format(receipt.total)),el("small","Позиций: "+rows.length));
+    const preview=el("span",null,{className:"owner-receipt-preview"});
+    rows.slice(0,3).forEach(row=>preview.append(el("span",row.name+" · "+displayQty(row.quantity,row.unit))));
+    if(rows.length>3) preview.append(el("span","Ещё "+(rows.length-3)));
+    if(!rows.length) preview.textContent="Состав не указан";
+    heading.append(identity,amount,preview);
+    card.append(heading);
+    if(rows.length){
+      card.append(table(["Товар","Количество","Цена за ед.","Сумма"],rows.map(row=>{
+        const name=el("span",row.name,{className:"owner-receipt-item"});
+        if(row.nameVi) name.append(el("small",row.nameVi,{lang:"vi"}));
+        return [name,displayQty(row.quantity,row.unit),vnd.format(row.cost),vnd.format(row.subtotal)];
+      })));
+    }
+    if(hash) card.append(btn("Скачать оригинал накладной",()=>original(hash)));
+    return card;
+  }
+
+  function purchasesPanel(){
+    const box=el("section",null,{className:"owner-card owner-purchases"});
+    const header=el("div",null,{className:"owner-purchases-header"});
+    header.append(el("h2","Закупки"),btn("Оформить приход",()=>openManual("purchase"),true));
+    box.append(header);
+    const stockById=new Map(data.stock.map(item=>[item.id,item]));
+    const hashes=new Map((data.history || []).filter(row=>row.hash).map(row=>[row.result?.purchaseId,row.hash]));
+    const receipts=(data.receipts || []).filter(row=>!purchaseFilters.day || row.date===purchaseFilters.day).map(receipt=>{
+      const rows=(receipt.rows || []).map(row=>{
+        const item=stockById.get(row.itemId);
+        return {...row,nameVi:item?.name_vi===row.name ? "" : item?.name_vi,nameEn:item?.name_en};
+      });
+      const supplier=supplierName(receipt);
+      return {receipt,rows,supplier,search:purchaseSearchKey([
+        supplier,receipt.number,...rows.flatMap(row=>[row.name,row.nameVi,row.nameEn]),
+      ].filter(Boolean).join(" "))};
+    });
+    const period=select(warehousePeriods,String(purchaseFilters.days));
+    const date=el("input",null,{type:"date",value:purchaseFilters.day,max:today()});
+    const names=new Set(receipts.map(row=>row.supplier));
+    if(purchaseFilters.supplier!=="all") names.add(purchaseFilters.supplier.slice("supplier:".length));
+    const supplier=el("select");
+    supplier.append(el("option","Все поставщики",{value:"all"}));
+    for(const name of [...names].sort((a,b)=>a.localeCompare(b,"ru"))){
+      supplier.append(el("option",name || missingSupplier,{value:"supplier:"+name}));
+    }
+    supplier.value=purchaseFilters.supplier;
+    const search=el("input",null,{type:"search",value:purchaseFilters.query,placeholder:"Товар или № накладной",autocomplete:"off"});
+    const filters=el("div",null,{className:"owner-purchase-filters"});
+    filters.append(field("Поиск",search),field("Поставщик",supplier),field("Период",period),field("Точная дата",date));
+    const reset=btn("Сбросить фильтры",()=>{
+      if(busy) return;
+      purchaseFilters.supplier="all";purchaseFilters.query="";
+      search.value="";supplier.value="all";show();
+      if(purchaseFilters.day || purchaseFilters.days!==30) changeDate("",30);
+    });
+    const total=el("p",null,{className:"owner-purchase-total"});
+    total.setAttribute("role","status");
+    const list=el("div",null,{className:"owner-receipts"});
+    const more=btn("Показать ещё",()=>appendPage());
+    box.append(filters,reset,total,list,more);
+    let matches=[],shown=0;
+    function appendPage(){
+      const page=matches.slice(shown,shown+20);
+      for(const {receipt,rows} of page) list.append(receiptCard(receipt,rows,receipt.hash || hashes.get(receipt.id)));
+      shown+=page.length;
+      more.hidden=shown>=matches.length;
+    }
+    function show(){
+      const terms=purchaseSearchKey(search.value).split(/\s+/).filter(Boolean);
+      reset.hidden=!terms.length && supplier.value==="all" && !purchaseFilters.day && purchaseFilters.days===30;
+      matches=receipts.filter(row=>(supplier.value==="all" || "supplier:"+row.supplier===supplier.value) &&
+        terms.every(term=>row.search.includes(term)));
+      const amount=matches.reduce((sum,row)=>sum+Number(row.receipt.total),0);
+      total.textContent="Поступлений: "+matches.length+" · На сумму "+vnd.format(amount);
+      list.replaceChildren();
+      shown=0;
+      if(!matches.length) list.append(el("p",receipts.length
+        ? "По этим фильтрам закупок не найдено."
+        : "За выбранные даты поступлений нет."));
+      appendPage();
+    }
+    function changeDate(day,days){
+      date.value=purchaseFilters.day;
+      period.value=String(purchaseFilters.days);
+      if(busy || (day===purchaseFilters.day && days===purchaseFilters.days)) return;
+      run(async()=>{await refresh(days,day);status("");});
+    }
+    period.onchange=()=>changeDate("",Number(period.value));
+    date.onchange=()=>changeDate(date.value,purchaseFilters.days);
+    search.oninput=()=>{purchaseFilters.query=search.value;show();};
+    supplier.onchange=()=>{
+      purchaseFilters.supplier=supplier.value;
+      show();
+    };
+    show();
+    return box;
+  }
+
   function historyPanel(batchesOnly=false){
     const box=el("section",null,{className:"owner-card"});
     if(batchesOnly) box.append(btn("Записать выпуск",()=>openManual("production",{inputArea:"main",inputs:[]}),true));
-    const range=select({"7":"7 дней","14":"14 дней","30":"30 дней","90":"90 дней"},String(data.days));
+    const range=select(warehousePeriods,String(data.days));
     const date=el("input",null,{type:"date",value:selectedDay,max:today()});
     const tools=el("div",null,{className:"owner-actions"});
-    const type=batchesOnly || data.role==="kitchen" ? null : select({receipts:"Поступления",batches:"Производство",other:"Другие операции"},journalType);
+    const type=batchesOnly || data.role==="kitchen" ? null : select({other:"Другие операции",batches:"Производство"},journalType);
     if(type) tools.append(field("Операции",type));
     function changeHistory(day,days=Number(range.value)){
       run(async()=>{await refresh(days,day);status("");});
@@ -433,21 +549,7 @@
       const displayed=list.filter(row=>!selectedDay || (row.date || new Date(row.at).toLocaleDateString("sv-SE",{timeZone:"Asia/Ho_Chi_Minh"}))===selectedDay);
       content.replaceChildren();
       if(!displayed.length) content.append(el("p","За выбранный период записей нет."));
-      if(group==="receipts"){
-        const sum=displayed.reduce((total,r)=>total+Number(r.total),0);
-        if(displayed.length) content.append(el("p","Всего поступило на "+vnd.format(sum)));
-        for(const r of displayed){
-          const card=el("details",null,{className:"owner-batch"});
-          card.append(el("summary",[dayLabel(r.date),r.supplier,vnd.format(r.total)].filter(Boolean).join(" · ")),
-            table(["Позиция","Количество","Цена за ед.","Сумма"],(r.rows || []).map(i=>[
-              i.name,displayQty(i.quantity,i.unit),vnd.format(i.cost),vnd.format(i.subtotal)
-            ])));
-          if(r.number) card.append(el("p","Накладная "+r.number));
-          const hash=r.hash || (data.history || []).find(h=>h.result?.purchaseId===r.id)?.hash;
-          if(hash) card.append(btn("Скачать оригинал",()=>original(hash)));
-          content.append(card);
-        }
-      }else if(group==="batches"){
+      if(group==="batches"){
         for(const b of displayed) content.append(batchCard(b));
       }else{
         for(const h of displayed){
@@ -594,8 +696,9 @@
     return box;
   }
   function render(){
+    if(data?.role==="kitchen" && activeTab==="purchases") activeTab="ingredients";
     for(const button of nav.children){
-      button.hidden=button.dataset.warehouseTab==="suppliers" && (!data || data.role==="kitchen");
+      button.hidden=["purchases","suppliers"].includes(button.dataset.warehouseTab) && (!data || data.role==="kitchen");
       button.setAttribute("aria-pressed",String(button.dataset.warehouseTab===activeTab));
     }
     stats.replaceChildren();
@@ -611,20 +714,33 @@
       stats.append(stockPanel());
       if(activeTab==="ingredients" && data.role==="owner") stats.append(openingReviewPanel());
     }
+    else if(activeTab==="purchases") stats.append(purchasesPanel());
     else if(activeTab==="recipes") stats.append(recipePanel());
     else if(activeTab==="suppliers") stats.append(supplierPanel());
     else stats.append(historyPanel(activeTab==="batches"));
     if(activeTab==="journal" && data.role!=="kitchen") stats.append(analysisPanel());
   }
-  async function refresh(days=data?.days || 30,day=selectedDay){
+  function historyScope(section=activeTab){
+    return section==="purchases" ? purchaseFilters : {days:historyDays,day:selectedDay};
+  }
+  async function refresh(days=historyScope().days,day=historyScope().day,section=activeTab){
     data=(await request("dashboard",{days,...(day ? {historyDate:day} : {})})).data;
-    selectedDay=day;
+    loadedDay=day;
+    loadedDays=data.days;
+    if(section==="purchases"){
+      purchaseFilters.day=day;
+      purchaseFilters.days=data.days;
+    }else{
+      selectedDay=day;
+      historyDays=data.days;
+    }
+    activeTab=section;
     root.querySelector("[data-owner-invoices]").hidden=data.role==="kitchen";
     render();
   }
   function analysisPanel(){
     const finance=el("section",null,{className:"owner-card"});
-    const range=select({"7":"7 дней","14":"14 дней","30":"30 дней","90":"90 дней"},String(data.days));
+    const range=select(warehousePeriods,String(data.days));
     range.onchange=()=>run(async()=>{await refresh(Number(range.value));status("");});
     finance.append(el("h2","Себестоимость и расход"),field("Период",range),
       el("p","Оплачено и выдано: "+data.sales.portions+" порций · "+vnd.format(data.sales.grossLineRevenue)+" по строкам блюд"),
@@ -905,6 +1021,7 @@
     const venues=root.ummaLocations || [];
     const title=el("header",null,{className:"owner-actions"});
     const embedded=!!root.closest("#webIngredients");
+    if(new URLSearchParams(window.location.search).get("section")==="purchases") activeTab="purchases";
     title.append(el("h1","Склад кафе",{id:"ingredientTitle"}));
     if(!embedded) title.append(el("a","В рабочий кабинет",{href:"staff.html?work=stock"}));
     root.append(title);
@@ -915,12 +1032,23 @@
     nav=el("nav",null,{className:"owner-tabs"});nav.setAttribute("aria-label","Разделы склада");
     for(const [id,name] of Object.entries(tabs)){
       const button=btn(name,()=>{
-        if(busy || activeTab===id) return;
+        if(busy || !data || activeTab===id) return;
         if(editor.firstChild && !window.confirm("Закрыть незавершённую форму?")) return;
-        editor.replaceChildren();activeTab=id;query="";render();
+        editor.replaceChildren();query="";
+        const {days,day}=historyScope(id);
+        if(day!==loadedDay || days!==loadedDays){
+          run(async()=>{
+            await refresh(days,day,id);
+            if(id==="suppliers") await loadSuppliers();
+            status("");
+          });
+          return;
+        }
+        activeTab=id;render();
         if(id==="suppliers") run(async()=>{await loadSuppliers();status("");});
       });
       button.dataset.warehouseTab=id;
+      button.hidden=["purchases","suppliers"].includes(id);
       nav.append(button);
     }
     const panel=el("details",null,{className:"owner-card owner-assistant"});
@@ -966,6 +1094,7 @@
     function venue(){
       cafe=location.value;data=null;supplierData=null;question="";query="";
       if(activeTab==="suppliers") activeTab="ingredients";
+      purchaseFilters.supplier="all";purchaseFilters.query="";
       editor.replaceChildren();stats.replaceChildren();invoices.hidden=true;
       try{pending=JSON.parse(sessionStorage.getItem(pendingKey()) || "null");}catch{pending=null;}
       showPending();

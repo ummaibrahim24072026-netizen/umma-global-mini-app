@@ -7,8 +7,15 @@ const dom=new JSDOM(source,{runScripts:"outside-only",url:"https://qa.invalid/st
 const {window:w}=dom;
 const root=w.document.getElementById("webOwnerManager");
 const requests=[];
-const data={role:"owner",mode:"A",days:7,stock:[{id:"rice",name_ru:"Рис",base_unit:"kg",item_type:"raw_material",quantity:22,kitchen:0,unit_cost:25000},
+const data={role:"owner",mode:"A",days:7,stock:[{id:"rice",name_ru:"Рис",name_vi:"Gạo",base_unit:"kg",item_type:"raw_material",quantity:22,kitchen:0,unit_cost:25000},
     {id:"samsa",name_ru:"Самса",base_unit:"pcs",item_type:"finished_good",quantity:90,kitchen:0,unit_cost:2800}],
+  receipts:[
+    {id:"purchase-1",date:"2026-12-02",supplier:"MM Mega Market",number:"MM-102",total:500000,
+      rows:[{itemId:"rice",name:"Рис",quantity:20,unit:"kg",cost:25000,subtotal:500000}]},
+    {id:"purchase-2",date:"2026-12-01",supplier:"Vinamilk",total:850000,
+      rows:[{name:"Молоко",quantity:24,unit:"l",cost:35417,subtotal:850000}]},
+    {id:"purchase-3",date:"2026-12-01",supplier:null,total:83000,rows:[]},
+  ],
   history:[],norms:[],recipes:[],reorder:[],
   standards:[{id:"standard",output_id:"samsa",version:1,yield:100,rows:[{itemId:"rice",quantity:10}]}],
   batches:[{id:"batch",date:"2026-12-02",result:{outputId:"samsa",yield:90,plannedYield:100,usageBasis:"actual",
@@ -47,7 +54,8 @@ try{
       if(!lost){lost=true;throw Error("Связь прервалась");}
       return Response.json({ok:true,data:{kind:"purchase",total:500000}});
     }
-    return Response.json({ok:true,data});
+    return Response.json({ok:true,data:{...data,days:request.days || data.days,
+      receipts:request.historyDate ? data.receipts.filter(r=>r.date===request.historyDate) : data.receipts}});
   };
   root.ummaLocations=[{id:"cafe",name:"HALAL UMMA"}];
   root.hidden=false;
@@ -139,10 +147,52 @@ try{
   await tick();
   assert.deepEqual(requests.find(r=>r.action==="supplier_save").payload,
     {kind:"link",id:"basmati",itemId:"rice",minimum:"5",target:"15"});
+  button("Закупки").click();
+  await tick();
+  let purchases=root.querySelector(".owner-purchases");
+  assert.equal(purchases.querySelectorAll(".owner-receipt").length,3);
+  assert.match(purchases.querySelector(".owner-purchase-total").textContent,/1[\s\u00a0]433[\s\u00a0]000/);
+  const firstReceipt=purchases.querySelector(".owner-receipt");
+  assert.match(firstReceipt.querySelector("summary").textContent,/MM Mega Market.*02\.12\.2026.*Рис · 20 кг/);
+  assert.match(firstReceipt.querySelector("table").textContent,/Gạo.*25[\s\u00a0]000/);
+  const search=purchases.querySelector('input[type="search"]');
+  search.value="gao mm-102";
+  search.dispatchEvent(new w.Event("input",{bubbles:true}));
+  assert.equal(purchases.querySelectorAll(".owner-receipt").length,1);
+  const supplier=purchases.querySelector("select");
+  supplier.value="supplier:Vinamilk";
+  supplier.dispatchEvent(new w.Event("change",{bubbles:true}));
+  assert.match(purchases.textContent,/По этим фильтрам закупок не найдено/);
+  search.value="";
+  search.dispatchEvent(new w.Event("input",{bubbles:true}));
+  assert.match(purchases.querySelector(".owner-receipt summary").textContent,/Vinamilk.*Молоко · 24 л/);
+  const day=purchases.querySelector('input[type="date"]');
+  day.value="2026-12-01";
+  day.dispatchEvent(new w.Event("change",{bubbles:true}));
+  await tick();
+  assert.equal(requests.at(-1).historyDate,"2026-12-01");
+  purchases=root.querySelector(".owner-purchases");
+  assert.equal(purchases.querySelectorAll(".owner-receipt").length,1);
+  assert.equal(purchases.querySelector("select").value,"supplier:Vinamilk");
+  button("Производство").click();
+  await tick();
+  assert.equal(requests.at(-1).historyDate,undefined);
+  assert.match(root.querySelector(".owner-batch").textContent,/Самса/);
+  button("Закупки").click();
+  await tick();
+  assert.equal(root.querySelector('.owner-purchases input[type="date"]').value,"2026-12-01");
+  button("Сбросить фильтры").click();
+  await tick();
+  assert.equal(root.querySelectorAll(".owner-receipt").length,3);
+  data.role="kitchen";
+  button("Обновить").click();
+  await tick();
+  assert.equal(button("Закупки").hidden,true);
+  assert.equal(root.querySelector(".owner-purchases"),null);
   data.role="manager";
   button("Обновить").click();
   await tick();
   button("Ингредиенты").click();
   assert.equal(button("Проверить остатки"),undefined);
-  console.log("PASS owner UI: inventory, safe invoice review, explicit confirmation, exact replay and multilingual owner-only stock review.");
+  console.log("PASS owner UI: inventory, safe invoice review, explicit confirmation, exact replay, purchase filters, receipt access and multilingual owner-only stock review.");
 } finally {w.close();}
