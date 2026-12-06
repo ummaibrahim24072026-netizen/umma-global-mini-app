@@ -7,7 +7,7 @@
   min-width:0;
   margin-block-start:.3rem;
   padding:.25rem;
-  border:1px solid var(--umma-brand-soft);
+  border:1px solid var(--umma-brand-line);
   border-radius:14px;
   background:linear-gradient(135deg,var(--umma-brand-canvas),var(--umma-brand-pale));
   color:var(--umma-brand-text);
@@ -29,7 +29,7 @@
   inline-size:.4rem;
   block-size:.4rem;
   border-radius:50%;
-  background:var(--gold,#c4a356);
+  background:var(--umma-brand-primary);
 }
 .cafe-assortment-actions .plain-btn{
   display:inline-flex;
@@ -39,9 +39,9 @@
   min-height:44px;
   max-width:100%;
   padding:.35rem .7rem;
-  border:1px solid var(--umma-brand-line,#c5dcde);
+  border:1px solid var(--umma-brand-line);
   border-radius:11px;
-  background:#fff;
+  background:var(--umma-brand-white);
   color:inherit;
   font-size:.8rem;
   font-weight:750;
@@ -51,20 +51,17 @@
 }
 .cafe-assortment-actions [data-assortment-wait]{
   margin-inline-start:auto;
-  border-color:var(--umma-brand-strong);
-  background:var(--umma-brand-strong);
-  color:#fff;
+  border-color:var(--umma-brand-line-strong);
+  background:var(--umma-brand-soft);
 }
-.cafe-assortment-actions [data-assortment-wait][aria-pressed=false]:active{
-  background:var(--umma-brand-deep);
-}
+.cafe-assortment-actions [data-assortment-wait]:active,
 .cafe-assortment-actions [data-assortment-wait][aria-pressed=true]{
-  border-color:var(--gold,#c4a356);
-  background:var(--cafe-button-gold,#fff0c4);
-  color:var(--umma-brand-deep);
+  border-color:var(--umma-brand-primary);
+  background:var(--umma-brand-tint);
 }
-.cafe-assortment-actions [data-assortment-wait][aria-pressed=true] svg{
-  color:var(--gold-dark,#8d6818);
+.cafe-assortment-actions .plain-btn:focus-visible{
+  outline:2px solid var(--umma-brand-outline);
+  outline-offset:2px;
 }
 .cafe-assortment-actions svg{flex:none}
 .cafe-assortment-announcement:empty{display:none}
