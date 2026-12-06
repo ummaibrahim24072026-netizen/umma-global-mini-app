@@ -177,7 +177,6 @@ console.log("PASS kitchen is management-free, superadmin controls retained in ad
 assert.ok(html.includes("js/cafe/kitchen-live.js?v=counter-edit-1"),"kitchen live cache version must be updated");
 assert.ok(!kitchenLive.includes('Увидел новые блюда'),"misleading acknowledgement label must be removed");
 assert.match(kitchenLive,/order\.status==="pending"/,"pending order must be treated as new order");
-assert.match(kitchenLive,/seen\[id\]=ids;\s*continue;/,"initial order items must become baseline");
 assert.match(kitchenLive,/Принять дозаказ к приготовлению/,"real add-on acknowledgement must be meaningful");
 const fakeStorage=new Map();
 const listeners={};
@@ -201,6 +200,11 @@ listeners.click({target:{closest:()=>({getAttribute:()=> "34"})}});
 assert.equal(live.notice(makeOrder("preparing",[101,102])),"","acknowledged add-on should disappear");
 live.update([makeOrder("preparing",[101,102,103])]);
 assert.match(live.notice(makeOrder("preparing",[101,102,103])),/ДОЗАКАЗ/,"later add-on must alert again");
+const corrected=makeOrder("preparing",[101]);
+corrected.cafe_order_items[0].quantity=2;
+live.update([corrected]);
+assert.match(live.notice(corrected),/ИЗМЕНЁН СОСТАВ.*1 → 2.*убрано/,"accepted orders show line quantity changes and removals");
+
 console.log("PASS new orders and later add-ons are distinct, acknowledgements retained");
 
 assert.ok(html.includes('id="staffKitchenEntryButton"'),"dedicated kitchen tablet entry must exist");
