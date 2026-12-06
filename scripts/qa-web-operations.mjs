@@ -691,7 +691,7 @@ console.log('PASS counter payment, customer display and authorized incoming mess
  w.eval(readFileSync('js/cafe/web-session.js','utf8'));
  w.ummaStaffAuth.save('a'.repeat(64));
  let bill=null;
- let settlements=0;
+ let settlements=0,cancellations=0;
  const product={id:'dish',name_ru:'Плов',price_vnd:120000,sku:'UMMA-CAFE-PLOV'};
  w.fetch=async(url,options)=>{
   const request=JSON.parse(options?.body||'{}');
@@ -700,14 +700,26 @@ console.log('PASS counter payment, customer display and authorized incoming mess
   if(request.action==='me')Object.assign(response,{user:{id:1000000000001,name:'Cashier',role:'employee'},
    assignments:[{location_id:'cafe',staff_role:'cashier',can_accept_payments:true}],locations:[{id:'cafe',name:'UMMA'}]});
   if(request.action==='list')response.orders=bill?[bill]:[];
+  if(url.endsWith('cafe-counter-edit')){
+   assert.equal(request.orderId,bill.id);
+   if(request.action==='load'){
+    Object.assign(response,{revision:'1'.repeat(32),lines:bill.cafe_order_items});
+   }else if(request.action==='save'){
+    cancellations++;
+    assert.deepEqual(request.changes,[{lineId:'original-dish',quantity:0}]);
+    assert.deepEqual(request.additions,[]);
+    bill={...bill,status:'cancelled',total_vnd:0,cafe_order_items:[]};
+    Object.assign(response,{status:'cancelled',totalVnd:0});
+   }
+  }
   if(request.staffOrder){
-   assert.equal(bill,null);
+   assert.ok(bill===null||bill.status==='cancelled');
    assert.equal(request.customerName,'Стол №3');
    assert.equal(request.paymentTiming,'later');
    assert.equal(request.paymentMethod,'cash');
-   bill={id:'table-bill',customer_name:'Стол №3',order_number:445,total_vnd:120000,order_type:'dine_in',location_id:'cafe',created_via:'staff',
+   bill={id:cancellations?'new-table-bill':'table-bill',customer_name:'Стол №3',order_number:445,total_vnd:120000,order_type:'dine_in',location_id:'cafe',created_via:'staff',
     staffRole:'cashier',canAcceptPayments:true,payment_status:'pending',payment_method:'cash',payment_timing:'later',
-    status:'ready',requires_prepayment:false,cafe_order_items:[{product_name_ru:'Плов',quantity:1}]};
+    status:'ready',requires_prepayment:false,cafe_order_items:[{id:'original-dish',product_name_ru:'Плов',quantity:1,unit_price_vnd:120000}]};
    response.order={id:bill.id,orderNumber:bill.order_number,totalVnd:bill.total_vnd};
   }
   if(request.action==='addItems'){
@@ -732,6 +744,25 @@ console.log('PASS counter payment, customer display and authorized incoming mess
  assert.equal(d.querySelectorAll('[data-counter-table]').length,6);
  const table=d.querySelector('[data-counter-table="3"]');
  table.click();
+ d.querySelector('[data-pos-add="dish"]').click();
+ byId('counterCheckout').click();
+ await tick();await tick();
+ assert.equal(table.hasAttribute('data-occupied'),true);
+ byId('counterOrderEdit').showModal=function(){this.open=true;};
+ byId('counterOrderEdit').close=function(){this.open=false;};
+ byId('counterTableEdit').click();
+ await tick();
+ byId('counterOrderEditLines').querySelector('[data-edit-remove]').click();
+ assert.equal(cancellations,0,'an empty draft can still receive dishes before confirmation');
+ assert.equal(byId('counterOrderEditSave').textContent,'Отменить заказ');
+ assert.equal(byId('counterOrderEditSave').disabled,false);
+ byId('counterOrderEditForm').dispatchEvent(new w.Event('submit',{cancelable:true}));
+ await tick();await tick();
+ assert.equal(cancellations,1);
+ assert.equal(table.hasAttribute('data-occupied'),false);
+ assert.equal(table.querySelector('small').textContent,'Свободен');
+ assert.equal(byId('counterTableBill').hidden,true);
+ assert.equal(byId('counterOrderEdit').open,false);
  for(const [message,amount] of [['Заказ отправлен',120000],['Дозаказ отправлен',240000]]){
   d.querySelector('[data-pos-add="dish"]').click();
   byId('counterCheckout').click();
@@ -752,4 +783,4 @@ console.log('PASS counter payment, customer display and authorized incoming mess
  assert.equal(table.querySelector('small').textContent,'Свободен');
  w.close();
 }
-console.log('PASS counter table selection, one deferred bill, add-ons, cash settlement and table release.');
+console.log('PASS counter table selection, one deferred bill, add-ons, cash settlement, empty order cancellation and table reuse.');

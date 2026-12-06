@@ -1377,8 +1377,13 @@ function updateCounterEditTotal(){
  const draft=editDraft;
  const rows=draft.rows.filter(row=>!row.removed);
  const subtotal=rows.reduce((total,row)=>total+(row.quantity||0)*row.unit_price_vnd,0);
- $('counterOrderEditTotal').textContent=money(Math.max(0,subtotal+Number(draft.deliveryFee||0)-Number(draft.discount||0)));
- editSave.disabled=editSaving||!draft.revision||!rows.length||
+ const empty=rows.length===0;
+ const emptyHint=$('counterOrderEditEmpty');
+ emptyHint.hidden=!empty||!draft.revision;
+ emptyHint.textContent=empty?(tableNumber(draft.order)?'После отмены заказа столик освободится.':'После отмены заказ исчезнет из активных.'):'';
+ $('counterOrderEditTotal').textContent=money(empty?0:Math.max(0,subtotal+Number(draft.deliveryFee||0)-Number(draft.discount||0)));
+ editSave.textContent=empty?'Отменить заказ':'Сохранить';
+ editSave.disabled=editSaving||!draft.revision||
   rows.some(row=>!Number.isInteger(row.quantity)||row.quantity<1||row.quantity>99)||
   !draft.rows.some(row=>row.removed||!row.id||row.quantity!==row.originalQuantity);
 }
@@ -1473,12 +1478,26 @@ editForm.onsubmit=async event=>{
  editFields.disabled=true;
  $('counterOrderEditCancel').disabled=true;
  editReload.hidden=true;
- editStatus.textContent='Сохраняем заказ…';
+ editStatus.textContent=rows.every(row=>row.removed)?'Отменяем заказ…':'Сохраняем заказ…';
  updateCounterEditTotal();
  try{
   const saved=await api('save',{orderId:order.id,revision,changes,additions},'cafe-counter-edit');
   counterEdit.close();
-  const message='Заказ №'+order.order_number+' изменён · '+money(saved.totalVnd);
+  const cancelled=saved.status==='cancelled';
+  const message='Заказ №'+order.order_number+(cancelled?' отменён':' изменён · '+money(saved.totalVnd));
+  if(cancelled){
+   const listed=counterOrders.find(item=>item.id===order.id);
+   if(listed)Object.assign(listed,{status:'cancelled',total_vnd:0,cafe_order_items:[]});
+   if(tableBillId===order.id)tableBillId=null;
+   if(payOrder?.id===order.id){
+    $('posCash').value='';
+    result('');
+    showPayment(null);
+   }
+   if(counterView==='payment')setCounterView(paymentFrom,{refresh:false});
+   paymentFields();
+   renderCounterOrders();
+  }
   if(counterView==='payment'){
    $('posCash').value='';
    result(message);
