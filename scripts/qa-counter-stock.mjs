@@ -14,11 +14,15 @@ const dishes=[{id:'plov',name_ru:'Плов',price_vnd:120000},{id:'manti',name_r
 let stock=[{id:'plov',available:3,plannedQuantity:12,plannedAvailable:7,plannedReadyAt:'2026-11-11T11:30:00Z',planRevision:'batch-1'},
  {id:'manti',available:0,plannedQuantity:8,plannedAvailable:6,plannedReadyAt:'2026-11-11T12:00:00Z',planRevision:'batch-2'}];
 let catalogCalls=0;
-let created, settled, handover, internalIssue;
+let created, settled, handover, internalIssue, correction;
 const counterIssues=[];
 const paidPreorder={id:'counter-preorder',order_number:456,order_type:'pickup',location_id:'cafe',
  status:'pending',payment_status:'paid',created_via:'staff',staffRole:'cashier',canAcceptPayments:true,
  preorder_waiting:true,total_vnd:270000,cafe_order_items:[{product_name_ru:'Манты',quantity:1},{product_name_ru:'Плов',quantity:1}]};
+const openItems=[
+ {id:'existing-manti',product_name_ru:'Манты',quantity:1,unit_price_vnd:150000},
+ {id:'existing-plov',product_name_ru:'Плов',quantity:1,unit_price_vnd:120000},
+];
 w.fetch=async(url,o)=>{
  const b=JSON.parse(o?.body||'{}');let out={ok:true};
  if(url.includes('cafe-guest-order?catalog=1')){catalogCalls++;assert.match(url,/location=cafe/);out={ok:true,products:stock};}
@@ -40,10 +44,19 @@ w.fetch=async(url,o)=>{
    {id:'family-issue',kind:'family',status:'issued',destination:'home',createdAt:'2026-11-11T11:30:00Z',items:[]},
   ]};
  }
+ else if(url.endsWith('cafe-counter-edit')){
+  assert.equal(b.orderId,'unpaid-preorder');
+  if(b.action==='load')out={ok:true,revision:'a'.repeat(32),lines:openItems,deliveryFee:0,discount:0};
+  if(b.action==='save'){
+   correction=b;
+   out={ok:true,totalVnd:360000};
+  }
+ }
  else if(b.action==='list'&&settled)out.orders=[
   {...paidPreorder,...(handover?{status:'completed',preorder_waiting:false}:{})},
   {...paidPreorder,id:'client-preorder',created_via:'customer'},
-  {...paidPreorder,id:'unpaid-preorder',payment_status:'pending',payment_method:'cash'},
+  {...paidPreorder,id:'unpaid-preorder',payment_status:'pending',payment_method:'cash',
+   ...(correction?{total_vnd:360000,cafe_order_items:[{...openItems[1],quantity:3}]}:{cafe_order_items:openItems})},
  ];
  else if(b.action==='updateStatus')handover=b;
  else if(b.action==='me')out={ok:true,user:{id:100,role:'employee',name:'Майя'},assignments:[{location_id:'cafe',staff_role:'kitchen',can_accept_payments:true}],locations:[{id:'cafe',name:'HALAL UMMA',ready_stock_enabled:true}]};
@@ -98,6 +111,29 @@ d.querySelector('[data-counter-view=orders]').click();
 await tick();await tick();
 assert.ok(d.querySelector('[data-counter-order=counter-preorder]'));
 assert.equal(d.querySelector('[data-counter-payer]'),null);
+const editor=d.getElementById('counterOrderEdit');
+assert.equal(d.querySelector('[data-counter-order=counter-preorder] [data-counter-action=edit]'),null);
+d.querySelector('[data-counter-order=unpaid-preorder] [data-counter-action=edit]').click();
+await tick();
+assert.equal(editor.open,true);
+assert.equal(d.getElementById('counterOrderEditSave').disabled,true);
+editor.querySelector('[data-edit-remove="0"]').click();
+const editedQuantity=editor.querySelector('[data-edit-quantity="1"]');
+editedQuantity.value='2';
+editedQuantity.dispatchEvent(new w.Event('input',{bubbles:true}));
+const picker=d.getElementById('counterOrderEditProduct');
+picker.value='plov';
+picker.dispatchEvent(new w.Event('change',{bubbles:true}));
+d.getElementById('counterOrderEditAdd').click();
+assert.equal(dishDialog.open,true);
+dishDialog.querySelector('[data-pos-dish-submit]').click();
+assert.match(d.getElementById('counterOrderEditTotal').textContent,/360.000/);
+d.getElementById('counterOrderEditForm').dispatchEvent(new w.Event('submit',{cancelable:true}));
+await tick();await tick();
+assert.equal(editor.open,false);
+assert.deepEqual(correction.changes,[{lineId:'existing-manti',quantity:0},{lineId:'existing-plov',quantity:2}]);
+assert.deepEqual(correction.additions,[{productId:'plov',quantity:1,expectedUnitPriceVnd:120000}]);
+assert.match(d.querySelector('[data-counter-order=unpaid-preorder]').textContent,/360.000/);
 const journal=d.getElementById('counterIssueJournal');
 journal.open=true;
 await tick();await tick();

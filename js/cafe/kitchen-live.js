@@ -176,23 +176,29 @@
     for(const order of orders){
       if(["completed","cancelled"].includes(order.status))continue;
       const id=String(order.id),items=order.cafe_order_items||[];
-      const ids=items.map(item=>String(item.id));
-      // Pending orders are NEW ORDERS. The existing "Принять заказ"
-      // action is their acknowledgement; never call initial dishes add-ons.
-      if(order.status==="pending"){
-        seen[id]=ids;
+      const snapshot=items.map(item=>({id:String(item.id),quantity:Number(item.quantity),name:item.product_name_ru}));
+      // Pending orders are acknowledged when the kitchen accepts the order.
+      if(order.status==="pending"||!Array.isArray(seen[id])||seen[id].length===0){
+        seen[id]=snapshot;
         continue;
       }
-      // First encounter of an in-progress order is a baseline, not a
-      // fabricated add-on. This also migrates older empty acknowledgements.
-      if(!Array.isArray(seen[id])||seen[id].length===0){
-        seen[id]=ids;
-        continue;
-      }
-      const extra=ids.filter(itemId=>!seen[id].includes(itemId));
-      if(extra.length){
-        nextAlerts.set(id,{kind:"extra",ids:extra});
-        if(started&&(!previous.has(id)||previous.get(id).ids.join(",")!==extra.join(",")))changed=true;
+      const baseline=seen[id].map(item=>typeof item==="string"?snapshot.find(line=>line.id===item)||{id:item}:item);
+      seen[id]=baseline;
+      const current=new Map(snapshot.map(item=>[item.id,item]));
+      const known=new Map(baseline.map(item=>[item.id,item]));
+      const added=snapshot.filter(item=>!known.has(item.id));
+      const corrections=baseline.flatMap(item=>{
+        const line=current.get(item.id);
+        if(!line&&item.name)return [item.name+" · убрано"];
+        if(line&&(line.quantity!==item.quantity||line.name!==item.name)){
+          return [line.name+" · "+item.quantity+" → "+line.quantity];
+        }
+        return [];
+      });
+      if(added.length||corrections.length){
+        const signature=JSON.stringify([added,corrections]);
+        nextAlerts.set(id,{added,corrections,snapshot,signature});
+        if(started&&previous.get(id)?.signature!==signature)changed=true;
       }
     }
     alerts=nextAlerts;started=true;save();
@@ -200,21 +206,17 @@
   }
   function notice(order){
     const entry=alerts.get(String(order.id));if(!entry)return "";
-    const items=(order.cafe_order_items||[]).filter(item=>entry.ids.includes(String(item.id)));
-    const names=items.map(item=>esc(item.product_name_ru)+" × "+Number(item.quantity)).join(" · ");
-    return '<div class="kitchen-extra-alert"><strong>🔔 ДОЗАКАЗ К ЗАКАЗУ №'+esc(order.order_number||order.id)+'</strong><div>'+names+'</div><button type="button" data-kitchen-ack="'+esc(order.id)+'">✓ Принять дозаказ к приготовлению</button></div>';
+    const names=[...entry.corrections,...entry.added.map(item=>item.name+" × "+item.quantity)].map(esc).join(" · ");
+    const heading=entry.corrections.length?"ИЗМЕНЁН СОСТАВ ЗАКАЗА №":"ДОЗАКАЗ К ЗАКАЗУ №";
+    const confirm=entry.corrections.length?"✓ Подтвердить изменения":"✓ Принять дозаказ к приготовлению";
+    return '<div class="kitchen-extra-alert"><strong>🔔 '+heading+esc(order.order_number||order.id)+'</strong><div>'+names+'</div><button type="button" data-kitchen-ack="'+esc(order.id)+'">'+confirm+'</button></div>';
   }
   document.addEventListener("click",event=>{
     const button=event.target.closest?.("[data-kitchen-ack]");
     if(!button)return;
-    const id=button.getAttribute("data-kitchen-ack"),order=orders.find(o=>String(o.id)===id);
-    if(!order)return;
-    const alert=alerts.get(id);
+    const id=button.getAttribute("data-kitchen-ack"),alert=alerts.get(id);
     if(!alert)return;
-    // Confirm only the displayed add-on items, not unseen future additions.
-    const acknowledged=new Set(Array.isArray(seen[id])?seen[id]:[]);
-    for(const itemId of alert.ids)acknowledged.add(itemId);
-    seen[id]=[...acknowledged];
+    seen[id]=alert.snapshot;
     alerts.delete(id);save();window.ummaKitchen?.rerender();
   });
   document.getElementById("kitchenTabletToggle")?.addEventListener("click",async event=>{

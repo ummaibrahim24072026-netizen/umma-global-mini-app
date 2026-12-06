@@ -285,6 +285,9 @@ const readyForCourier=order=>order.order_type==='delivery'&&order.status==='read
  !['picked_up','delivered'].includes(order.delivery_status)&&canPrepareCounterOrder(order);
 const counterOrderReady=order=>readyForCounterPickup(order)||readyForCourier(order);
 const canTakePayment=order=>order.canAcceptPayments===true&&order.payment_status==='pending'&&!closedOrder(order);
+const canEditCounterOrder=order=>Boolean(order&&canTakePayment(order)&&order.created_via==='staff'&&
+ order.payment_method==='cash'&&!order.hasPendingPaymentProof&&!order.green_sm_booking_id&&
+ !['picked_up','delivered'].includes(order.delivery_status));
 const needsCounterPayment=order=>canTakePayment(order)&&order.payment_timing!=='on_delivery'&&
  ['cash','qr','bank_transfer'].includes(order.payment_method);
 const newCounterOrder=order=>order.created_via==='customer'&&!order.accepted_by_telegram_id&&
@@ -393,6 +396,8 @@ function renderTables(){
  }
  const details=$('counterTableItems');
  $('counterTableBill').hidden=!order;
+ $('counterTableEdit').hidden=!canEditCounterOrder(order);
+ $('counterTableEdit').disabled=busy||!tablesReady()||!current;
  $('counterTablePay').hidden=!deferredTableOrder(order)||!needsCounterPayment(order);
  $('counterTablePay').disabled=busy||!tablesReady()||!current;
  if(order){
@@ -431,6 +436,7 @@ function resetSaleService(){
  $('posDeliveryAddress').value='';
  $('posDeliveryPhone').value='';
 }
+let counterEditPaymentReload=null;
 let counterView='sale',counterReturn='orders',counterOrders=[],loadedLocation='',orderFetch=null,payOrder=null;
 let counterUnread=0;
 let counterOrdersRevision=0,counterRefreshQueued=false,paymentFrom='sale';
@@ -591,7 +597,7 @@ function paymentFields(){
  if(tableSale&&planned)$('posTableHint').textContent='Для оплаты после еды удалите блюда из будущих партий.';
  $('counterSummaryToolbar').hidden=!draft;
  $('counterAddProducts').disabled=busy;
- $('posSubmit').disabled=busy||(payOrder?.guestCash===true&&!payOrder.guestCashLoaded)||
+ $('posSubmit').disabled=busy||Boolean(payOrder&&counterEditPaymentReload===payOrder.id)||(payOrder?.guestCash===true&&!payOrder.guestCashLoaded)||
   (switchingPayment?(!pending||!selectedAvailable||selectedMethod===orderMethod(payOrder))
    :(!payOrder&&(!draft||unavailable||!selectedAvailable||!serviceReady))||((cash||fx)&&payOrder&&!pending)||(fx&&!validCash));
  $('posSubmit').textContent=switchingPayment?'Сменить способ оплаты':(cash||fx)?'Принять наличные':foreign?'Показать реквизиты':'Показать QR';
@@ -644,6 +650,8 @@ function showPayment(order,payment=null){
   $('counterPaymentReference').value='';
  }
  payOrder=order;
+ $('counterPaymentEdit').hidden=!(order?.paymentStatus==='pending'&&order.paymentMethod==='cash'&&
+  canEditCounterOrder(counterOrders.find(item=>item.id===order.id)));
  updateProofAction(order);
  if(order?.paymentMethod==='bank_transfer'&&payment)order.foreignPayment=payment;
  $('posReceipt').hidden=!order;
@@ -849,6 +857,7 @@ function counterOrderMarkup(order){
   start?counterOrderButton(order,'start','Взять в работу'):canFinishCounterDelivery(order)?counterOrderButton(order,'ready','Заказ готов'):issue;
  const actor=order.preparationActor&&order.status==='preparing'?
   '<p>'+esc((order.preparation_station==='kitchen'?'Готовится на кухне':'Собирается на стойке')+' · '+order.preparationActor)+'</p>':'';
+ const edit=canEditCounterOrder(order)?counterOrderButton(order,'edit','Изменить заказ',false):'';
  const paymentNote=payOrder?.id===order.id&&order.payment_status==='paid'&&!closedOrder(order)?payOrder.counterPaymentNote:'';
  const paymentClass=order.payment_status==='paid'?'is-paid':order.payment_status==='pending'&&!closedOrder(order)?'is-due':'';
  const createdAt=Date.parse(order.created_at);
@@ -870,7 +879,7 @@ function counterOrderMarkup(order){
   (order.customer_note?'<p class="counter-order-note"><strong>Комментарий</strong> '+esc(order.customer_note)+'</p>':'')+
   actor+(start?issue:'')+
   '</div></details>'+
-  (action||green||transfer?'<div class="counter-order-actions">'+action+green+transfer+'</div>':'')+'</article>';
+  (action||edit||green||transfer?'<div class="counter-order-actions">'+action+edit+green+transfer+'</div>':'')+'</article>';
 }
 function setCounterBadge(id,label,count,description){
  const badge=$(id);
@@ -988,6 +997,10 @@ async function refreshCounterOrders({afterMutation=false}={}){
   if(counterView==='sale')paymentFields();
   window.ummaKitchenLive?.update(counterOrders);
   const open=payOrder,latest=counterOrders.find(order=>order.id===open?.id);
+  if(latest&&counterEditPaymentReload===latest.id){
+   counterEditPaymentReload=null;
+   paymentFields();
+  }
   if(open&&latest){
    const hasProof=latest.hasPendingPaymentProof;
    open.requiresGuestProof=latest.requiresGuestPaymentProof===true;
@@ -997,8 +1010,11 @@ async function refreshCounterOrders({afterMutation=false}={}){
    open.hasPendingPaymentProof=hasProof;
    updateProofAction(open);
   }
-  const changedTotal=open?.tableNumber&&latest&&Number(open.totalVnd)!==Number(latest.total_vnd);
-  if(open&&latest&&!busy&&(changedTotal||open.paymentMethod!==latest.payment_method||open.paymentStatus!==latest.payment_status||closedOrder(open)!==closedOrder(latest))){
+  $('counterPaymentEdit').hidden=!(open?.paymentStatus==='pending'&&open.paymentMethod==='cash'&&canEditCounterOrder(latest));
+  const changedTotal=open&&latest&&Number(open.totalVnd)!==Number(latest.total_vnd);
+  const changedLines=open?.paymentMethod==='cash'&&Array.isArray(latest?.cafe_order_items)&&
+   JSON.stringify(open.items)!==JSON.stringify(latest.cafe_order_items);
+  if(open&&latest&&!busy&&(changedTotal||changedLines||open.paymentMethod!==latest.payment_method||open.paymentStatus!==latest.payment_status||closedOrder(open)!==closedOrder(latest))){
    const changed=open.paymentMethod!==latest.payment_method;
    if(changed||changedTotal){$('counterPaymentVerified').checked=false;$('counterPaymentReference').value='';}
    if(changed||changedTotal||latest.payment_status!=='pending')$('posCash').value='';
@@ -1115,6 +1131,7 @@ function counterOrderAction(event){
  const order=counterOrders.find(order=>order.id===button.dataset.orderId);
  if(!order)return;
  const action=button.dataset.counterAction;
+ if(action==='edit'){void openCounterEdit(order);return;}
  if(action==='issue-preorder'){
   if(!canIssuePreorder(order))return;
   preorderHandover.dataset.orderId=order.id;
@@ -1251,7 +1268,7 @@ let posDishSync;
 const posDishDialog=$('posDishDialog');
 const posDishBody=$('posDishBody');
 posDishDialog.addEventListener('close',()=>{if(!posDishDialog.open)posDishSync=null;});
-function showPosDish(product,oldId){
+function showPosDish(product,oldId,onAdd){
  if(busy||posDishDialog.open)return;
  const combo=window.ummaCafeCombo;
  const currentProducts=new Map(available().map(item=>[item.id,item]));
@@ -1268,22 +1285,27 @@ function showPosDish(product,oldId){
   '<div class="dish-detail-order">'+(base.comboConfiguration?
    '<div class="storefront-combo-configurator"></div>':
    stockLabel(base)+(eggVariant?'<div class="storefront-combo-stepper" id="posEggPortions"><span>Количество порций</span><button type="button" data-egg-portion="-1" aria-label="−">−</button><output>1</output><button type="button" data-egg-portion="1" aria-label="+">+</button></div><div id="posEggOptions"></div>':'')+
-   '<button type="button" class="dish-detail-submit" data-pos-dish-submit>В корзину</button>'+posPreorderButton(base))+'</div>';
+   '<button type="button" class="dish-detail-submit" data-pos-dish-submit>В корзину</button>'+(onAdd?'':posPreorderButton(base)))+'</div>';
  posDishSync=null;
  if(base.comboConfiguration){
   const fields=posDishBody.querySelector('.storefront-combo-configurator');
   const draftKey=locationId()+':'+productId;
   const previous=product.comboSelection||posComboDrafts.get(draftKey);
   const config=combo.menuConfiguration(base.comboConfiguration,previous);
-  const view=posComboView(oldId?'Сохранить':null);
+  const view=posComboView(onAdd?'Добавить в заказ':oldId?'Сохранить':null);
   if(!oldId)view.onSelection=draft=>posComboDrafts.set(draftKey,draft);
   combo.mount(fields,config,combo.restoreSelection(config,previous),view,(selection,displayPrice)=>{
     const latest=available().find(item=>item.id===productId);
     const price=combo.quote(latest?.comboConfiguration,selection);
     const id=combo.lineKey(productId,selection);
-    const quantity=(oldId===id?0:cart.get(id)?.quantity||0)+(oldId?cart.get(oldId)?.quantity||0:1);
+    const quantity=onAdd?1:(oldId===id?0:cart.get(id)?.quantity||0)+(oldId?cart.get(oldId)?.quantity||0:1);
     if(busy||!price||!quantity||quantity>price.available||price.price_vnd!==displayPrice.price_vnd){
      fields.querySelector('[data-combo-price]').textContent='Проверьте цену и наличие компонентов. Откройте комбо заново.';
+     return;
+    }
+    if(onAdd){
+     posDishDialog.close();
+     onAdd({...latest,...price,productId,comboSelection:selection},quantity);
      return;
     }
     if(oldId)cart.delete(oldId);
@@ -1300,8 +1322,9 @@ function showPosDish(product,oldId){
    serving=choice;
    const total=counterMenuMoney.format((choice?.price_vnd??0)*portions);
    price.textContent=total;
-   submit.textContent='В корзину · '+total;
-   submit.disabled=busy||!choice||(cart.get(choice.id)?.quantity||0)+portions>Math.min(99,readyLimit(choice,latestProducts));
+   submit.textContent=(onAdd?'Добавить в заказ':'В корзину')+' · '+total;
+   submit.disabled=busy||!choice||(onAdd?0:cart.get(choice.id)?.quantity||0)+portions>
+    Math.min(99,onAdd?choice.available:readyLimit(choice,latestProducts));
   };
   if(eggVariant){
    const portionControls=$('posEggPortions');
@@ -1332,6 +1355,7 @@ function showPosDish(product,oldId){
   }
   submit.onclick=()=>{
    if(!serving||submit.disabled)return;
+   if(onAdd){posDishDialog.close();onAdd(serving,portions);return;}
    const {id,eggExtraCount}=serving;
    const before=cart.get(id)?.quantity||0;
    changeQuantity(id,portions,null,eggExtraCount?serving:null);
@@ -1340,6 +1364,144 @@ function showPosDish(product,oldId){
  }
  posDishDialog.showModal();
 }
+const counterEdit=$('counterOrderEdit');
+const editForm=$('counterOrderEditForm');
+const editFields=$('counterOrderEditFields');
+const editStatus=$('counterOrderEditStatus');
+const editProduct=$('counterOrderEditProduct');
+const editSave=$('counterOrderEditSave');
+const editReload=$('counterOrderEditReload');
+let editDraft=null, editSaving=false;
+
+function updateCounterEditTotal(){
+ const draft=editDraft;
+ const rows=draft.rows.filter(row=>!row.removed);
+ const subtotal=rows.reduce((total,row)=>total+(row.quantity||0)*row.unit_price_vnd,0);
+ $('counterOrderEditTotal').textContent=money(Math.max(0,subtotal+Number(draft.deliveryFee||0)-Number(draft.discount||0)));
+ editSave.disabled=editSaving||!draft.revision||!rows.length||
+  rows.some(row=>!Number.isInteger(row.quantity)||row.quantity<1||row.quantity>99)||
+  !draft.rows.some(row=>row.removed||!row.id||row.quantity!==row.originalQuantity);
+}
+function renderCounterEdit(){
+ const rows=editDraft.rows;
+ $('counterOrderEditLines').innerHTML=rows.map((row,index)=>{
+  if(row.removed)return '';
+  const name=row.product_name_ru;
+  const details=row.combo_components?.length||row.preorder_ready_at?itemsMarkup([{...row,quantity:row.originalQuantity??row.quantity}]):'';
+  return '<div class="counter-edit-line"><div><strong>'+esc(name)+'</strong><small>'+money(row.unit_price_vnd)+'</small>'+details+
+   '</div><input type="number" min="1" max="99" step="1" inputmode="numeric" aria-label="'+esc('Количество · '+name)+
+   '" data-edit-quantity="'+index+'" value="'+esc(row.quantity)+'"><button type="button" data-edit-remove="'+index+
+   '" aria-label="'+esc('Убрать · '+name)+'">Убрать</button></div>';
+ }).join('');
+ updateCounterEditTotal();
+}
+function updateCounterEditPicker(){
+ const entries=available().filter(product=>!product.variantOf&&(product.available>0||product.comboConfiguration))
+  .sort((a,b)=>counterNameOrder.compare(counterProductName(a),counterProductName(b)));
+ editProduct.replaceChildren(new Option('Выберите блюдо',''),...entries.map(product=>
+  new Option(counterProductName(product)+' · '+money(product.price_vnd),product.id)));
+ $('counterOrderEditAdd').disabled=true;
+}
+async function loadCounterEdit(order){
+ const draft={order,rows:[],revision:null};
+ editDraft=draft;
+ editFields.hidden=true;
+ editSave.disabled=true;
+ editReload.hidden=true;
+ editStatus.textContent='Загружаем состав заказа…';
+ try{
+  const data=await api('load',{orderId:order.id},'cafe-counter-edit');
+  if(editDraft!==draft||!counterEdit.open)return;
+  Object.assign(draft,{revision:data.revision,deliveryFee:data.deliveryFee,discount:data.discount,
+   rows:data.lines.map(row=>({...row,originalQuantity:Number(row.quantity),quantity:Number(row.quantity)}))});
+  updateCounterEditPicker();
+  renderCounterEdit();
+  editFields.hidden=false;
+  editStatus.textContent='';
+ }catch(error){
+  if(editDraft!==draft||!counterEdit.open)return;
+  editStatus.textContent=error.message;
+  editReload.hidden=error.status===403;
+ }
+}
+async function openCounterEdit(order){
+ if(busy||!canEditCounterOrder(order)||counterEdit.open)return;
+ $('counterOrderEditTitle').textContent='Изменить заказ №'+order.order_number;
+ counterEdit.showModal();
+ await loadCounterEdit(order);
+}
+editProduct.onchange=()=>{$('counterOrderEditAdd').disabled=!editProduct.value;};
+$('counterOrderEditAdd').onclick=()=>{
+ const product=available().find(item=>item.id===editProduct.value);
+ if(!product||editSaving)return;
+ showPosDish(product,null,(selected,quantity)=>{
+  editDraft.rows.push({product_name_ru:counterProductName(selected),unit_price_vnd:selected.price_vnd,
+   combo_components:selected.comboComponents,quantity,productId:selected.productId||selected.id,
+   comboSelection:selected.eggExtraCount?{extraEggs:selected.eggExtraCount}:selected.comboSelection});
+  editProduct.value='';
+  $('counterOrderEditAdd').disabled=true;
+  renderCounterEdit();
+ });
+};
+$('counterOrderEditLines').oninput=event=>{
+ const index=event.target.dataset.editQuantity;
+ if(index===undefined)return;
+ editDraft.rows[index].quantity=event.target.valueAsNumber;
+ updateCounterEditTotal();
+};
+$('counterOrderEditLines').onclick=event=>{
+ const button=event.target.closest('[data-edit-remove]');
+ if(!button)return;
+ const row=editDraft.rows[button.dataset.editRemove];
+ if(row.id)row.removed=true;
+ else editDraft.rows.splice(Number(button.dataset.editRemove),1);
+ renderCounterEdit();
+ (editFields.querySelector('[data-edit-remove]')||editProduct).focus();
+};
+$('counterOrderEditCancel').onclick=()=>{if(!editSaving)counterEdit.close();};
+counterEdit.addEventListener('cancel',event=>{if(editSaving)event.preventDefault();});
+editReload.onclick=()=>{if(!editSaving&&editDraft)void loadCounterEdit(editDraft.order);};
+editForm.onsubmit=async event=>{
+ event.preventDefault();
+ if(editSave.disabled||editSaving||busy)return;
+ const {order,rows,revision}=editDraft;
+ const changes=rows.filter(row=>row.id&&(row.removed||row.quantity!==row.originalQuantity))
+  .map(row=>({lineId:row.id,quantity:row.removed?0:row.quantity}));
+ const additions=rows.filter(row=>!row.id).map(row=>({productId:row.productId,quantity:row.quantity,
+  comboSelection:row.comboSelection,expectedUnitPriceVnd:row.unit_price_vnd}));
+ editSaving=true;
+ editFields.disabled=true;
+ $('counterOrderEditCancel').disabled=true;
+ editReload.hidden=true;
+ editStatus.textContent='Сохраняем заказ…';
+ updateCounterEditTotal();
+ try{
+  const saved=await api('save',{orderId:order.id,revision,changes,additions},'cafe-counter-edit');
+  counterEdit.close();
+  const message='Заказ №'+order.order_number+' изменён · '+money(saved.totalVnd);
+  if(counterView==='payment'){
+   $('posCash').value='';
+   result(message);
+   // Refresh the live amount before payment can be accepted again.
+   counterEditPaymentReload=order.id;
+   paymentFields();
+  }else if(counterView==='sale')tableStatus(message);
+  else counterStatus(message);
+  await refreshCounterOrders({afterMutation:true});
+  document.dispatchEvent(new Event('umma:stock-changed'));
+ }catch(error){
+  editStatus.textContent=error.message;
+  editReload.hidden=error.status!==409;
+ }finally{
+  editSaving=false;
+  editFields.disabled=false;
+  $('counterOrderEditCancel').disabled=false;
+  updateCounterEditTotal();
+ }
+};
+$('counterTableEdit').onclick=()=>{void openCounterEdit(openTableBill(saleTable));};
+$('counterPaymentEdit').onclick=()=>{void openCounterEdit(counterOrders.find(item=>item.id===payOrder?.id));};
+
 function addPosPreorder(id){
  changeQuantity(plannedLineId(id),1,id);
 }
