@@ -63,17 +63,18 @@
   const kinds=[['permanent','permanent'],['special','occasional'],['request_only','special']];
   return '<form data-work-assortment-settings="'+esc(product.id)+'"><label>'+esc(t('settings'))+'<select name="kind">'+
    kinds.map(([kind,label])=>'<option value="'+kind+'" '+(product.kind===kind?'selected':'')+'>'+esc(t(label))+'</option>').join('')+'</select></label>'+
-   checkbox('allowWait','allowWait')+checkbox('allowRequest','allowRequest')+checkbox('hidden','hide')+
+   checkbox('allowWait','allowWait')+checkbox('allowRequest','allowRequest')+
    number('minPortions','minimum',1,20)+number('leadMinutes','lead',0,43200)+
    '<button type="submit">'+esc(t('save'))+'</button></form>';
  }
  function productRow(p){
-  const briefs=p.hidden?t('hide'):p.selling?t('selling'):t('paused');
+  const briefs=p.hidden?t('hiddenFromMenu'):p.selling?t('selling'):t('paused');
   return '<details '+(focusProduct===p.id?'open':'')+'><summary><strong>'+esc(name(p))+'</strong> · '+esc(briefs)+
    (p.waiting?' · '+esc(t('waitingCount'))+' '+p.waiting:'')+'</summary>'+
    '<p>'+esc(t('requestsCount'))+' '+p.activeRequests+' · '+esc(t('quantity'))+' '+p.requestedPortions+
    ' · '+esc(t('notified'))+' '+p.notified+' · '+esc(t('converted'))+' '+p.converted+'</p>'+
-   (p.kind==='request_only'?'':button('sale',p.selling?'pause':'resume',p.id))+
+   (data.canConfigure?button('visibility',p.hidden?'showInMenu':'hide',p.id)+' ':'')+
+   (!p.hidden&&p.kind!=='request_only'?button('sale',p.selling?'pause':'resume',p.id):'')+
    (p.waiting?button('waits','waitingCount',p.id)+'<div data-work-waits="'+esc(p.id)+'"></div>':'')+
    configuration(p)+'</details>';
  }
@@ -139,6 +140,13 @@
   const product=data.products.find(p=>p.id===id);
   if(!product)return;
   focusProduct=id;
+  if(action==='visibility'&&data.canConfigure)void update(async()=>{
+   await endpoint('configure',{productId:id,revision:product.revision,kind:product.kind,hidden:!product.hidden,
+    allowWait:product.allowWait,allowRequest:product.allowRequest,minPortions:product.minPortions,leadMinutes:product.leadMinutes});
+   document.dispatchEvent(new Event('umma:stock-changed'));
+   await load();
+   dialog.querySelector('[data-work-assortment="visibility"][data-id="'+CSS.escape(id)+'"]')?.focus();
+  },control);
   if(action==='sale')void update(async()=>{
    await endpoint('setSale',{productId:id,revision:product.revision,selling:!product.selling});
    document.dispatchEvent(new Event('umma:stock-changed'));
@@ -178,7 +186,7 @@
    focusProduct=p.id;
    const number=field=>values.get(field)===''?null:Number(values.get(field));
    void update(async()=>{
-    await endpoint('configure',{productId:p.id,revision:p.revision,kind:values.get('kind'),hidden:values.has('hidden'),
+    await endpoint('configure',{productId:p.id,revision:p.revision,kind:values.get('kind'),hidden:p.hidden,
      allowWait:values.has('allowWait'),allowRequest:values.has('allowRequest'),
      minPortions:number('minPortions'),leadMinutes:number('leadMinutes')});
     document.dispatchEvent(new Event('umma:stock-changed'));

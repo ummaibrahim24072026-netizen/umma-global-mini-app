@@ -84,5 +84,50 @@ try{
  assert.equal(lastPayment?.id,requests[0].id);
  language='vi';
  assert.match(context.actions(item,false),/Báo khi có món/);
- console.log('PASS assortment UI: waiting persistence/lifecycle, valid schedule and portions, escaped notes, approved-only checkout, localized actions.');
+ document.body.insertAdjacentHTML('beforeend','<button id="manageCafeAssortment" hidden></button>'+
+  '<select id="readyStockLocation"><option value="'+location+'">UMMA CAFE</option></select>');
+ const staffProduct={...item,...item.assortment,hidden:false,revision:0,waiting:0,requestedPortions:0};
+ let canConfigure=true,stockChanges=0;
+ window.CSS??={};
+ window.CSS.escape??=value=>value;
+ window.ummaStaffAuth={credential:()=>'fixture'};
+ document.documentElement.lang='ru';
+ document.addEventListener('umma:stock-changed',()=>stockChanges++);
+ window.fetch=async(url,init)=>{
+  const {action,details}=JSON.parse(init.body);
+  if(action==='configure'){
+   assert.deepEqual(details,{productId:id,revision:staffProduct.revision,kind:'special',
+    hidden:!staffProduct.hidden,allowWait:true,allowRequest:true,minPortions:2,leadMinutes:60});
+   staffProduct.hidden=details.hidden;
+   staffProduct.revision++;
+  }
+  return {ok:true,json:async()=>({ok:true,products:[{...staffProduct}],requests:[],canConfigure})};
+ };
+ window.eval(readFileSync('js/cafe/assortment-work.js','utf8'));
+ document.dispatchEvent(new window.CustomEvent('umma:staff-ready',{detail:{user:{role:'super_admin'}}}));
+ await tick();
+ const manage=document.querySelector('#manageCafeAssortment');
+ assert.equal(manage.hidden,false);
+ manage.click();
+ await tick();
+ const workDialog=document.querySelector('dialog[open]');
+ const visibility=()=>workDialog.querySelector('[data-work-assortment="visibility"]');
+ workDialog.querySelector('details').open=true;
+ assert.equal(visibility().textContent,'Скрыть из меню');
+ visibility().click();
+ await tick();
+ assert.match(workDialog.querySelector('summary').textContent,/Скрыто из меню/);
+ assert.equal(visibility().textContent,'Вернуть в меню');
+ assert.equal(workDialog.querySelector('[data-work-assortment="sale"]'),null);
+ visibility().click();
+ await tick();
+ assert.equal(visibility().textContent,'Скрыть из меню');
+ assert.equal(staffProduct.hidden,false);
+ assert.equal(staffProduct.selling,false);
+ assert.equal(stockChanges,2);
+ canConfigure=false;
+ workDialog.querySelector('[data-work-assortment="refresh"]').click();
+ await tick();
+ assert.equal(visibility(),null);
+ console.log('PASS assortment UI: waiting persistence/lifecycle, valid schedule and portions, escaped notes, approved-only checkout, localized actions, authorized hide and restore.');
 }finally{window.close();}
