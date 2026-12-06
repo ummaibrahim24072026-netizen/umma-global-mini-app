@@ -69,8 +69,14 @@ Deno.serve(async (req) => {
         ready_stock_enabled: item.ready_stock_enabled && !item.cafe_stock_checks_paused,
       }));
 
+    const assortment = await Promise.all(availableLocations.map(async ({id}) => {
+      const {data, error} = await supabase.rpc("cafe_assortment_catalog", {p_location:id});
+      if (error) throw error;
+      return [id, data];
+    }));
     return respond({
       ok: true,
+      assortment: Object.fromEntries(assortment),
       currency: "VND",
       cafeResetEpoch: runtimeSettings?.cafe_reset_epoch,
       products: products ?? [],

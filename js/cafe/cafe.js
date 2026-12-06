@@ -13,9 +13,9 @@
   // Explicit SKU assignment avoids classifying chicken with salad as a salad.
   const menuCategories = [
     { id: "soups", label: "Супы", skus: ["SHURPA", "BORSCHT"] },
-    { id: "mains", label: "Горячее", skus: ["PLOV", "MANTI", "CHICKEN-LEG-SALAD"] },
+    { id: "mains", label: "Горячее", skus: ["PLOV", "MANTI", "CHICKEN-LEG-SALAD", "QURUTOB"] },
     { id: "salads", label: "Салаты", skus: ["SALAD", "OLIVIER", "VINAIGRETTE", "CRUNCHY-SALAD"] },
-    { id: "bakery", label: "Выпечка", skus: ["FLATBREAD", "SAMSA", "SAMSA-CHICKEN", "CHEESE-KHACHAPURI", "COOKIE"] },
+    { id: "bakery", label: "Выпечка", skus: ["FLATBREAD", "KULCHA", "SAMSA", "SAMSA-CHICKEN", "CHEESE-KHACHAPURI", "COOKIE"] },
     { id: "desserts", label: "Десерты", skus: ["CROISSANT", "BAKLAVA-ALMOND", "BAKLAVA-WALNUT", "DESSERT-PLOMBIR", "DESSERT-HONEY", "DESSERT-RED-VELVET", "DESSERT-CHOCOLATE", "DESSERT-NAPOLEON"] },
     { id: "drinks", label: "Напитки", skus: ["AYRAN-500", "AYRAN-HERBS-500", "TURKISH-AYRAN-1200", "AYRAN-HERBS-1200", "TURKISH-AYRAN-1000", "GREEN-TEA-900", "BLACK-TEA-LEMON-900", "BLACKBERRY-COMPOTE-500", "BLACKBERRY-COMPOTE-1000"] },
     { id: "sauces", label: "Соусы", skus: ["ADJIKA"] },
@@ -30,6 +30,16 @@
     image_url: "assets/cafe/dessert-" + (i + 1) + "-white.webp"
   }));
   const cart = new Map();
+  let assortmentByLocation={};
+  const assortmentFor = id => assortmentByLocation[locationId]?.find(setting=>setting.id===id);
+  const miniAssortment = document.getElementById('miniCafeAssortment');
+  const assortment=miniAssortment&&window.ummaAssortmentCustomer?.mount({
+    root:document.getElementById('cafeProducts'),button:miniAssortment,
+    language:()=>window.ummaI18n?.language||'ru',locale:()=>window.ummaI18n?.locale()||'ru-RU',
+    location:()=>locationId,findProduct:id=>products.find(p=>p.id===id),render:renderProducts,
+    checkout:openSpecialRequestPayment,
+    openProduct:product=>document.querySelector('[data-product-card="'+CSS.escape(product.id)+'"]')?.scrollIntoView({block:'center'}),
+  });
   const byId = id => document.getElementById(id);
   const name = p => window.ummaI18n?.field(p, "name") || p.name_ru || p.name_en || p.name_vi || "Блюдо";
   const description = p => window.ummaI18n?.field(p, "description") || p.description_ru || p.description_en || "";
@@ -149,16 +159,22 @@
       if (byId("cafeMenuCount")) byId("cafeMenuCount").textContent = "";
       return;
     }
+    if(assortmentByLocation[locationId]?.length)assortment?.enable();
     const availableProducts = [...products, ...dessertPreviews.filter(p => !products.some(product => product.sku === p.sku)).map(p => ({ ...p, photo_only: true, catalog_preview: true }))].map(p => {
+      const setting = assortmentFor(p.id);
+      if(setting?.hidden||setting?.kind==='permanent'&&!setting.selling)return null;
+      if(setting)p={...p,assortment:setting};
+      if(setting?.kind==='request_only'||setting?.kind==='special'&&!setting.selling)
+        return {...p,stockAvailable:0,stockIsAvailable:false};
       if (p.catalog_preview && !p.photo_only) return p;
       if (p.price_vnd == null) return locations.find(l=>String(l.id)===String(locationId))?.ready_stock_enabled?null:{ ...p, catalog_preview: true };
       const stock = inventoryRows.find(i => String(i.product_id) === String(p.id) && String(i.location_id) === String(locationId));
       if(p.sku?.startsWith('UMMA-COMBO-'))return null;
-      const ready=locations.find(l=>String(l.id)===String(locationId))?.ready_stock_enabled===true;if(ready)return stock?{...p,stockAvailable:stock.ready_stock_confirmed&&stock.ready_stock_state==='ready'&&stock.is_available!==false?Math.floor(Number(stock.quantity)-Number(stock.reserved_quantity||0)):0,stockIsAvailable:stock.ready_stock_confirmed&&stock.ready_stock_state==='ready'&&stock.is_available!==false}:null;
+      const ready=locations.find(l=>String(l.id)===String(locationId))?.ready_stock_enabled===true;if(ready)return stock?{...p,stockAvailable:stock.ready_stock_confirmed&&stock.ready_stock_state==='ready'&&stock.is_available!==false?Math.floor(Number(stock.quantity)-Number(stock.reserved_quantity||0)):0,stockIsAvailable:stock.ready_stock_confirmed&&stock.ready_stock_state==='ready'&&stock.is_available!==false}:setting?.kind==='special'?{...p,stockAvailable:0}:null;
       if (!inventoryControlEnabled) return { ...p, stockAvailable: 99, stockIsAvailable: true };
       return stock ? { ...p, price_vnd: stock.price_vnd == null ? p.price_vnd : stock.price_vnd,
-        stockAvailable: Number(stock.quantity) - Number(stock.reserved_quantity || 0), stockIsAvailable: stock.is_available !== false } : null;
-    }).filter(p => p && (p.catalog_preview || (p.stockIsAvailable && p.stockAvailable > 0)));
+        stockAvailable: Number(stock.quantity) - Number(stock.reserved_quantity || 0), stockIsAvailable: stock.is_available !== false } : setting?.kind==='special'?{...p,stockAvailable:0}:null;
+    }).filter(p => p && (p.catalog_preview || ['special','request_only'].includes(p.assortment?.kind) || (p.stockIsAvailable && p.stockAvailable > 0)));
     renderCategories(availableProducts);
     const query = searchText(menuQuery).trim();
     const visibleProducts = availableProducts.filter(p => (menuCategory === "all" || categoryFor(p) === menuCategory) && (!query || [name(p), description(p), p.name_ru, p.name_en, p.name_vi, p.description_ru, p.description_en, p.description_vi, ...Object.values(window.ummaTranslations?.[p.name_ru] || {})].some(value => searchText(value).includes(query))));
@@ -175,6 +191,7 @@
       const quantity = selected?.quantity || 0;
       const productId = esc(p.id);
       const photo = productPhoto(p);
+      const orderable=!p.catalog_preview&&p.stockIsAvailable&&p.stockAvailable>0;
       return '<article class="cafe-product' + (photo ? '' : ' cafe-product-no-photo') + (quantity ? ' cafe-product-selected' : '') + '" data-product-card="' + productId + '">' +
         photo + '<div class="cafe-product-placeholder" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 17h18M5 17a7 7 0 0 1 14 0M10 5h4M12 5v3M6 21h12"/></svg></div>' + halalBadge +
         '<h3 translate="no" dir="auto">' + esc(name(p)) + '</h3>' +
@@ -182,13 +199,73 @@
         (description(p).trim() ? '<details class="cafe-product-description"><summary>Описание</summary><p translate="no" dir="auto">' + esc(description(p)) + '</p></details>' : '') +
         '<div class="cafe-product-selection' + (quantity ? ' is-visible' : '') + '"' + (quantity ? '' : ' hidden') + '><span>В заказе</span><strong class="cafe-product-quantity">' + quantity + '</strong></div>' +
         '<div class="cafe-product-bottom"><span class="cafe-product-price">' + (p.catalog_preview ? 'Цена уточняется' : money(p.price_vnd)) + '</span>' +
-        (p.catalog_preview ? '' : quantity
+        (!orderable ? '' : quantity
           ? '<div class="cafe-card-quantity"><button type="button" class="cafe-qty-btn" data-cart-change="-1" data-product-id="' + productId + '" aria-label="Уменьшить ' + esc(name(p)) + '">−</button><strong>' + quantity + '</strong><button type="button" class="cafe-qty-btn" data-add-product="' + productId + '" aria-label="Добавить ещё ' + esc(name(p)) + '">+</button></div>'
           : '<button type="button" class="cafe-add" data-add-product="' + productId + '" aria-label="Добавить ' + esc(name(p)) + '">+</button>') +
-        '</div></article>';
+        '</div>'+(assortment?.actions(p,orderable)||'')+'</article>';
     };
     const groups = menuCategories.map(category => ({ ...category, products: visibleProducts.filter(p => categoryFor(p) === category.id) })).filter(category => category.products.length);
     root.innerHTML = groups.map(category => '<h3 class="cafe-category-heading">' + category.label + '<span>' + category.products.length + '</span></h3>' + category.products.map(productCard).join("")).join("");
+  }
+
+
+  function openSpecialRequestPayment(request) {
+    const t=key=>window.ummaAssortmentCopy.text(key);
+    const dialog=document.createElement('dialog');
+    dialog.className='cafe-assortment-dialog';
+    dialog.setAttribute('aria-label',t('pay'));
+    const delivery=request.fulfillment==='delivery';
+    let point=null,busy=false,picking=false;
+    dialog.innerHTML='<h2>'+esc(t('pay'))+'</h2><form>'+
+      (delivery?'<label>'+esc(t('address'))+'<input name="address" maxlength="250" minlength="8" required></label>'+
+       '<label>'+esc(t('phone'))+'<input type="tel" name="phone" maxlength="32" required></label>'+
+       '<button type="button" data-special-point>'+esc(t('map'))+'</button>':'')+
+      '<button type="submit">'+esc(t('pay'))+'</button></form><p role="status"></p>'+
+      '<button type="button" data-special-close>'+esc(t('close'))+'</button>';
+    const form=dialog.querySelector('form');
+    const submit=form.querySelector('[type=submit]');
+    const status=dialog.querySelector('[role=status]');
+    const map=form.querySelector('[data-special-point]');
+    if(delivery){
+      const cafe=locations.find(l=>l.id===locationId);
+      submit.disabled=true;
+      map.onclick=()=>{
+        if(!window.ummaDeliveryLocation||!Array.isArray(cafe?.delivery_zone))return;
+        picking=true;
+        dialog.close();
+        const mapDialog=byId('cafeDeliveryMapDialog');
+        mapDialog?.addEventListener('close',()=>{picking=false;if(dialog.isConnected&&!dialog.open)dialog.showModal();},{once:true});
+        window.ummaDeliveryLocation.chooseForLocation(cafe,selected=>{
+          point=selected;
+          map.textContent=t('map')+' ✓';submit.disabled=false;
+        },map,{title:t('map'),confirmText:t('delivery'),point});
+      };
+    }
+    dialog.querySelector('[data-special-close]').onclick=()=>{if(!busy)dialog.close();};
+    dialog.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
+    dialog.addEventListener('close',()=>{if(!picking&&!dialog.open)dialog.remove();});
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      if(busy||delivery&&!point)return;
+      busy=true;submit.disabled=true;
+      const fields=new FormData(form);
+      try{
+        const result=await window.ummaAssortmentCustomer.send('cafe-guest-order',{
+          action:'specialCheckout',locationId,specialRequestId:request.id,
+          address:fields.get('address'),phone:fields.get('phone'),
+          latitude:point?.lat,longitude:point?.lng,...assortment.credentials(),
+        });
+        if(result.payment?.qrPayload){
+          const qr=window.qrcode(0,'M');qr.addData(result.payment.qrPayload);qr.make();
+          status.textContent=money(result.payment.amount)+' · '+result.payment.reference;
+          form.insertAdjacentHTML('afterend',qr.createSvgTag({cellSize:5,margin:20,alt:t('pay')}));
+        }else status.textContent=t(result.order.paymentStatus==='paid'?'paid':'unavailable');
+        form.hidden=true;
+      }catch(error){status.textContent=assortment.errors(error);}
+      finally{busy=false;submit.disabled=false;}
+    };
+    document.body.append(dialog);
+    dialog.showModal();
   }
 
   function fillTelegramCustomerName() {
@@ -282,6 +359,7 @@
       if (!response.ok || !result.ok) throw new Error(result.error || "Не удалось загрузить меню");
       if(window.ummaCafeEpoch?.apply(result.cafeResetEpoch))cart.clear();
       products = Array.isArray(result.products) ? result.products : [];
+      assortmentByLocation=result.assortment||{};
       inventoryRows = Array.isArray(result.inventory) ? result.inventory : [];
       inventoryControlEnabled = result.inventoryControlEnabled === true;
       locations = Array.isArray(result.locations) ? result.locations : (result.location ? [result.location] : []);
@@ -482,6 +560,8 @@
     if (loading || locating || (locations.length && !locationId)) return;
     const baseProduct = products.find(p => String(p.id) === String(productId));
     const stock = inventoryRows.find(i => String(i.product_id) === String(productId) && String(i.location_id) === String(locationId));
+    const setting=assortmentFor(productId);
+    if(delta>0&&(setting?.hidden||setting?.selling===false||setting?.kind==='request_only'))return;
     if (!baseProduct || baseProduct.catalog_preview || baseProduct.price_vnd == null) return;
     const ready=locations.find(l=>String(l.id)===String(locationId))?.ready_stock_enabled===true;if(ready&&(!stock?.ready_stock_confirmed||stock.ready_stock_state!=='ready'||stock.is_available===false))return;
     if (inventoryControlEnabled && (!stock || stock.is_available === false)) return;

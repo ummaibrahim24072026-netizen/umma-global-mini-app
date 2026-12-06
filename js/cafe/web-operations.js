@@ -103,6 +103,7 @@ async function loadAvailability(){
  catalog=new Map(d.products.map(p=>[p.id,p]));catalogLocation=id;
  catalogStockPaused=d.stockChecksPaused===true;
 }
+let assortmentByLocation={};
 function available(){
  const id=$('posLocation').value;
  const paused=catalogLocation===id?catalogStockPaused:cafeLocations.find(l=>l.id===id)?.cafe_stock_checks_paused===true;
@@ -110,6 +111,9 @@ function available(){
  const managed=stockControl&&!paused;
  return products.flatMap(p=>{
   const i=inventory.find(i=>i.location_id===id&&i.product_id===p.id),row=catalogLocation===id?catalog?.get(p.id):null;
+  if(row?.catalog_preview||row?.assortment?.selling===false)return [];
+  const setting=assortmentByLocation[id]?.find(setting=>setting.id===p.id);
+  if(setting?.hidden||setting?.selling===false||setting?.kind==='request_only')return [];
   const c=ready||paused||row?.eggUnitsPerPortion?row:null;
   if(p.sku==='UMMA-CAFE-FRIED-EGGS-EXTRA'&&!c?.variantOf)return [];
   if(p.sku?.startsWith('UMMA-COMBO-')&&!c?.comboComponents&&!c?.comboConfiguration)return [];
@@ -876,6 +880,7 @@ function counterOrderMarkup(order){
   '<div class="counter-order-body"><p class="counter-order-meta">'+source+
   (Number.isFinite(createdAt)?' · <time datetime="'+esc(order.created_at)+'">'+counterOrderDate.format(createdAt)+'</time>':'')+'</p>'+
   (items.length?itemsMarkup(items):'')+(delivery?counterDeliveryDetails(order):'')+
+  (order.special_request_scheduled_at?'<p class="counter-order-note">'+esc(window.ummaAssortmentCopy?.text('scheduled')||'')+' · '+esc(new Intl.DateTimeFormat(document.documentElement.lang||'ru',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Ho_Chi_Minh'}).format(new Date(order.special_request_scheduled_at)))+'</p>':'')+
   (order.customer_note?'<p class="counter-order-note"><strong>Комментарий</strong> '+esc(order.customer_note)+'</p>':'')+
   actor+(start?issue:'')+
   '</div></details>'+
@@ -2409,7 +2414,7 @@ if(sell){
   const r=await fetch(base+'cafe-menu',{signal:AbortSignal.timeout(15000)}),d=await r.json();
   if(!r.ok||!d.ok)throw Error('Не удалось загрузить меню');
   products=(d.products||[]).filter(p=>p.is_active!==false&&p.price_vnd!=null&&!p.catalog_preview&&!p.photo_only);
-  cafeLocations=d.locations||[];inventory=d.inventory||[];stockControl=d.inventoryControlEnabled===true;try{await loadAvailability();}catch(error){notice(error.message);}renderCart();menu();
+  assortmentByLocation=d.assortment||{};cafeLocations=d.locations||[];inventory=d.inventory||[];stockControl=d.inventoryControlEnabled===true;try{await loadAvailability();}catch(error){notice(error.message);}renderCart();menu();
  }catch(error){$('posProducts').textContent=error.message+'. Обновите страницу для повторной загрузки.';}
 }
 }
@@ -2462,7 +2467,7 @@ async function refreshStock(){
   if(Array.isArray(data.products)){
    products=data.products.filter(p=>p.is_active!==false&&p.price_vnd!=null&&!p.catalog_preview&&!p.photo_only);
   }
-  cafeLocations=data.locations||[];inventory=data.inventory||[];
+  assortmentByLocation=data.assortment||{};cafeLocations=data.locations||[];inventory=data.inventory||[];
   await loadAvailability();
   if(currentTab!=='pos'||busy)return;
   const currentPrices=new Map(available().map(product=>[product.id,product.price_vnd]));
