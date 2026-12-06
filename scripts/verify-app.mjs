@@ -87,7 +87,7 @@ console.log("PASS closed order tab and statuses");
 
 const kitchenLive=read("js/cafe/kitchen-live.js");
 new vm.Script(kitchenLive,{filename:"kitchen-live.js"});
-assert.match(html,/js\/cafe\/kitchen-live\.js\?v=6/,"kitchen live module missing");
+assert.match(html,/js\/cafe\/kitchen-live\.js\?v=counter-edit-1/,"kitchen live module missing");
 assert.match(kitchen,/ummaKitchenLive\?\.update\(/,"kitchen list must update alerts");
 assert.match(kitchen,/ummaKitchenLive\?\.start\(\)/,"kitchen must start polling");
 assert.match(kitchenLive,/data-kitchen-ack/,"new dishes need explicit acknowledgement");
@@ -174,7 +174,7 @@ console.log("PASS silent 5-second kitchen polling without unchanged DOM rerender
 assert.match(sandbox,/const page=\$\("adminPage"\)/,"superadmin sandbox must attach to administration");
 console.log("PASS kitchen is management-free, superadmin controls retained in admin");
 
-assert.ok(html.includes("js/cafe/kitchen-live.js?v=6"),"kitchen live cache version must be updated");
+assert.ok(html.includes("js/cafe/kitchen-live.js?v=counter-edit-1"),"kitchen live cache version must be updated");
 assert.ok(!kitchenLive.includes('Увидел новые блюда'),"misleading acknowledgement label must be removed");
 assert.match(kitchenLive,/order\.status==="pending"/,"pending order must be treated as new order");
 assert.match(kitchenLive,/seen\[id\]=ids;\s*continue;/,"initial order items must become baseline");
