@@ -965,7 +965,7 @@ $('shareMenu').addEventListener('click',async()=>{
 });
 const money=n=>new Intl.NumberFormat(I.locale(),{style:'currency',currency:'VND',maximumFractionDigits:0}).format(Number(n)||0);
 const name=p=>I.field({...p,...p.comboConfiguration},'name');const description=p=>I.field({...p,...p.comboConfiguration},'description');
-let specialCheckout=null;
+let specialCheckout=null, ordinaryCheckout=null;
 const assortment=window.ummaAssortmentCustomer?.mount({
  root:$('products'),button:$('customerAssortment'),language:()=>I.language,locale:()=>I.locale(),
  location:()=>locationId,findProduct:id=>products.find(p=>p.id===id&&!p.unlisted),
@@ -1206,7 +1206,7 @@ function renderCheckoutAmounts(subtotal=specialCheckout?.offer_amount_vnd??total
  notice.hidden=!key;
  notice.textContent=key?t(key):'';
  $('submit').textContent=t(pending?'Повторить':courierCash?'Оформить заказ':'Перейти к оплате');
- $('submit').disabled=!cart.size||busy||(!pending&&(shortages()||(foreign&&(!quote||loading))));
+ $('submit').disabled=busy||(!specialCheckout&&(!cart.size||(!pending&&(shortages()||(foreign&&(!quote||loading))))));
 }
 const orderModeInputs=[...document.querySelectorAll('[name="checkoutOrderMode"]')];
 function syncCheckoutMode(){
@@ -2066,7 +2066,8 @@ function renderCheckoutTitle(stage){
   $('checkoutTitle').textContent=t(title);
 }
 function openSpecialCheckout(request){
- if(busy||pending)return;
+ if(busy||pending||$('checkout').open)return;
+ ordinaryCheckout={orderType:$('orderType').value,table:$('tableNumber').value,payment:checkoutMethod()};
  specialCheckout=request;
  $('checkout').dataset.specialRequest=request.id;
  $('orderType').value=request.fulfillment;
@@ -2166,8 +2167,12 @@ $('checkout').addEventListener('close',()=>{
   if(specialCheckout){
    specialCheckout=null;
    delete $('checkout').dataset.specialRequest;
-   $('orderType').value='pickup';
+   $('orderType').value=ordinaryCheckout.orderType;
    $('orderType').dispatchEvent(new Event('change',{bubbles:true}));
+   $('tableNumber').value=ordinaryCheckout.table;
+   const radio=[...document.querySelectorAll('input[name="paymentMethod"]')].find(input=>input.value===ordinaryCheckout.payment);
+   if(radio)radio.checked=true;
+   ordinaryCheckout=null;
    renderCart();
   }
 });

@@ -649,6 +649,15 @@ SELECT pg_temp.cafe_assortment_patch('public.cafe_assortment_staff(bigint,text,u
 -- Only the checkout transaction with the approved exact line can use a
 -- scheduled request while ordinary ordering of the item is paused.
 SELECT pg_temp.cafe_assortment_patch('public.reserve_cafe_inventory_for_order_item()',
+ $old$v_stock_quantity:=umma_private.cafe_egg_extra_count(NEW.combo_selection);$old$,
+ $new$v_stock_quantity:=umma_private.cafe_egg_extra_count(NEW.combo_selection);
+      IF umma_private.cafe_assortment_live() AND v_stock_quantity>0 AND EXISTS (
+        SELECT 1 FROM public.products p
+        WHERE p.sku='UMMA-CAFE-FRIED-EGGS-EXTRA' AND p.is_active
+          AND NOT umma_private.cafe_sale_enabled(v_location_id,p.id)
+      ) THEN RAISE EXCEPTION 'READY_STOCK_UNAVAILABLE: eggs'; END IF;$new$);
+
+SELECT pg_temp.cafe_assortment_patch('public.reserve_cafe_inventory_for_order_item()',
  $old$IF NOT umma_private.cafe_sale_enabled(v_location_id,NEW.product_id) THEN$old$,
  $new$IF NOT umma_private.cafe_sale_enabled(v_location_id,NEW.product_id)
    AND NOT EXISTS (SELECT 1 FROM umma_private.cafe_special_requests r
