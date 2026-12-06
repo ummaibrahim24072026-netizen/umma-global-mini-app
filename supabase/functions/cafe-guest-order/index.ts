@@ -1,4 +1,5 @@
 import {googleCashQuote,googleRubleQuote,googleTengeQuote} from './ruble-rate.ts';
+import {assortmentClient} from '../_shared/cafe-assortment-auth.ts';
 import {paymentFor} from '../cafe-my-orders/payment.ts';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.95.3';
 const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Headers':'content-type','Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'};
@@ -84,6 +85,26 @@ Deno.serve(async req=>{
    const order={id:o.id,orderNumber:o.orderNumber,totalVnd:o.totalVnd,paymentMethod:o.payment_method,paymentStatus:o.payment_status,status:o.status,stockReservedUntil:o.stockReservedUntil,preorderWaiting:o.preorderWaiting,preorderExpectedAt:o.preorderExpectedAt,...await receiptFor(db,o.id)};
    return reply({ok:true,order,payment:await guestPayment(db,{...o,order_number:o.orderNumber,total_vnd:order.totalVnd,payment_method:order.paymentMethod,payment_status:order.paymentStatus,status:order.status})});
   }
+  if(b.action==='specialCheckout'){
+   if(b.locationId!==cafeId||!(/^[0-9a-f-]{36}$/i).test(b.specialRequestId||''))return reply({ok:false,code:'ASSORTMENT_INVALID_REQUEST'},400);
+   let client;
+   try{client=await assortmentClient(b);}catch{return reply({ok:false,code:'ASSORTMENT_ACCESS'},403);}
+   // Stable on retry, scoped to this customer and request, and separate from the public request id.
+   const trackingToken=Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',
+    await crypto.subtle.importKey('raw',new TextEncoder().encode(Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!),{name:'HMAC',hash:'SHA-256'},false,['sign']),
+    new TextEncoder().encode('special-delivery:'+client.key+':'+b.specialRequestId)
+   )),v=>v.toString(16).padStart(2,'0')).join('');
+   const trackingHash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(trackingToken))),v=>v.toString(16).padStart(2,'0')).join('');
+   const {data,error}=await db.rpc('cafe_assortment_checkout',{p_client:client.key,p_location:cafeId,
+    p_request:b.specialRequestId,p_ip_hash:trackingHash,
+    p_data:{name:b.name,phone:b.phone,address:b.address,latitude:b.latitude,longitude:b.longitude,trackingHash}});
+   if(error)return reply({ok:false,code:/^ASSORTMENT_[A-Z_]+$/.test(error.message)?error.message:'ASSORTMENT_INVALID_REQUEST'},409);
+   const {data:o,error:orderError}=await db.from('cafe_orders').select('*').eq('id',data.orderId).single();
+   if(orderError)return reply({ok:false,code:'ASSORTMENT_ERROR'},503);
+   return reply({ok:true,requestKey:data.requestKey,trackingToken:o.order_type==='delivery'?trackingToken:null,
+    order:{id:o.id,orderNumber:o.order_number,preorderWaiting:o.preorder_waiting,preorderExpectedAt:o.preorder_expected_at,
+      scheduledAt:o.special_request_scheduled_at,...await receiptFor(db,o.id)},payment:paymentFor(o)});
+  }
   if(b.orderType!=null&&!['pickup','dine_in','delivery'].includes(b.orderType))return reply({ok:false,error:'Invalid order type'},400);
   const delivery=b.orderType==='delivery';
   if(delivery&&(typeof b.address!=='string'||b.address.trim().length<8||b.address.length>250||typeof b.latitude!=='number'||typeof b.longitude!=='number'||!Number.isFinite(b.latitude)||!Number.isFinite(b.longitude)))return reply({ok:false,error:'Invalid delivery point'},400);
@@ -116,6 +137,13 @@ Deno.serve(async req=>{
   if(delivery&&data?.order){data.trackingToken=trackingToken;data.order.orderType='delivery';}
   if(data?.order){
    const o=data.order;
+   if(b.guestToken||b.initData){
+    try{
+     const client=await assortmentClient(b);
+     const conversion=await db.rpc('cafe_assortment_guest_conversion',{p_client:client.key,p_key:b.requestKey,p_order:o.id});
+     if(conversion.error)console.error('Cafe assortment attribution',conversion.error.code);
+    }catch{/* attribution does not affect checkout */}
+   }
    Object.assign(o,await receiptFor(db,o.id));
    data.payment=await guestPayment(db,{id:o.id,order_number:o.orderNumber,total_vnd:o.totalVnd,location_id:b.locationId,payment_method:o.paymentMethod,payment_status:o.paymentStatus,status:o.status,currency:'VND'});
   }

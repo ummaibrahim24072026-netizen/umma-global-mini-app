@@ -67,6 +67,20 @@ self.addEventListener('push',event=>event.waitUntil(serial(async()=>{
  }
  const saved=await history();
  const kind=payload.kind;
+ if(kind==='dish_available'||kind==='special_request'){
+  const historyIds=saved.assortment||[];
+  if(!payload.eventId||historyIds.includes(payload.eventId))return;
+  await self.registration.showNotification(payload.title||'UMMA Cafe',{
+   body:payload.body,icon:new URL('./logo/assets/umma-icon-192.png',base).href,
+   tag:payload.eventId,...(payload.image?{image:payload.image}:{}),
+   data:{umma:true,kind,productId:payload.productId},
+  });
+  saved.assortment=[...historyIds,payload.eventId].slice(-100);
+  await storeHistory(saved);
+  const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+  for(const client of windows)client.postMessage({type:'UMMA_ASSORTMENT_PUSH'});
+  return;
+ }
  const courier=kind==='courier_chat'&&callId(payload.orderId);
  const connect=kind==='connect';
  const duplicate=!!payload.eventId&&saved.messages.some(m=>m.eventId===payload.eventId);
@@ -109,7 +123,7 @@ self.addEventListener('message',event=>{const data=event.data||{};
  await storeHistory(saved);await setBadge(badgeCount(saved));
  if(!saved[key]){
   const notifications=await self.registration.getNotifications();
-  for(const n of notifications)if(n.data?.umma&&n.data.kind!=='call'&&(n.data.kind==='connect')===connect&&(n.data.kind==='courier_chat')===courier)n.close();
+  for(const n of notifications)if(n.data?.umma&&!['call','dish_available','special_request'].includes(n.data.kind)&&(n.data.kind==='connect')===connect&&(n.data.kind==='courier_chat')===courier)n.close();
  }
 }));});
 self.addEventListener('notificationclick',event=>{event.notification.close();event.waitUntil((async()=>{
@@ -127,6 +141,13 @@ self.addEventListener('notificationclick',event=>{event.notification.close();eve
    await existing.focus();
    existing.postMessage({type:'UMMA_OPEN_CALL',callId:data.callId});
   }else await self.clients.openWindow(url.href);
+  return;
+ }
+ if(data.kind==='dish_available'||data.kind==='special_request'){
+  const menu=new URL('./menu/',base);
+  if(data.kind==='dish_available'&&callId(data.productId))menu.searchParams.set('dish',data.productId);
+  else menu.searchParams.set('assortment','1');
+  await self.clients.openWindow(menu.href);
   return;
  }
  const connect=data.kind==='connect';

@@ -140,6 +140,8 @@
       '<span>' + esc(item.product_name_ru) + comboComposition(item) + '</span></span><strong class="kitchen-item-quantity">× ' +
       esc(item.quantity) + '</strong></li>').join("");
     const note = order.customer_note ? '<p class="kitchen-prep-note"><strong>Комментарий</strong> ' + esc(order.customer_note) + '</p>' : "";
+    const schedule = order.special_request_scheduled_at
+      ? '<p class="kitchen-prep-note">'+esc(window.ummaAssortmentCopy?.text('scheduled')||'')+' · '+esc(formatDate(order.special_request_scheduled_at))+'</p>' : '';
     const batchTime = batch ? '<p class="kitchen-prep-note">Предзаказ · партия к ' + esc(formatDate(order.preorder_expected_at)) + '</p>' : "";
     const actor = order.status === "preparing" && order.preparationActor
       ? '<p class="kitchen-prep-actor">Готовит ' + esc(order.preparationActor) + '</p>' : "";
@@ -147,7 +149,7 @@
       notice + '<div class="kitchen-order-top"><div><span class="kitchen-order-number">Заказ №' + esc(order.order_number) +
       '</span><small>' + esc(formatDate(order.created_at)) + '</small></div><span class="kitchen-status" data-order-type="' +
       esc(order.order_type) + '">' + esc(table ? order.customer_name : type) + '</span></div><p class="kitchen-prep-status">' + esc(status) +
-      '</p>' + batchTime + (outstanding.length < items.length ? '<p class="kitchen-prep-note">Дозаказ</p>' : '') +
+      '</p>' + schedule + batchTime + (outstanding.length < items.length ? '<p class="kitchen-prep-note">Дозаказ</p>' : '') +
       '<ul class="kitchen-order-items">' + itemHtml + '</ul>' + note + actor +
       (action ? '<div class="kitchen-order-actions">' + action + '</div>' : "") + '</article>';
   }

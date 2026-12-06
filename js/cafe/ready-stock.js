@@ -63,7 +63,7 @@ $('readyStockProducts').innerHTML=rows.filter(p=>p.name.toLocaleLowerCase().incl
  const displayQty=value=>piecesPerPortion?Math.floor(Number(value||0)*piecesPerPortion):value;
  const name=piecesPerPortion?p.name.replace(/ \(4 шт\.\)$/, ''):p.name;
  const unit=piecesPerPortion?' шт.':'';
- const summary='<div><strong>'+esc(name)+'</strong><p>Доступно: <b>'+displayQty(p.available)+unit+'</b> · В заказах: '+displayQty(p.reserved)+unit+'</p><small>'+(!p.confirmed?'Наличие ещё не принято':p.state==='paused'?'Продажа приостановлена':p.state==='preparing'?'Недоступно до приёма готовой партии':Number(p.available)>0?'Можно заказать':'Закончилось')+'</small>'+(p.plannedQuantity?'<p class="ready-plan-summary">'+esc(planned(p))+'</p>':'')+'</div>';
+ const summary='<div><strong>'+esc(name)+'</strong> <small data-assortment-wait-count="'+esc(p.id)+'" hidden></small><p>Доступно: <b>'+displayQty(p.available)+unit+'</b> · В заказах: '+displayQty(p.reserved)+unit+'</p><small>'+(!p.confirmed?'Наличие ещё не принято':p.state==='paused'?'Продажа приостановлена':p.state==='preparing'?'Недоступно до приёма готовой партии':Number(p.available)>0?'Можно заказать':'Закончилось')+'</small>'+(p.plannedQuantity?'<p class="ready-plan-summary">'+esc(planned(p))+'</p>':'')+'</div>';
  if(view==='ready'){
   const label=piecesPerPortion?(mode==='set'?'Готово всего, шт.':'Добавить, шт.'):(mode==='set'?'Готово всего':'Новых порций');
   const decimal=mode==='set'&&!piecesPerPortion;
@@ -71,7 +71,7 @@ $('readyStockProducts').innerHTML=rows.filter(p=>p.name.toLocaleLowerCase().incl
  }
  const draft=planDrafts.get(p.id),qty=draft?.quantity??(p.plannedQuantity||''),at=draft?.readyAt??localTime(p.plannedReadyAt);
  return '<article class="ready-stock-row ready-plan-row" data-plan-row="'+esc(p.id)+'">'+summary+'<div class="ready-plan-fields"><label>Количество партии<input type="number" min="1" max="99999" step="1" inputmode="numeric" data-plan-qty="'+esc(p.id)+'" aria-label="Количество партии: '+esc(p.name)+'" value="'+esc(qty)+'" placeholder="10"></label><label>Будет готово — время Нячанга<input type="datetime-local" step="60" data-plan-at="'+esc(p.id)+'" aria-label="Время готовности: '+esc(p.name)+'" value="'+esc(at)+'"></label></div><div class="ready-stock-actions">'+(p.plannedQuantity?'<button class="ready-plan-finish" type="button" data-plan-action="finish" data-stock-id="'+esc(p.id)+'">Партия готова · принять</button><button type="button" data-plan-action="cancel" data-stock-id="'+esc(p.id)+'">Отменить план</button>':'<small>Остатки обновятся к указанному времени.</small>')+'</div></article>';
-}).join('');controls();}
+}).join('');controls();document.dispatchEvent(new Event('umma:stock-rendered'));}
 function controls(){panel.querySelectorAll('input,select,button').forEach(n=>n.disabled=busy||!!pending&&n.id!=='readyStockSave');$('readyStockSave').textContent=pending?'Повторить сохранение':view==='plan'?'Сохранить план':$('readyStockMode').value==='set'?'Сохранить ревизию':'Добавить готовую партию';}
 async function load(){
  if(!me||busy)return;

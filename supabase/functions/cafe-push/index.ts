@@ -1,4 +1,6 @@
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.95.3';
+import {assortmentClient} from '../_shared/cafe-assortment-auth.ts';
+import {assortmentPushText} from './assortment-copy.ts';
 import webpush from 'npm:web-push@3.6.7';
 const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'POST,OPTIONS','Access-Control-Allow-Headers':'content-type,x-umma-push-key','Content-Type':'application/json','Cache-Control':'no-store'};
 const reply=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers});
@@ -12,6 +14,17 @@ const courierMessage:Record<string,string>={
 };
 function notification(job:any){
  const payload=job.payload;
+ if(payload.kind==='dish_available'||payload.kind==='special_request'){
+  const product=payload.product;
+  let image;
+  try{
+   const url=new URL(product?.image_url);
+   if(url.protocol==='https:'&&!url.username&&!url.password&&url.hostname==='ummaibrahim24072026-netizen.github.io')image=url.href;
+  }catch{/* use the existing brand icon when the dish has no photo */}
+  const title=product?.['name_'+job.language]||product?.name_en||product?.name_ru||'UMMA CAFE';
+  return {eventId:job.id,kind:payload.kind,title,image,productId:payload.productId,
+   body:assortmentPushText(payload.kind==='dish_available'?'readyMessage':payload.state,job.language)};
+ }
  const title='UMMA · №'+payload.orderNumber;
  if(payload.kind==='courier_chat'){
   return {eventId:job.id,kind:'courier_chat',title,body:courierMessage[job.language]||courierMessage.en,orderId:payload.orderId};
@@ -26,8 +39,8 @@ function notification(job:any){
 Deno.serve(async(req:Request)=>{
  if(req.method==='OPTIONS')return new Response('ok',{headers});if(req.method!=='POST')return reply({ok:false},405);
  try{
-  const raw=await req.text();if(raw.length>10000)return reply({ok:false},413);const b=JSON.parse(raw);
-  if(!['config','subscribe','unsubscribe','dispatch'].includes(b.action))return reply({ok:false},400);
+  const raw=await req.text();if(raw.length>18000)return reply({ok:false},413);const b=JSON.parse(raw);
+  if(!['config','subscribe','unsubscribe','dispatch','assortmentSubscribe'].includes(b.action))return reply({ok:false},400);
   const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false}});
   const rpc=async(name:string,args:any={})=>{const r=await db.rpc(name,args);if(r.error)throw Error('Push service unavailable');return r.data;};
   let config=await rpc('cafe_push_config');
@@ -43,6 +56,12 @@ Deno.serve(async(req:Request)=>{
     catch(e:any){gone=[404,410].includes(e.statusCode);}
     await rpc('cafe_push_finish',{p_id:j.id,p_lease:j.lease,p_success:success,p_gone:gone});
    }));return reply({ok:true,sent});
+  }
+  if(b.action==='assortmentSubscribe'){
+   if(!subscriptionValid(b.subscription))return reply({ok:false},400);
+   const client=await assortmentClient(b);
+   await rpc('cafe_assortment_push_subscribe',{p_client:client.key,p_subscription:b.subscription,p_language:b.language||'en'});
+   return reply({ok:true});
   }
   if(!/^[0-9a-f-]{36}$/i.test(b.orderId||'')||!/^[0-9a-f-]{36}$/i.test(b.requestKey||'')||!subscriptionValid(b.subscription))return reply({ok:false,error:'Invalid subscription'},400);
   await rpc('cafe_push_subscribe',{p_order:b.orderId,p_key:b.requestKey,p_subscription:b.subscription,p_language:b.language||'ru',p_remove:b.action==='unsubscribe'});

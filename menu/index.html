@@ -639,6 +639,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
   </button>
 </div>
+<div class="cafe-assortment-dock"><button id="customerAssortment" type="button" hidden></button></div>
 <div id="categories" class="cafe-menu-categories" role="group" aria-label="Категории меню" data-i18n-label="Категории меню"></div>
 <div id="products" class="cafe-products" aria-label="Меню кафе" data-i18n-label="Меню кафе"><div class="message" role="status" data-i18n="Загружаем меню…">Загружаем меню…</div></div>
 <div id="marketSections" class="storefront-sections" role="group" aria-label="Каталог" data-i18n-label="Каталог" hidden></div>
@@ -813,7 +814,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 <form id="form">
 <div class="checkout-form-scroll">
 <fieldset id="customerFields">
-  <fieldset class="order-mode-picker">
+  <fieldset class="order-mode-picker" data-special-ordinary>
     <legend data-i18n="Как получить заказ?">Как получить заказ?</legend>
     <select id="orderType" hidden><option value="pickup" data-i18n="С собой">С собой</option><option value="dine_in" data-i18n="В кафе">В кафе</option><option value="delivery" data-i18n="Доставка">Доставка</option></select>
     <div class="order-mode-options">
@@ -826,7 +827,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
     <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 10c0 5-7 10-7 10s-7-5-7-10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.2"/></svg>
     <span id="pickupAddress">HALAL UMMA</span>
   </div><p class="guest-hint" id="checkoutDeliveryHint" hidden data-i18n="Бесплатная доставка от 100 000 ₫. При меньшей сумме доставка стоит 30 000 ₫.">Бесплатная доставка от 100 000 ₫. При меньшей сумме доставка стоит 30 000 ₫.</p><section id="deliveryFields" hidden><p id="deliveryPointState" class="guest-hint" role="status" data-i18n="Выберите точку доставки на карте.">Выберите точку доставки на карте.</p><div class="delivery-map-actions"><button type="button" id="deliveryLocate" class="plain-btn" data-i18n="Моё местоположение">Моё местоположение</button><button type="button" id="deliveryMapOpen" hidden class="plain-btn" data-i18n="Указать на карте">Указать на карте</button></div><div id="deliveryMap" hidden></div><label class="field"><span data-i18n="Адрес доставки">Адрес доставки</span><input id="deliveryAddress" autocomplete="street-address" minlength="8" maxlength="250"></label><label class="field"><span data-i18n="Телефон для доставки">Телефон для доставки</span><input id="deliveryPhone" type="tel" autocomplete="tel" maxlength="32" disabled></label></section><fieldset class="payment-choice"><legend data-i18n="Способ оплаты">Способ оплаты</legend>
-<div class="checkout-payment-options">
+<div class="checkout-payment-options" data-special-ordinary>
 <label id="cashPaymentChoice"><input type="radio" name="paymentMethod" value="cash" checked><span data-i18n="Наличные">Наличные</span></label>
 <label><input type="radio" name="paymentMethod" value="usd"><span data-i18n="Наличные USD">Наличные USD</span></label>
 <label><input type="radio" name="paymentMethod" value="eur"><span data-i18n="Наличные EUR">Наличные EUR</span></label>
@@ -909,11 +910,13 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 <script src="js/cafe/public-menu-profile-name.js?v=3"></script>
 <!-- Voice ordering is temporarily disabled. Load js/cafe/voice-order.js?v=4 to enable it. -->
 <script src="js/cafe/menu-audience.js?v=1"></script>
+<link rel="stylesheet" href="css/cafe-assortment.css?v=1">
+<script src="js/cafe/assortment-copy.js?v=1"></script><script src="js/cafe/assortment-customer.js?v=1"></script>
 <script>
 'use strict';
 const mantiPieceSkus = ["MANTI-PIECE", "MANTI-PUMPKIN-PIECE", "MANTI-LAMB-PIECE"];
 const menuCategories = [
-    { id: "mains", label: "Горячее", skus: ["PLOV", "MANTI", "MANTI-PUMPKIN", "MANTI-LAMB", ...mantiPieceSkus, "CHICKEN-LEG-SALAD", "FRIED-EGGS"] },
+    { id: "mains", label: "Горячее", skus: ["PLOV", "MANTI", "MANTI-PUMPKIN", "MANTI-LAMB", ...mantiPieceSkus, "CHICKEN-LEG-SALAD", "FRIED-EGGS", "QURUTOB"] },
     { id: "grill", label: "Шашлык", skus: ["GRILLED-CHICKEN-WINGS"] },
     { id: "salads", label: "Салаты", skus: ["SALAD", "OLIVIER", "VINAIGRETTE", "CRUNCHY-SALAD"] },
     { id: "bakery", label: "Выпечка", skus: ["FLATBREAD", "KULCHA", "SAMSA", "SAMSA-CHICKEN", "SAMSA-BEEF", "SAMSA-PUMPKIN", "CHEBUREK-LAMB", "CHEESE-KHACHAPURI", "COOKIE"] },
@@ -962,6 +965,12 @@ $('shareMenu').addEventListener('click',async()=>{
 });
 const money=n=>new Intl.NumberFormat(I.locale(),{style:'currency',currency:'VND',maximumFractionDigits:0}).format(Number(n)||0);
 const name=p=>I.field({...p,...p.comboConfiguration},'name');const description=p=>I.field({...p,...p.comboConfiguration},'description');
+let specialCheckout=null, ordinaryCheckout=null;
+const assortment=window.ummaAssortmentCustomer?.mount({
+ root:$('products'),button:$('customerAssortment'),language:()=>I.language,locale:()=>I.locale(),
+ location:()=>locationId,findProduct:id=>products.find(p=>p.id===id&&!p.unlisted),
+ openProduct:p=>showDish(p),render:()=>renderProducts(),checkout:openSpecialCheckout,
+});
 let products=[],catalogPreviews=[],cart=new Map(),category='all',query='',busy=false,pending=null,lastOrder=null,receipts=new Map(),lastStatus=null,menuState='loading';
 let catalogRequest=0,loadingCatalog=false,availabilityBusy=false;
 let source='';
@@ -1175,7 +1184,7 @@ function renderCashChange(visible,amount){
   cash<=amount?t('Без сдачи'):t('Сдача {amount}',{amount:money(cash-amount)});
  if(result.textContent!==message)result.textContent=message;
 }
-function renderCheckoutAmounts(subtotal=total()){
+function renderCheckoutAmounts(subtotal=specialCheckout?.offer_amount_vnd??total()){
  const delivery=(pending?.orderType??$('orderType').value)==='delivery';
  const fee=delivery?deliveryFee(subtotal):0;
  $('checkoutDeliveryRow').hidden=!delivery;
@@ -1197,7 +1206,7 @@ function renderCheckoutAmounts(subtotal=total()){
  notice.hidden=!key;
  notice.textContent=key?t(key):'';
  $('submit').textContent=t(pending?'Повторить':courierCash?'Оформить заказ':'Перейти к оплате');
- $('submit').disabled=!cart.size||busy||(!pending&&(shortages()||(foreign&&(!quote||loading))));
+ $('submit').disabled=busy||(!specialCheckout&&(!cart.size||(!pending&&(shortages()||(foreign&&(!quote||loading))))));
 }
 const orderModeInputs=[...document.querySelectorAll('[name="checkoutOrderMode"]')];
 function syncCheckoutMode(){
@@ -1322,6 +1331,7 @@ function shortages(){
  return [...cart].some(([id,n])=>n>cartLimit(products.find(p=>p.id===id)||{stockManaged:true},limits));
 }
 function stockSummary(p){
+ if(p.assortment&&p.assortment.kind!=='permanent'&&stockLeft(p)===0)return '';
  if(p.catalog_preview||!p.stockManaged||p.stockChecksPaused)return '';
  const ready=['daily','family'].includes(cafeSection)&&stockLeft(p)>0?t('Готово сегодня')+' · ':'';
  return '<div class="cafe-availability"><small class="cafe-stock-count">'+esc(ready+t('В наличии: {count}',{count:num(stockLeft(p))}))+'</small></div>';
@@ -1333,14 +1343,14 @@ function preorderCard(p,n){
  return '<div class="cafe-preorder-card"><strong>'+esc(t(today?'Будет готово сегодня к {time}':'Будет готово к {time}',{time}))+'</strong><small>'+esc(t('Порций для предзаказа: {count}',{count:num(stockLeft(p))}))+'</small>'+cardQuantity(p,n)+'</div>';
 }
 function dishPrice(p){return p.catalog_preview?esc(t('Цена уточняется')):money(p.price_vnd);}
-function card(p,future){const n=name(p),img=safeImage(p);return '<article class="cafe-product'+(qty(p.id)||future&&qty(future.id)?' cafe-product-selected':'')+(!img?' cafe-product-no-photo':'')+'" data-card="'+esc(p.id)+'">'+(img?'<button type="button" class="cafe-product-media" data-dish="'+esc(p.id)+'" aria-label="'+esc(n)+'" aria-haspopup="dialog" tabindex="-1"><img class="cafe-product-photo" src="'+esc(img)+'" alt="" loading="lazy" decoding="async"></button>':'<div class="cafe-product-placeholder" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 17h18M5 17a7 7 0 0 1 14 0M10 5h4M12 5v3M6 21h12"/></svg></div>')+'<h3><button type="button" class="dish-link" data-dish="'+esc(p.id)+'" aria-haspopup="dialog">'+esc(n)+'</button></h3><div class="cafe-product-top"><span class="cafe-product-weight">'+esc(weight(p))+'</span></div>'+(cafeSection!=='all'||future||stockLeft(p)===0?stockSummary(p):'')+'<div class="cafe-product-bottom"><span class="cafe-product-price">'+dishPrice(p)+'</span>'+(!p.catalog_preview&&(stockLeft(p)>0||qty(p.id))?cardQuantity(p,n):'')+'</div>'+(future?preorderCard(future,n):'')+'</article>';}
+function card(p,future){const n=name(p),img=safeImage(p);return '<article class="cafe-product'+(qty(p.id)||future&&qty(future.id)?' cafe-product-selected':'')+(!img?' cafe-product-no-photo':'')+'" data-card="'+esc(p.id)+'">'+(img?'<button type="button" class="cafe-product-media" data-dish="'+esc(p.id)+'" aria-label="'+esc(n)+'" aria-haspopup="dialog" tabindex="-1"><img class="cafe-product-photo" src="'+esc(img)+'" alt="" loading="lazy" decoding="async"></button>':'<div class="cafe-product-placeholder" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 17h18M5 17a7 7 0 0 1 14 0M10 5h4M12 5v3M6 21h12"/></svg></div>')+'<h3><button type="button" class="dish-link" data-dish="'+esc(p.id)+'" aria-haspopup="dialog">'+esc(n)+'</button></h3><div class="cafe-product-top"><span class="cafe-product-weight">'+esc(weight(p))+'</span></div>'+(cafeSection!=='all'||future||stockLeft(p)===0?stockSummary(p):'')+'<div class="cafe-product-bottom"><span class="cafe-product-price">'+dishPrice(p)+'</span>'+(!p.catalog_preview&&(stockLeft(p)>0||!p.assortment&&qty(p.id))?cardQuantity(p,n):'')+'</div>'+(assortment?.actions(p,stockLeft(p)>0)||'')+(future?preorderCard(future,n):'')+'</article>';}
 function extraEggVariant(product){
  return !product.isPreorder&&products.find(variant=>variant.variantOf===product.id);
 }
 let dishScrollY=0, readComboSelection, eggChoice, returnToComboCart=false;
 function showDish(p, focusSelector, replacedProductId=null, currentSelection=null){
   const custom=p.comboConfiguration&&configurable;
-  const extraEgg=extraEggVariant(p);
+  const extraEgg=stockLeft(p)>0&&extraEggVariant(p);
   const image=safeImage(p);
   const n=name(p);
   const portion=weight(p);
@@ -1356,8 +1366,8 @@ function showDish(p, focusSelector, replacedProductId=null, currentSelection=nul
     <div class="dish-detail-order">${stockSummary(p)}
       <button type="button" class="dish-detail-submit" id="addEggServing">${esc(t('В корзину'))}</button>
     </div>`:custom?'':'<div class="dish-detail-order">'+stockSummary(p)+
-      (!p.catalog_preview&&(stockLeft(p)>0||qty(p.id))?cardQuantity(p,n,true):'')+'</div>')+
-    (future?preorderCard(future,n):'')+(!isCombo(p)?comboRecommendations(p):'');
+      (!p.catalog_preview&&(stockLeft(p)>0||!p.assortment&&qty(p.id))?cardQuantity(p,n,true):'')+'</div>')+
+    (assortment?.actions(p,stockLeft(p)>0)||'')+(future?preorderCard(future,n):'')+(!isCombo(p)?comboRecommendations(p):'');
   readComboSelection=null;
   eggChoice=null;
   if(custom){
@@ -1699,7 +1709,7 @@ function renderProducts(){
  }
  if(cafeSection==='custom'){
   const batches=new Map(products.filter(p=>p.isPreorder&&orderableFuture(p)).map(p=>[p.productId,p]));
-  const offered=products.filter(p=>!p.isPreorder&&!isCombo(p)&&!p.catalog_preview&&p.sku).map(dish=>({dish,batch:batches.get(dish.id)}));
+  const offered=products.filter(p=>!p.isPreorder&&!isCombo(p)&&!p.catalog_preview&&!p.unlisted&&p.assortment?.selling!==false&&p.sku).map(dish=>({dish,batch:batches.get(dish.id)}));
   $('products').innerHTML=renderOrderCatalog(terms,offered);
   lock();
   return;
@@ -1726,7 +1736,7 @@ function renderProducts(){
  if(searchCombos)mountInlineCombos(combos);
  lock();
 }
-function renderCart(){ persistCart(); $('submit').textContent=t(pending?'Повторить':'Перейти к оплате');const amount=total(),n=count();renderCheckoutAmounts(amount);
+function renderCart(){ persistCart(); $('submit').textContent=t(pending?'Повторить':'Перейти к оплате');const amount=specialCheckout?.offer_amount_vnd??total(),n=count();renderCheckoutAmounts(amount);
  const badge=$('cartCount');
  badge.hidden=n===0;
  badge.textContent=n?num(n):'';
@@ -2055,6 +2065,40 @@ function renderCheckoutTitle(stage){
   $('checkoutTitle').dataset.i18n=title;
   $('checkoutTitle').textContent=t(title);
 }
+function openSpecialCheckout(request){
+ if(busy||pending||$('checkout').open)return;
+ ordinaryCheckout={orderType:$('orderType').value,table:$('tableNumber').value,payment:checkoutMethod()};
+ specialCheckout=request;
+ $('checkout').dataset.specialRequest=request.id;
+ $('orderType').value=request.fulfillment;
+ $('orderType').dispatchEvent(new Event('change',{bubbles:true}));
+ $('tableNumber').value='';
+ document.querySelector('input[name="paymentMethod"][value="qr"]').checked=true;
+ startCheckout();
+ renderCheckoutAmounts(request.offer_amount_vnd);
+ $('submit').disabled=false;
+}
+async function submitSpecialCheckout(){
+ if(!specialCheckout||busy)return;
+ let deliveryData;
+ try{deliveryData=window.ummaPublicDelivery?.fields()||{};}
+ catch(error){status(error.message,true);return;}
+ const request=specialCheckout;
+ busy=true;$('submit').disabled=true;
+ try{
+  const d=await window.ummaAssortmentCustomer.send('cafe-guest-order',{
+   ...deliveryData,action:'specialCheckout',specialRequestId:request.id,locationId,
+   ...window.ummaAssortmentCustomer.credentials(),
+  });
+  lastOrder={...d.order,requestKey:d.requestKey,payment:d.payment,trackingToken:d.trackingToken};
+  saveReceipt();renderSuccess();checkoutStage('receipt');
+  $('checkoutContent').hidden=true;$('result').hidden=true;$('success').hidden=false;
+  $('checkoutTitle').focus();
+ }catch(error){
+  $('result').hidden=false;$('result').dataset.state='error';
+  $('result').textContent=assortment.errors(error);
+ }finally{busy=false;$('submit').disabled=false;}
+}
 function checkoutStage(stage){
   $('checkout').dataset.stage=stage;
   $('closeCart').hidden=stage==='cart';
@@ -2120,6 +2164,17 @@ $('checkout').addEventListener('close',()=>{
   if($('checkout').open)return;
   dismissCartFeedback();
   document.body.style.overflow='';
+  if(specialCheckout){
+   specialCheckout=null;
+   delete $('checkout').dataset.specialRequest;
+   $('orderType').value=ordinaryCheckout.orderType;
+   $('orderType').dispatchEvent(new Event('change',{bubbles:true}));
+   $('tableNumber').value=ordinaryCheckout.table;
+   const radio=[...document.querySelectorAll('input[name="paymentMethod"]')].find(input=>input.value===ordinaryCheckout.payment);
+   if(radio)radio.checked=true;
+   ordinaryCheckout=null;
+   renderCart();
+  }
 });
 $('openCart').onclick=()=>{
   const checkout=$('checkout');
@@ -2139,6 +2194,7 @@ $('newOrder').onclick=()=>{closeCart();$('checkoutContent').hidden=false;$('succ
 function status(key,error=false,suffix=''){lastStatus={key,error,suffix};$('result').hidden=false;$('result').dataset.state=error?'error':'pending';$('result').textContent=t(key)+(suffix?' '+t(suffix):'');}
 $('form').onsubmit=async e=>{
  e.preventDefault();
+ if(specialCheckout){await submitSpecialCheckout();return;}
  if(!cart.size||busy||$('submit').disabled||!pending&&shortages())return;
  const orderType=$('orderType').value;
  if(!pending){
@@ -2175,7 +2231,7 @@ $('form').onsubmit=async e=>{
  status('Подготавливаем оплату…');
  try{
   const r=await fetch(API+'cafe-guest-order',{
-   method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(pending),signal:AbortSignal.timeout(25000)
+   method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...pending,...(window.ummaAssortmentCustomer?.credentials()||{})}),signal:AbortSignal.timeout(25000)
   });
   const d=await r.json();
   if(!r.ok||!d.ok){
@@ -2429,8 +2485,8 @@ function renderSuccess(){
 }
 function renderLoadState(){if(menuState==='empty'&&!['family','custom','combo'].includes(cafeSection))$('products').innerHTML='<div class="message">'+t('Сейчас нет доступных блюд.')+'</div>';if(menuState==='error'){$('products').innerHTML='<div class="message"><p>'+t('Не удалось загрузить меню. Проверьте подключение к интернету.')+'</p><button class="plain-btn" type="button" id="retry">'+t('Повторить')+'</button></div>';$('retry').onclick=load;}if(menuState==='loading')$('products').innerHTML='<div class="message" role="status">'+t('Загружаем меню…')+'</div>';}
 async function load(){if(loadingCatalog||busy)return;loadingCatalog=true;catalogRequest++;menuState='loading';renderLoadState();try{const [base,rich]=await Promise.all([fetch(API+'cafe-guest-order?catalog=1',{cache:'no-store',signal:AbortSignal.timeout(20000)}).then(r=>{if(!r.ok)throw Error();return r.json();}),fetch(API+'cafe-menu',{cache:'no-store',signal:AbortSignal.timeout(20000)}).then(r=>r.ok?r.json():null).catch(()=>null)]);if(!base.ok||!Array.isArray(base.products))throw Error();if(window.ummaCafeEpoch?.apply(base.cafeResetEpoch)){resetReceipts();pending=null;cart.clear();}const metadata=new Map((rich?.products||[]).map(p=>[p.id,p]));
-catalogPreviews=(rich?.products||[]).filter(p=>p.catalog_preview&&p.price_vnd==null);
-products=expandBatches(catalogRows(base.products.map(p=>({...p,catalog_preview:false,image_url:metadata.get(p.id)?.image_url||p.image_url}))),metadata);const loc=rich?.locations?.find(l=>l.id===locationId);window.ummaPublicDelivery?.setCafe(loc);window.ummaNearbyCafe?.setLocations(rich?.locations,locationId);if(loc?.address){$('location').innerHTML='<strong>'+esc(loc.name)+'</strong><a dir="ltr" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(loc.address)+'" target="_blank" rel="noopener">'+esc(loc.address)+' ↗</a>';delete $('pickupAddress').dataset.i18n;$('pickupAddress').dir='ltr';$('pickupAddress').textContent=loc.address;}menuState=products.some(p=>visibleDish(p))?'ready':'empty';renderCategories();renderProducts();renderCart();renderLoadState();if(lastOrder)renderSuccess();}catch{menuState='error';renderLoadState();}finally{loadingCatalog=false;}}
+catalogPreviews=(rich?.products||[]).filter(p=>p.catalog_preview&&p.price_vnd==null&&!rich?.assortment?.[locationId]?.some(a=>a.id===p.id));
+products=expandBatches(catalogRows(base.products.map(p=>({...p,catalog_preview:p.catalog_preview===true,image_url:metadata.get(p.id)?.image_url||p.image_url}))),metadata);const loc=rich?.locations?.find(l=>l.id===locationId);window.ummaPublicDelivery?.setCafe(loc);window.ummaNearbyCafe?.setLocations(rich?.locations,locationId);if(loc?.address){$('location').innerHTML='<strong>'+esc(loc.name)+'</strong><a dir="ltr" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(loc.address)+'" target="_blank" rel="noopener">'+esc(loc.address)+' ↗</a>';delete $('pickupAddress').dataset.i18n;$('pickupAddress').dir='ltr';$('pickupAddress').textContent=loc.address;}menuState=products.some(p=>visibleDish(p))?'ready':'empty';renderCategories();renderProducts();renderCart();renderLoadState();if(lastOrder)renderSuccess();if(products.some(p=>p.assortment))assortment?.enable();}catch{menuState='error';renderLoadState();}finally{loadingCatalog=false;}}
 
 async function refreshAvailability(){
   if(availabilityBusy||loadingCatalog||busy||document.hidden||!['ready','empty'].includes(menuState))return;
@@ -2440,7 +2496,7 @@ async function refreshAvailability(){
     const r=await fetch(API+'cafe-guest-order?catalog=1',{cache:'no-store',signal:AbortSignal.timeout(12000)});
     const d=await r.json();
     if(!r.ok||!d.ok||!Array.isArray(d.products)||busy||request!==catalogRequest)return;
-    const next=expandBatches(catalogRows(d.products.map(p=>({...p,catalog_preview:false}))),new Map(products.map(p=>[p.id,p])));
+    const next=expandBatches(catalogRows(d.products.map(p=>({...p,catalog_preview:p.catalog_preview===true}))),new Map(products.map(p=>[p.id,p])));
     const reset=window.ummaCafeEpoch?.apply(d.cafeResetEpoch);
     if(!reset&&JSON.stringify(next)===JSON.stringify(products))return;
     if(reset){resetReceipts();pending=null;cart.clear();}
@@ -2454,6 +2510,7 @@ async function refreshAvailability(){
     if(category!=='all'&&!products.some(p=>visibleDish(p)&&categoryFor(p)===category))category='all';
     renderCategories();renderProducts();renderCart();
     if(menuState==='empty')renderLoadState();
+    if(products.some(p=>p.assortment))assortment?.enable();
     const details=$('dishDetails');
     if(details.open){
       const selected=products.find(p=>p.id===details.dataset.productId);
