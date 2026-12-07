@@ -1560,6 +1560,7 @@
   gap: 8px;
   max-inline-size: 100%;
   min-block-size: 44px;
+  scroll-margin-block-start: calc(var(--menu-topbar-height) + 12px);
   padding: 5px 12px 5px 6px;
   border: 0;
   border-radius: 14px;
