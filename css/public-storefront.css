@@ -28,7 +28,7 @@
   border: 1px solid var(--umma-brand-line-strong);
   border-radius: 16px;
   background: var(--umma-brand-pale);
-  color: var(--umma-brand-ink);
+  color: var(--umma-brand-muted);
   text-decoration: none;
 }
 
@@ -48,7 +48,7 @@
 
 .cafe-review-star {
   background: var(--cafe-button-gold);
-  color: #78561c;
+  color: var(--gold);
   font-size: 20px;
 }
 
@@ -62,15 +62,15 @@
 }
 
 .cafe-review-copy > span {
-  color: var(--umma-brand-strong);
   font-size: 13px;
   font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .cafe-review-arrow {
-  background: var(--umma-brand-strong);
-  color: #fff;
-  font-size: 18px;
+  background: var(--umma-brand-white);
+  color: var(--umma-brand-primary);
 }
 
 #cafePage :is(.storefront-switch button, .storefront-tile) {

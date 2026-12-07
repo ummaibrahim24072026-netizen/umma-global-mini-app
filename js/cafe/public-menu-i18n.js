@@ -105,11 +105,11 @@ Object.assign(copy,{"В наличии: {count}": {"en": "Available: {count}", "
 Object.assign(copy,{'Резерв до {time}':{en:'Reserved until {time}',vi:'Giữ món đến {time}',ko:'예약 만료: {time}',zh:'保留至 {time}',de:'Reserviert bis {time}',fr:'Réservé jusqu’à {time}',th:'สำรองถึง {time}',ms:'Ditempah sehingga {time}',id:'Dipesan hingga {time}',ar:'محجوز حتى {time}',pt:'Reservado até {time}'},'Заказ отменён. Не оплачивайте его. Если деньги уже переведены, обратитесь в кафе.':{en:'Order cancelled. Do not pay for it. If you have already transferred money, contact the cafe.',vi:'Đơn đã hủy. Không thanh toán. Nếu đã chuyển tiền, hãy liên hệ quán.'}});
 Object.assign(copy,{"Готовится · к {time}": {"en": "Cooking · ready by {time}", "vi": "Đang nấu · sẵn sàng lúc {time}"}, "Предзаказ · готовится к {time}": {"en": "Preorder · cooking until {time}", "vi": "Đặt trước · sẵn sàng lúc {time}"}, "Время Нячанга": {"en": "Nha Trang time", "vi": "Giờ Nha Trang"}, "Предзаказ: {count}": {"en": "Preorder: {count}", "vi": "Đặt trước: {count}"}, "Сообщим, когда заказ будет собран.": {"en": "We will notify you when your order is assembled.", "vi": "Chúng tôi sẽ thông báo khi đơn hàng đã chuẩn bị xong."}, "Для одного блюда выберите готовые порции или одну будущую партию.": {"en": "For each dish, choose ready portions or one upcoming batch.", "vi": "Với mỗi món, hãy chọn phần có sẵn hoặc một mẻ sắp nấu."}, "Весь заказ соберём после готовности блюд, не раньше {time}.": {"en": "The whole order will be assembled after cooking, no earlier than {time}.", "vi": "Toàn bộ đơn sẽ được chuẩn bị sau khi nấu xong, không trước {time}."}, "Блюда приготовились — собираем ваш предзаказ": {"en": "Dishes are cooked — assembling your preorder", "vi": "Món đã nấu xong — đang chuẩn bị đơn đặt trước"}});
 Object.assign(copy,{"Собираем предзаказ": {"en": "Assembling your preorder", "vi": "Đang chuẩn bị đơn đặt trước"}, "Блюда приготовились — оплатите предзаказ": {"en": "Dishes are cooked — please pay for your preorder", "vi": "Món đã nấu xong — vui lòng thanh toán đơn đặt trước"}, "Оплатите предзаказ у кассира. Сборка — после готовности блюд.": {"en": "Pay for your preorder at the counter. We will assemble it after cooking.", "vi": "Thanh toán đơn đặt trước tại quầy. Chúng tôi sẽ chuẩn bị đơn khi nấu xong."}});
-copy['Как вам блюда?']={
- en:'How was your meal?',vi:'Bạn thấy món ăn thế nào?',ko:'음식은 어떠셨나요?',
- zh:'您觉得菜品怎么样？',de:'Wie hat es Ihnen geschmeckt?',fr:'Comment était votre repas ?',
- th:'อาหารเป็นอย่างไรบ้าง?',ms:'Bagaimana hidangan anda?',id:'Bagaimana hidangan Anda?',
- ar:'ما رأيك في الأطباق؟',pt:'O que achou da refeição?'
+copy['Расскажите, как всё прошло']={
+ en:'Tell us how it went',vi:'Chia sẻ với chúng tôi về trải nghiệm của bạn',ko:'어떠셨는지 들려주세요',
+ zh:'和我们分享您的体验',de:'Erzählen Sie uns, wie Ihr Besuch war',fr:'Racontez-nous comment ça s’est passé',
+ th:'เล่าให้เราฟังว่าประสบการณ์ของคุณเป็นอย่างไร',ms:'Kongsikan pengalaman anda dengan kami',id:'Ceritakan pengalaman Anda kepada kami',
+ ar:'أخبرونا كيف كانت تجربتكم',pt:'Conte-nos como correu a sua visita'
 };
 copy['Оставить отзыв в Google Maps']={
  en:'Leave a review on Google Maps',vi:'Viết đánh giá trên Google Maps',ko:'Google 지도에 리뷰 남기기',
