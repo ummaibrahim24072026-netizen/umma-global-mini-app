@@ -233,6 +233,9 @@ for(const method of ['cash','qr']){
  assert.equal(receiptButton.classList.contains('has-active-orders'),false);
  assert.equal(receiptButton.textContent,'Заказы');
  assert.equal(JSON.parse(w.localStorage.getItem('umma-menu-receipts'))[0].status,terminal);
+ assert.equal(d.getElementById('cafeReviewPrompt').hidden,true,'an order placed during this visit does not immediately trigger a review');
+ w.dispatchEvent(new w.PageTransitionEvent('pageshow',{persisted:true}));
+ assert.equal(d.getElementById('cafeReviewPrompt').hidden,method!=='cash','the invitation is shown on return only for the received order');
  d.getElementById('newOrder').click();
  receiptButton.click();
  assert.equal(d.getElementById('orderHistoryList').hidden,false);

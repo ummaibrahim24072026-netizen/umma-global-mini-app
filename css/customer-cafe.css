@@ -1560,14 +1560,25 @@
   gap: 8px;
   max-inline-size: 100%;
   min-block-size: 44px;
-  padding-inline: 14px;
+  padding: 5px 12px 5px 6px;
+  border: 0;
   border-radius: 14px;
-  background: var(--umma-brand-pale);
-  color: var(--umma-brand-ink);
+  background: var(--umma-brand-white);
+  color: var(--umma-brand-muted);
   font-size: 14px;
+  text-align: start;
   overflow-wrap: anywhere;
 }
-.public-cafe-menu #installApp svg { flex: none; }
+.public-cafe-menu #installApp:is(:hover, :active) { background: var(--umma-brand-pale); }
+.public-cafe-menu .menu-install-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 37px;
+  block-size: 36px;
+  border-radius: 10px;
+  background: var(--umma-brand-pale);
+}
 .public-cafe-menu .menu-install-help {
   margin-block-start: 6px;
   padding: 10px 14px;

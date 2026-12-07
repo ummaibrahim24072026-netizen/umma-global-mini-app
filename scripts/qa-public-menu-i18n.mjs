@@ -9,6 +9,10 @@ const w=dom.window,d=w.document;await new Promise(r=>setTimeout(r,10));
 assert.equal(d.getElementById('menuLanguage').options.length,12);
 const googleReview=d.getElementById('googleReviewLink');
 const reviewPrompt=d.querySelector('#cafePage > #cafeReviewPrompt');
+const reviewFooter=d.querySelector('.menu-footer #cafeReviewFooter');
+assert.equal(reviewPrompt.hidden,true,'first visit shows the footer link without an order prompt');
+assert.equal(reviewFooter.href,googleReview.href);
+assert.equal(reviewFooter.target,'_blank');
 assert.ok(reviewPrompt.compareDocumentPosition(d.getElementById('menuHeading')) & w.Node.DOCUMENT_POSITION_FOLLOWING);
 assert.equal(reviewPrompt.href,googleReview.href);
 assert.equal(reviewPrompt.target,'_blank');
@@ -26,6 +30,7 @@ for(const code of ['ru','en','vi','ko','zh','de','fr','th','ms','id','ar','pt'])
  for(const p of products)for(const field of ['name','description']){const text=w.ummaMenuI18n.field(p,field);assert.ok(text);if(code!=='ru')assert.ok(!/[А-Яа-яЁё]/.test(text),`${code}: untranslated ${field} ${p.sku}`);}
  assert.equal(d.getElementById('submit').textContent,w.ummaMenuI18n.t('Перейти к оплате'));
  assert.equal(googleReview.textContent,w.ummaMenuI18n.t('Оставить отзыв в Google Maps'));
+ assert.equal(reviewFooter.textContent.trim(),googleReview.textContent);
  for(const label of reviewPrompt.querySelectorAll('[data-i18n]')){
   assert.equal(label.textContent,w.ummaMenuI18n.t(label.dataset.i18n));
   if(code!=='ru')assert.doesNotMatch(label.textContent,/[А-Яа-яЁё]/);
@@ -36,3 +41,30 @@ for(const code of ['ru','en','vi','ko','zh','de','fr','th','ms','id','ar','pt'])
 assert.equal(networkCalls,2,'language changes must not fetch translations or send customer data');
 w.ummaMenuI18n.setLanguage('ar');d.getElementById('closeCart').click();d.getElementById('searchToggle').click();d.getElementById('search').value='شوربا';d.getElementById('search').dispatchEvent(new w.Event('input'));assert.equal(d.querySelectorAll('[data-card]').length,1);assert.equal(d.querySelector('[data-card]').dataset.card,products[0].id);assert.equal(d.getElementById('cartCount').textContent,w.ummaMenuI18n.number(1));
 const saved=w.localStorage.getItem('umma-menu-language');const clean=new JSDOM('',{url:'https://example.com/',runScripts:'outside-only'});clean.window.localStorage.setItem('umma-menu-language',saved);clean.window.eval(languageScript);w.eval(readFileSync(new URL('../js/cafe/public-menu-extras.js',import.meta.url),'utf8'));assert.equal(clean.window.ummaMenuI18n.language,'ar');clean.window.close();dom.window.close();console.log('PASS 12 public-menu languages: UI/dish descriptions, live selector, RTL, localized money, saved preference, translated search, address/cart/form preservation and no translation requests.');
+
+const savedOrder={orderNumber:1,totalVnd:90000,orderType:'pickup',paymentStatus:'paid'};
+const guests=[
+  {status:'ready',hidden:true},
+  {status:'completed',hidden:false},
+  {status:'cancelled',deliveryStatus:'delivered',hidden:true},
+  {status:'ready',orderType:'delivery',deliveryStatus:'delivered',hidden:false},
+  {status:'completed',paymentStatus:'refunded',hidden:true}
+];
+for(const {hidden,...order} of guests){
+ const guest=new JSDOM(html,{url:'https://example.com/menu/',runScripts:'dangerously',beforeParse(window){
+  window.localStorage.setItem('umma-menu-receipts',JSON.stringify([{...savedOrder,...order}]));
+  window.eval(languageScript);
+  window.eval(readFileSync(new URL('../js/cafe/public-menu-extras.js',import.meta.url),'utf8'));
+  window.AbortSignal=AbortSignal;
+  window.fetch=async()=>({ok:true,json:async()=>({ok:true,products:[]})});
+ }});
+ const prompt=guest.window.document.getElementById('cafeReviewPrompt');
+ assert.equal(prompt.hidden,hidden,JSON.stringify(order));
+ if(order.status==='ready'&&!order.deliveryStatus){
+  guest.window.eval('lastOrder.status="completed"; receiptUpdated(lastOrder);');
+  assert.equal(prompt.hidden,false,'a previous order can be confirmed by polling after the guest returns');
+ }
+ await new Promise(resolve=>setTimeout(resolve,0));
+ guest.window.close();
+}
+console.log('PASS cafe review prompt: first visit, restored and refreshed receipts, delivery, cancelled orders and refunds.');

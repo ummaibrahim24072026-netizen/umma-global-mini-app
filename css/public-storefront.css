@@ -14,7 +14,8 @@
 }
 
 #cafePage :is(.storefront-switch, .storefront-sections, #categories, #products, #marketProducts, #voiceSearch)[hidden],
-#cafePage[data-storefront="market"] :is(#cafeMenuNews, #cafeReviewPrompt) {
+#cafeReviewPrompt[hidden],
+#cafePage[data-storefront="market"] :is(#cafeMenuNews, #cafeReviewPrompt, #cafeReviewFooter) {
   display: none !important;
 }
 
@@ -22,10 +23,10 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  min-block-size: 60px;
+  min-block-size: 67px;
   margin-block: 0 10px;
   padding: 10px 14px;
-  border: 1px solid var(--umma-brand-line-strong);
+  border: 1px solid var(--umma-brand-line);
   border-radius: 16px;
   background: var(--umma-brand-pale);
   color: var(--umma-brand-muted);
@@ -48,8 +49,6 @@
 
 .cafe-review-star {
   background: var(--cafe-button-gold);
-  color: var(--gold);
-  font-size: 20px;
 }
 
 .cafe-review-copy {
@@ -64,11 +63,12 @@
 .cafe-review-copy > span {
   font-size: 13px;
   font-weight: 650;
-  text-decoration: underline;
-  text-underline-offset: 2px;
 }
 
 .cafe-review-arrow {
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: 8px;
   background: var(--umma-brand-white);
   color: var(--umma-brand-primary);
 }
@@ -1060,6 +1060,26 @@
   color: var(--umma-brand-strong);
   font-weight: 650;
   text-underline-offset: 3px;
+}
+
+.menu-footer #cafeReviewFooter {
+  gap: 6px;
+  justify-content: center;
+  max-inline-size: 100%;
+  margin-block: 5px;
+  padding-block: 6px;
+  border: 1px solid var(--umma-brand-line);
+  border-radius: 10px;
+  background: var(--umma-brand-white);
+  color: var(--umma-brand-muted);
+  font-size: 13px;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+#cafeReviewFooter svg {
+  flex: none;
+  color: var(--umma-brand-primary);
 }
 
 .profile-screen-setting {
