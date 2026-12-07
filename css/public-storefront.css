@@ -648,8 +648,9 @@
   grid-row-end: span 4;
 }
 
-.public-cafe-menu #cafePage #products > .cafe-product .cafe-product-photo {
-  object-fit: contain;
+/* Fill the square thumbnail by cropping the portrait photo’s extra white space. */
+.public-cafe-menu #cafePage #products > .cafe-product .cafe-product-photo[src*="/fried-eggs-three-tomato-dill.webp"] {
+  object-fit: cover;
 }
 
 .public-cafe-menu #cafePage #products > .cafe-product > :is(h3, .cafe-availability) {
@@ -773,8 +774,7 @@
   width: 100%;
   height: clamp(108px, 36vw, 156px);
   object-fit: contain;
-  border-radius: 12px;
-  background: white;
+  mix-blend-mode: multiply;
 }
 
 #products .storefront-combo-card h3 {

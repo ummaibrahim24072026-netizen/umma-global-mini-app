@@ -78,9 +78,7 @@
   width: 100%;
   height: clamp(118px, 31dvh, 280px);
   object-fit: contain;
-  background: #fff;
-  border: 1px solid #e6efed;
-  border-radius: 16px;
+  mix-blend-mode: multiply;
 }
 .cafe-dish-sheet .cafe-dish-sheet-body .dish-detail-photo[src$="/grilled-chicken-wings-white.webp"] {
   padding: clamp(7px, 1.86dvh, 17px);
@@ -191,8 +189,7 @@
   flex: 0 0 46px;
   height: 46px;
   overflow: hidden;
-  border-radius: 8px;
-  background: white;
+  mix-blend-mode: multiply;
 }
 
 .storefront-combo-thumb img {
