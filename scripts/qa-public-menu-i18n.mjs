@@ -8,6 +8,11 @@ const dom=new JSDOM(html,{url:'https://example.com/menu/?point=partner-01',runSc
 const w=dom.window,d=w.document;await new Promise(r=>setTimeout(r,10));
 assert.equal(d.getElementById('menuLanguage').options.length,12);
 const googleReview=d.getElementById('googleReviewLink');
+const reviewPrompt=d.querySelector('#cafePage > #cafeReviewPrompt');
+assert.ok(reviewPrompt.compareDocumentPosition(d.getElementById('menuHeading')) & w.Node.DOCUMENT_POSITION_FOLLOWING);
+assert.equal(reviewPrompt.href,googleReview.href);
+assert.equal(reviewPrompt.target,'_blank');
+assert.ok(reviewPrompt.relList.contains('noopener'));
 assert.equal(googleReview.href,'https://search.google.com/local/writereview?placeid=ChIJ_frwDBpncDERwN-JH5kp4OY');
 assert.equal(googleReview.target,'_blank');
 assert.equal(googleReview.textContent,'Оставить отзыв в Google Maps');
@@ -21,6 +26,10 @@ for(const code of ['ru','en','vi','ko','zh','de','fr','th','ms','id','ar','pt'])
  for(const p of products)for(const field of ['name','description']){const text=w.ummaMenuI18n.field(p,field);assert.ok(text);if(code!=='ru')assert.ok(!/[А-Яа-яЁё]/.test(text),`${code}: untranslated ${field} ${p.sku}`);}
  assert.equal(d.getElementById('submit').textContent,w.ummaMenuI18n.t('Перейти к оплате'));
  assert.equal(googleReview.textContent,w.ummaMenuI18n.t('Оставить отзыв в Google Maps'));
+ for(const label of reviewPrompt.querySelectorAll('[data-i18n]')){
+  assert.equal(label.textContent,w.ummaMenuI18n.t(label.dataset.i18n));
+  if(code!=='ru')assert.doesNotMatch(label.textContent,/[А-Яа-яЁё]/);
+ }
  if(code!=='ru')assert.doesNotMatch(googleReview.textContent,/[А-Яа-яЁё]/);
  if(code==='vi')assert.equal(googleReview.textContent,'Viết đánh giá trên Google Maps');
 }
