@@ -60,7 +60,8 @@
    if(!a||!requestReady(product)||orderable)return '';
    const id=esc(product.id);
    const subscribed=waiting(product.id);
-   const label='<small>'+esc(t(a.kind==='request_only'?'special':'unavailable'))+'</small>';
+   const status=a.allowWait&&a.kind==='special'?'demand':a.kind==='request_only'?'special':'unavailable';
+   const label='<small>'+esc(t(status))+'</small>';
    const wait=a.allowWait?'<button type="button" class="plain-btn" data-assortment-wait="'+id+'" aria-pressed="'+subscribed+'"'+
     (subscribed?' title="'+esc(t('stop'))+'"':'')+'>'+waitContent(subscribed)+'</button>':'';
    const request=a.allowRequest?'<button type="button" class="plain-btn" data-assortment-request="'+id+'">'+esc(t('request'))+'</button>':'';

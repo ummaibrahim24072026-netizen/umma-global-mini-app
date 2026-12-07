@@ -38,7 +38,7 @@ try{
  const copy=window.ummaAssortmentCopy;
  assert.equal(copy.languages.length,18);
  for(const language of copy.languages)
-  for(const key of ['wait','readyMessage','proposed','confirmed','rejected','error','intake'])
+  for(const key of ['demand','wait','readyMessage','proposed','confirmed','rejected','error','intake'])
    assert.ok(copy.text(key,language),language+' '+key);
  let language='ru',lastPayment=null;
  const root=document.querySelector('#products'),button=document.querySelector('#alerts');
@@ -51,8 +51,10 @@ try{
  assert.equal(context.actions(item,true),'');
  root.innerHTML=context.actions(item,false);
  context.enable();
- assert.match(root.textContent,/Сейчас недоступно/);
- assert.equal(root.querySelector('[data-assortment-wait]').textContent,'Сообщить о наличии');
+ assert.match(root.textContent,/Соберём желающих — приготовим/);
+ assert.equal(root.querySelector('[data-assortment-wait]').textContent,'Я хочу');
+ assert.match(context.actions({...item,assortment:{...item.assortment,kind:'request_only'}},false),/Готовим по специальному заказу/);
+ assert.match(context.actions({...item,assortment:{...item.assortment,allowWait:false}},false),/Сейчас недоступно/);
  root.querySelector('[data-assortment-wait]').click();
  await tick();
  assert.equal(root.querySelector('[data-assortment-wait]').getAttribute('aria-pressed'),'true');
@@ -85,7 +87,7 @@ try{
  dialog.querySelector('[data-assortment-decision="checkout"]').click();
  assert.equal(lastPayment?.id,requests[0].id);
  language='vi';
- assert.match(context.actions(item,false),/Báo khi có món/);
+ assert.match(context.actions(item,false),/Mình muốn thử/);
  document.body.insertAdjacentHTML('beforeend','<button id="manageCafeAssortment" hidden></button>'+
   '<select id="readyStockLocation"><option value="'+location+'">UMMA CAFE</option></select>');
  const staffProduct={...item,...item.assortment,hidden:false,revision:0,waiting:0,requestedPortions:0};
