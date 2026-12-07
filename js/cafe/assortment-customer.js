@@ -28,11 +28,15 @@
   return result;
  };
  const vnLocal=value=>new Date(Number(value)+7*3600000).toISOString().slice(0,16);
- const bell='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/></svg>';
+ const bell=active=>'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+
+  '<path d="M17 10a5 5 0 0 0-10 0c0 5-2 5-2 7h14c0-2-2-2-2-7Zm-7 10a2 2 0 0 0 4 0"'+
+  (active?' fill="currentColor"':'')+'/>'+
+  '<path d="M4.5 4.5A8.5 8.5 0 0 0 2.5 9m17-4.5a8.5 8.5 0 0 1 2 4.5"/></svg>';
  function mount(options){
   const {root,button}=options;
   const {language,locale,location,findProduct,openProduct,render,checkout}=options;
   const t=key=>copy.text(key,language());
+  const waitContent=active=>bell(active)+'<span>'+esc(t(active?'waiting':'wait'))+'</span>';
   const name=p=>p?.['name_'+language()]||p?.name_en||p?.name_ru||'';
   const localTime=value=>new Intl.DateTimeFormat(locale(),{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Ho_Chi_Minh'}).format(new Date(value));
   const money=value=>new Intl.NumberFormat(locale(),{style:'currency',currency:'VND'}).format(value);
@@ -55,9 +59,10 @@
    const a=product?.assortment;
    if(!a||!requestReady(product)||orderable)return '';
    const id=esc(product.id);
-   const label=!orderable?'<small>'+esc(t(a.kind==='request_only'?'special':'periodic'))+'</small>':'';
-   const wait=!orderable&&a.allowWait?'<button type="button" class="plain-btn" data-assortment-wait="'+id+'" aria-pressed="'+waiting(product.id)+'"'+
-    (waiting(product.id)?' title="'+esc(t('stop'))+'"':'')+'>'+bell+' '+esc(t(waiting(product.id)?'waiting':'wait'))+'</button>':'';
+   const subscribed=waiting(product.id);
+   const label='<small>'+esc(t(a.kind==='request_only'?'special':'unavailable'))+'</small>';
+   const wait=a.allowWait?'<button type="button" class="plain-btn" data-assortment-wait="'+id+'" aria-pressed="'+subscribed+'"'+
+    (subscribed?' title="'+esc(t('stop'))+'"':'')+'>'+waitContent(subscribed)+'</button>':'';
    const request=a.allowRequest?'<button type="button" class="plain-btn" data-assortment-request="'+id+'">'+esc(t('request'))+'</button>':'';
    return '<div class="cafe-assortment-actions">'+label+wait+request+'</div>';
   };
@@ -162,7 +167,10 @@
      await operation;
      await update();
      if(item.closest('dialog')&&dialogMode!=='updates'){
-      item.setAttribute('aria-pressed',String(!unsubscribe));item.innerHTML=bell+' '+esc(t(unsubscribe?'wait':'waiting'));
+      item.setAttribute('aria-pressed',String(!unsubscribe));
+      item.innerHTML=waitContent(!unsubscribe);
+      if(unsubscribe)item.removeAttribute('title');
+      else item.title=t('stop');
      }
     },item);
     return;

@@ -51,10 +51,12 @@ try{
  assert.equal(context.actions(item,true),'');
  root.innerHTML=context.actions(item,false);
  context.enable();
- assert.match(root.textContent,/Готовим периодически/);
+ assert.match(root.textContent,/Сейчас недоступно/);
+ assert.equal(root.querySelector('[data-assortment-wait]').textContent,'Сообщить о наличии');
  root.querySelector('[data-assortment-wait]').click();
  await tick();
  assert.equal(root.querySelector('[data-assortment-wait]').getAttribute('aria-pressed'),'true');
+ assert.equal(root.querySelector('[data-assortment-wait]').textContent,'Уведомление включено');
  assert.equal(waits.length,1);
  assert.equal(window.localStorage.getItem('umma-cafe-assortment-client'),guestKey);
  root.querySelector('[data-assortment-wait]').click();
