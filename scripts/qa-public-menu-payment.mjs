@@ -478,7 +478,8 @@ const {stripTypeScriptTypes}=await import('node:module');
 const vm=await import('node:vm');
 {
  const now=Date.parse('2026-11-22T04:20:00Z');
- const html=(stamp)=>'United States Dollar / Vietnamese dong</div>'
+ const html=(stamp)=>'<span jsname="Pdsbrc"><span>1,095.08</span></span>'
+  +'<h1 class="gO24Ff">United States Dollar / Vietnamese dong</h1>'
   +'<span jsname="Pdsbrc" class=""><span>25,801.5244</span></span>'
   +'<div>'+stamp+'</div>';
  for(const fresh of [true,false]){
@@ -489,7 +490,7 @@ const vm=await import('node:vm');
    AbortSignal,
    fetch:async url=>{
     requests.push(url);
-    const stamp=fresh&&url.endsWith('?hl=en')?'Nov 22, 4:15:00\u202fAM UTC':'Nov 20, 10:00:00\u202fPM UTC';
+    const stamp=fresh&&url.includes('/beta/')?'Nov 22, 4:15:00\u202fAM UTC':'Nov 20, 10:00:00\u202fPM UTC';
     return new Response(html(stamp));
    },
   });
@@ -501,7 +502,7 @@ const vm=await import('node:vm');
    assert.equal(await rates.googleCashQuote('USD').then(value=>value.vndPerUnit),25801.5244);
   }else assert.equal(quote,null);
   assert.deepEqual(requests,[
-   'https://www.google.com/finance/beta/quote/USD-VND',
+   'https://www.google.com/finance/quote/USD-VND?hl=en',
    'https://www.google.com/finance/beta/quote/USD-VND?hl=en',
   ]);
  }

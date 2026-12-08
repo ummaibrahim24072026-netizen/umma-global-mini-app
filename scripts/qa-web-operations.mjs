@@ -25,6 +25,9 @@ for(const [method,service] of [['cash','dine_in'],['qr','pickup'],['qr','deliver
   {id:'ayran300',name_ru:'Айран с зеленью',price_vnd:30000,sku:'UMMA-CAFE-AYRAN-HERBS-300',weight_value:300,weight_unit:'ml'},
   {id:'ugro',name_ru:'Угро',price_vnd:90000,sku:'UMMA-CAFE-UGRO-NOODLE-SOUP'},
  ],inventory:[],locations:[{id:'cafe',delivery_zone:zones}]};
+ else if(url.endsWith('?paymentQuote='+method)){
+  out={ok:true,currency,vndPerUnit:method==='sber'?312:56,quotedAt:new Date().toISOString(),source:'Google Finance'};
+ }
  else{assert.ok(b.initData?.startsWith('web:'));if(b.action==='me')out={ok:true,user:{id:1000000000001,name:'Cashier',role:'employee'},assignments:[{location_id:'cafe',staff_role:'cashier',can_accept_payments:true}],locations:[{id:'cafe',name:'UMMA'}]};
  else if(b.action==='list')out.orders=created?[{
   id:order.id,order_number:order.orderNumber,total_vnd:order.totalVnd,order_type:service,location_id:'cafe',
@@ -145,6 +148,11 @@ for(const [method,service] of [['cash','dine_in'],['qr','pickup'],['qr','deliver
  assert.equal(d.getElementById('counterSale').hidden,true);
  assert.equal(d.getElementById('counterSummaryToolbar').hidden,false);
  d.querySelector('[data-counter-method='+method+']').click();await tick();d.getElementById('posCash').value='50000';
+ if(['sber','kaspi'].includes(method)){
+  const preview=d.getElementById('posFxInfo');
+  assert.equal(preview.hidden,false);
+  assert.match(preview.textContent,method==='sber'?/80,13.*Google Finance/:/446,43.*Google Finance/);
+ }
  if(method==='cash'){
   const field=d.getElementById('posCash');
   let layoutHeight=760;

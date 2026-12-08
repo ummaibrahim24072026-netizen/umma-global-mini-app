@@ -330,6 +330,26 @@ window.ummaCounterIssues?.setup({
 });
 const foreignMethods=new Set(['rub','tenge','kaspi','sber','usdt']);
 const fxMethods=new Set(['usd','eur']);
+const bankCurrencies={sber:'RUB',kaspi:'KZT'};
+const bankQuotes=new Map(),bankQuoteRequests=new Set();
+async function refreshBankQuote(method){
+ const currency=bankCurrencies[method];
+ if(!currency||bankQuoteRequests.has(method)||bankQuotes.get(method)?.expires>Date.now())return;
+ bankQuotes.delete(method);
+ bankQuoteRequests.add(method);
+ paymentFields();
+ try{
+  const response=await fetch(base+'cafe-guest-order?paymentQuote='+method,{cache:'no-store',signal:AbortSignal.timeout(15000)});
+  const quote=await response.json();
+  if(response.ok&&quote.ok&&quote.currency===currency&&Number.isFinite(quote.vndPerUnit)&&quote.vndPerUnit>0)
+   bankQuotes.set(method,{...quote,expires:Date.now()+60000});
+ }catch{
+  // The payment server can still fetch and validate a quote when opening the transfer.
+ }finally{
+  bankQuoteRequests.delete(method);
+  paymentFields();
+ }
+}
 let fxQuote=null,fxLoading=false;
 const activeFxQuote=()=>payOrder?.guestCashQuote||fxQuote;
 const fxCurrency=()=>payOrder?.guestCashQuote?.currency||selectedMethod.toUpperCase();
@@ -564,10 +584,10 @@ function paymentFields(){
  const cashReceipt=pending&&payOrder.paymentMethod==='cash';
  const canSwitch=canSwitchPayment(payOrder)&&!switchingPayment;
  const foreign=foreignMethods.has(selectedMethod);
- const selectedAvailable=fxCash()?fxReady():!foreign||options?.[selectedMethod]===true;
+ const selectedAvailable=fx?fxReady():!foreign||options?.[selectedMethod]===true;
  const status=$('counterMethodStatus');
  status.hidden=!choosing||selectedAvailable;
- status.textContent=fxCash()?(fxLoading?'Получаем курс Google Finance…':'Курс недоступен. Валютная оплата заблокирована.')
+ status.textContent=fx?(fxLoading?'Получаем курс Google Finance…':'Курс недоступен. Валютная оплата заблокирована.')
    :optionsError?'Не удалось проверить реквизиты. Откройте оплату заказа повторно.'
   :!options?'Проверяем реквизиты…'
   :'Для этого способа оплаты ещё не настроены реквизиты.';
@@ -591,8 +611,13 @@ function paymentFields(){
   $('posCash').inputMode=fx?'decimal':'numeric';
   $('posCash').placeholder=fx?'Получено '+fxCurrency():'Сколько дал клиент';
   $('posCashLabel').firstChild.textContent=fx?'Получено наличными, '+fxCurrency():'Получено наличными, ₫';
-  const fxInfo=$('posFxInfo');fxInfo.hidden=!fx;
+  const fxInfo=$('posFxInfo');
+  const bankPreview=choosing&&Object.hasOwn(bankCurrencies,selectedMethod);
+  const bankQuote=bankPreview?bankQuotes.get(selectedMethod):null;
+  fxInfo.hidden=!fx&&!bankPreview;
   if(fx)fxInfo.textContent=fxReady()?'К оплате ≈ '+fxFormat(Math.ceil(due/activeFxQuote().vndPerUnit*100)/100)+' · 1 '+fxCurrency()+' = '+money(activeFxQuote().vndPerUnit)+' · Google Finance · '+new Date(activeFxQuote().quotedAt).toLocaleString('ru-RU'):'Ожидаем актуальный курс Google Finance';
+  else if(bankPreview)fxInfo.textContent=bankQuote?'К оплате ≈ '+foreignAmount({currency:bankQuote.currency,amount:due/bankQuote.vndPerUnit})+' · Google Finance'
+   :bankQuoteRequests.has(selectedMethod)?'Получаем курс Google Finance…':'Курс будет проверен при открытии реквизитов.';
  $('posCash').disabled=!activeCash||busy;
  $('posLocation').disabled=busy;
  const planned=[...cart.values()].some(line=>line.product.preorderRevision);
@@ -1207,7 +1232,8 @@ $('counterMethodLabel').onclick=event=>{
  result('');
  paymentFields();
  if(foreignMethods.has(selectedMethod)&&(optionsLocation!==locationId()||optionsError))void refreshMethods();
-  if(fxCash())void refreshFxQuote();
+ if(fxCash()&&!switchingPayment)void refreshFxQuote();
+ void refreshBankQuote(selectedMethod);
  syncCustomerScreen();
 };
 $('posCash').oninput=()=>{paymentFields();syncCustomerScreen();};

@@ -1,8 +1,9 @@
-const googleFinance='https://www.google.com/finance/beta/quote/';
+const googleFinance='https://www.google.com/finance/';
 const pairs={
   'RUB-VND':{title:'Russian Ruble / Vietnamese dong',min:10,max:10000},
   'USD-VND':{title:'United States Dollar / Vietnamese dong',min:1000,max:100000},
   'EUR-VND':{title:'Euro / Vietnamese dong',min:1000,max:100000},
+  'KZT-VND':{title:'Kazakhstani Tenge / Vietnamese dong',min:1,max:1000},
   'RUB-KZT':{title:'Russian Ruble / Kazakhstani Tenge',min:0.1,max:100},
 };
 type Pair=keyof typeof pairs;
@@ -12,9 +13,11 @@ type Quote={rate:string,quotedAt:string};
 
 export function parseGoogleRate(html:string, pair:Pair, now=Date.now()):Quote|null {
  const {title,min,max}=pairs[pair];
- const currency=html.indexOf(title+'</div>');
+ // Google moved the instrument name from the quote header's div into an h1.
+ const heading=html.indexOf(title+'</h1>');
+ const currency=heading>=0?heading:html.indexOf(title+'</div>');
  if(currency<0)return null;
- const header=html.slice(currency,currency+1600);
+ const header=html.slice(currency,currency+4000);
  const rate=header.match(/<span jsname="Pdsbrc"[^>]*><span>([\d,]+(?:\.\d{1,8})?)<\/span>/)?.[1]?.replaceAll(',','');
  const time=header.match(/>([A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2}:\d{2})\s+([AP]M) UTC<\/div>/);
  if(!rate||!time||+rate<min||+rate>max)return null;
@@ -26,9 +29,9 @@ export function parseGoogleRate(html:string, pair:Pair, now=Date.now()):Quote|nu
 
 const cache=new Map<Pair,{quote:Quote,until:number}>();
 const fetching=new Map<Pair,Promise<Quote|null>>();
-async function fetchGoogleRate(pair:Pair, query:string):Promise<Quote|null> {
+async function fetchGoogleRate(pair:Pair, path:string):Promise<Quote|null> {
  try{
-  const res=await fetch(googleFinance+pair+query,{
+  const res=await fetch(googleFinance+path.replace('{pair}',pair),{
    headers:{
     'User-Agent':'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36',
     'Accept-Language':'en-US,en;q=0.9',
@@ -49,9 +52,9 @@ async function googleRate(pair:Pair):Promise<Quote|null> {
  const request=(async()=>{
   const cash=pair==='USD-VND'||pair==='EUR-VND';
   const maxAge=cash?maxCashQuoteAge:maxQuoteAge;
-  const variants=pair==='USD-VND'?['','?hl=en']:['?hl=en'];
-  for(const query of variants){
-   const quote=await fetchGoogleRate(pair,query);
+  const variants=['quote/{pair}?hl=en','beta/quote/{pair}?hl=en'];
+  for(const path of variants){
+   const quote=await fetchGoogleRate(pair,path);
    const now=Date.now();
    if(!quote||now-Date.parse(quote.quotedAt)>=maxAge)continue;
    cache.set(pair,{quote,until:Math.min(now+300000,Date.parse(quote.quotedAt)+maxAge)});
@@ -71,7 +74,9 @@ export function parseRubleQuote(html:string, now=Date.now()){
 export const googleRubleQuote=async()=>rubleQuote(await googleRate('RUB-VND'));
 
 export async function googleTengeQuote(){
- // Google lists both rates against RUB. Keep the older timestamp for the cross rate.
+ const direct=await googleRate('KZT-VND');
+ if(direct)return {vndPerKzt:direct.rate,quotedAt:direct.quotedAt};
+ // Keep the older timestamp when a cross rate is needed.
  const [vnd,kzt]=await Promise.all([googleRate('RUB-VND'),googleRate('RUB-KZT')]);
  if(!vnd||!kzt)return null;
  const vndPerKzt=Number(vnd.rate)/Number(kzt.rate);
