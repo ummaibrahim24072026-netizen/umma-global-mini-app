@@ -652,15 +652,26 @@
 }
 
 .public-cafe-menu #cafePage #categories .storefront-filter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   flex: 0 0 auto;
   min-width: 56px;
   min-height: 44px;
-  padding: 6px 13px;
+  padding: 6px 8px;
   border-radius: 12px;
-  font-size: .9375rem;
+  font-size: .875rem;
   font-weight: 700;
   white-space: nowrap;
   box-shadow: none;
+}
+
+.public-cafe-menu #cafePage #categories .storefront-filter img {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
 }
 
 .public-cafe-menu #cafePage #categories .storefront-filter[aria-pressed="true"] {
