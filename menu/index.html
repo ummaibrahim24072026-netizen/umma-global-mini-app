@@ -1568,7 +1568,7 @@ function renderCategories(){
    return '<button type="button" class="cafe-category storefront-tile storefront-filter"'+
      ' data-category="'+c.id+'" aria-pressed="'+(category===c.id)+'" aria-controls="products">'+
      '<img src="assets/menu-category-art/'+c.id+'.webp" alt="" width="24" height="24" decoding="async">'+
-     '<span>'+esc(t(c.label))+'</span></button>';
+     esc(t(c.label))+'</button>';
  }).join('');
 }
 // Search tags for ingredients shown in the supplied catalogue photos or confirmed in the menu.
