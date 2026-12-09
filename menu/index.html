@@ -986,16 +986,15 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 <script src="js/cafe/assortment-copy.js?v=4"></script><script src="js/cafe/assortment-customer.js?v=4"></script>
 <script>
 'use strict';
-const mantiPieceSkus = ["MANTI-PIECE", "MANTI-PUMPKIN-PIECE", "MANTI-LAMB-PIECE"];
 const menuCategories = [
-    { id: "mains", label: "Горячее", skus: ["PLOV", "MANTI", "MANTI-PUMPKIN", "MANTI-LAMB", ...mantiPieceSkus, "CHICKEN-LEG-SALAD", "FRIED-EGGS", "QURUTOB"] },
+    { id: "soups", label: "Супы", skus: ["SHURPA", "BORSCHT", "UGRO-NOODLE-SOUP"] },
+    { id: "mains", label: "Горячее", skus: ["PLOV", "PLOV-HALF", "MANTI", "MANTI-PIECE", "MANTI-PUMPKIN", "MANTI-PUMPKIN-PIECE", "MANTI-LAMB", "MANTI-LAMB-PIECE", "CHICKEN-LEG-SALAD", "DAMLAMA-MEAT", "BUCKWHEAT-PILAF-CHICKEN", "SPAGHETTI-PILAF-CHICKEN", "STEWED-FLATBREAD-VEGETABLES", "FRIED-EGGS", "QURUTOB"] },
     { id: "grill", label: "Шашлык", skus: ["GRILLED-CHICKEN-WINGS"] },
     { id: "salads", label: "Салаты", skus: ["SALAD", "OLIVIER", "VINAIGRETTE", "CRUNCHY-SALAD"] },
     { id: "bakery", label: "Выпечка", skus: ["FLATBREAD", "KULCHA", "SAMSA", "SAMSA-CHICKEN", "SAMSA-BEEF", "SAMSA-PUMPKIN", "CHEBUREK-LAMB", "CHEESE-KHACHAPURI", "COOKIE"] },
     { id: "desserts", label: "Десерты", skus: ["CROISSANT", "BAKLAVA-ALMOND", "BAKLAVA-WALNUT", "DESSERT-PLOMBIR", "DESSERT-HONEY", "DESSERT-RED-VELVET", "DESSERT-CHOCOLATE", "DESSERT-NAPOLEON", "DESSERT-AFRICA"] },
-    { id: "soups", label: "Супы", skus: ["SHURPA", "BORSCHT"] },
-    { id: "drinks", label: "Напитки", skus: ["AYRAN-500", "AYRAN-HERBS-500", "TURKISH-AYRAN-1200", "AYRAN-HERBS-1200", "TURKISH-AYRAN-1000", "GREEN-TEA-900", "BLACK-TEA-LEMON-900", "BLACKBERRY-COMPOTE-500", "BLACKBERRY-COMPOTE-1000"] },
-    { id: "sauces", label: "Соусы", skus: ["SAUCE-SOUR-CREAM", "ADJIKA", "GARLIC-SAUCE"] },
+    { id: "drinks", label: "Напитки", skus: ["AYRAN", "AYRAN-HERBS-300", "AYRAN-500", "AYRAN-HERBS-500", "TURKISH-AYRAN-1200", "AYRAN-HERBS-1200", "TURKISH-AYRAN-1000", "GREEN-TEA-900", "BLACK-TEA-LEMON-900", "BLACKBERRY-COMPOTE-500", "BLACKBERRY-COMPOTE-1000"] },
+    { id: "sauces", label: "Соусы", skus: ["SAUCE-SOUR-CREAM", "ADJIKA", "GARLIC-SAUCE", "SAUCE-HONEY", "SAUCE-CONDENSED-MILK"] },
     { id: "other", label: "На каждый день", skus: [] }
   ];
 const API='https://zwzojugspldexyyljwpr.supabase.co/functions/v1/', $=id=>document.getElementById(id);
@@ -1072,7 +1071,13 @@ const familySetRecipes=[
  ['На 2–3 человек',{PLOV:2,SALAD:1,FLATBREAD:1,'AYRAN-500':1}],
  ['На 4–5 человек',{PLOV:4,SALAD:2,FLATBREAD:2,'TURKISH-AYRAN-1000':1}]
 ];
-const featuredCafeSkus = ['PLOV', 'SAMSA', 'SALAD', 'AYRAN-500'];
+const menuSkuOrder = new Map(menuCategories.flatMap(category => category.skus).map((sku, index) => [sku, index]));
+// Keep these dishes in the daily collection when they also have a main-menu category.
+const dailyMenuSkus = new Set([
+ 'PLOV-HALF', 'DAMLAMA-MEAT', 'BUCKWHEAT-PILAF-CHICKEN', 'SPAGHETTI-PILAF-CHICKEN',
+ 'UGRO-NOODLE-SOUP', 'STEWED-FLATBREAD-VEGETABLES', 'AYRAN', 'AYRAN-HERBS-300',
+ 'SAUCE-HONEY', 'SAUCE-CONDENSED-MILK', 'MANTI-PIECE', 'MANTI-PUMPKIN-PIECE', 'MANTI-LAMB-PIECE'
+]);
 const preorderSkus=['PLOV','MANTI','GRILLED-CHICKEN-WINGS','SAMSA','SAMSA-CHICKEN'];
 const cartStorageKey='umma-menu-cart-v1:'+locationId;
 const comboDrafts=new Map();
@@ -1118,7 +1123,7 @@ function sectionIncludes(section,{dish,batch}){
  if(section==='all')return true;
  if(section==='family')return stockLeft(dish)>0&&(sectionPlacement(section,dish)||familyDishSkus.includes(cafeSku(dish)));
  if(section==='cooking')return orderableFuture(batch)&&localDay(batch.plannedReadyAt)===localDay(Date.now());
- if(section==='daily'&&(categoryFor(dish)==='other'||mantiPieceSkus.includes(cafeSku(dish)))&&(dish.catalog_preview||stockLeft(dish)>0))return true;
+ if(section==='daily'&&(categoryFor(dish)==='other'||dailyMenuSkus.has(cafeSku(dish)))&&(dish.catalog_preview||stockLeft(dish)>0))return true;
  const placement=sectionPlacement(section,dish);
  if(section==='breakfast'){
   return Boolean(placement)||(dish.catalog_preview&&cafeSku(dish)?.startsWith('BREAKFAST-'));
@@ -1820,13 +1825,8 @@ function renderProducts(){
  const renderCards=rows=>rows.map(({dish,batch})=>card(dish,displayBatch(dish,batch))).join('');
  const searchCombos=cafeSection==='all'&&terms.length&&combos.length
   ?'<h2 class="cafe-category-heading">'+esc(t('Комбо'))+'<span>'+num(combos.length)+'</span></h2>'+comboResults(combos):'';
- if(cafeSection==='all'&&category==='all'&&!terms.length){
-  const hasSamsa=visible.some(({dish})=>cafeSku(dish)==='SAMSA'&&stockLeft(dish)>0);
-  const rank=({dish})=>{
-   const sku=cafeSku(dish);
-   const position=featuredCafeSkus.indexOf(sku==='SAMSA-CHICKEN'&&!hasSamsa?'SAMSA':sku);
-   return stockLeft(dish)>0&&position!==-1?position:featuredCafeSkus.length;
-  };
+ if(cafeSection==='all'){
+  const rank=({dish})=>menuSkuOrder.get(cafeSku(dish))??menuSkuOrder.size;
   visible.sort((a,b)=>rank(a)-rank(b));
  }else if(cafeSection==='cooking'){
   visible.sort((a,b)=>Date.parse(a.batch.plannedReadyAt)-Date.parse(b.batch.plannedReadyAt));

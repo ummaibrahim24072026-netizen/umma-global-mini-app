@@ -3,10 +3,29 @@ import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const html=readFileSync(new URL('../menu/index.html',import.meta.url),'utf8'),languageScript=readFileSync(new URL('../js/cafe/public-menu-i18n.js',import.meta.url),'utf8');
 const products=[{id:'def936dc-6c57-4b06-ac32-cdf6a736c238',sku:'UMMA-CAFE-SHURPA',name_ru:'Шурпа с бараниной',name_en:'Lamb Shurpa Soup',name_vi:'Súp Shurpa thịt cừu',description_ru:'Наваристая шурпа с бараниной и овощами. Порция — приблизительно 650 г.',description_en:'Hearty shurpa soup with lamb and vegetables. Approx. 650 g per serving.',description_vi:'Súp shurpa đậm đà với thịt cừu và rau củ. Khẩu phần khoảng 650 g.',price_vnd:90000,weight_value:650,weight_unit:'g'}, {id:'a3',sku:'UMMA-CAFE-DESSERT-HONEY',name_ru:'Медовик',name_en:'Honey cake',name_vi:'Bánh mật ong',description_ru:'Медовый торт с прослойками крема. Одна порция.',description_en:'Honey cake layered with cream. One portion.',description_vi:'Bánh mật ong nhiều lớp kem. Một phần.',price_vnd:40000}];
+const mixedCatalog=[
+ ['drink','AYRAN-500'], ['samsa-pumpkin','SAMSA-PUMPKIN'], ['salad','SALAD'],
+ ['half-plov','PLOV-HALF'], ['sauce','ADJIKA'], ['samsa-chicken','SAMSA-CHICKEN'],
+ ['plov','PLOV'], ['ugro','UGRO-NOODLE-SOUP'], ['wings','GRILLED-CHICKEN-WINGS'],
+ ['other','BREAKFAST-MENEMEN']
+].map(([id,sku])=>({id,sku:'UMMA-CAFE-'+sku,name_ru:id,price_vnd:50000}));
 let networkCalls=0;
-const dom=new JSDOM(html,{url:'https://example.com/menu/?point=partner-01',runScripts:'dangerously',beforeParse(w){w.localStorage.setItem('umma-menu-language','ru');w.eval(languageScript);w.eval(readFileSync(new URL('../js/cafe/product-photo.js',import.meta.url),'utf8'));w.eval(readFileSync(new URL('../js/cafe/public-menu-extras.js',import.meta.url),'utf8'));w.AbortSignal=AbortSignal;w.HTMLDialogElement.prototype.show=w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;};w.fetch=async url=>{networkCalls++;return {ok:true,json:async()=>({ok:true,products,locations:[{id:'e22788bd-4734-4b3a-911e-ba103d52617a',name:'HALAL UMMA',address:'15 Nguyễn Biểu, Nha Trang'}]})};};}});
+const dom=new JSDOM(html,{url:'https://example.com/menu/?point=partner-01',runScripts:'dangerously',beforeParse(w){w.localStorage.setItem('umma-menu-language','ru');w.eval(languageScript);w.eval(readFileSync(new URL('../js/cafe/product-photo.js',import.meta.url),'utf8'));w.eval(readFileSync(new URL('../js/cafe/public-menu-extras.js',import.meta.url),'utf8'));w.AbortSignal=AbortSignal;w.HTMLElement.prototype.scrollIntoView=function(){};w.HTMLDialogElement.prototype.show=w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;};w.fetch=async url=>{networkCalls++;return {ok:true,json:async()=>({ok:true,products:[...mixedCatalog,...products.toReversed()],locations:[{id:'e22788bd-4734-4b3a-911e-ba103d52617a',name:'HALAL UMMA',address:'15 Nguyễn Biểu, Nha Trang'}]})};};}});
 const w=dom.window,d=w.document;await new Promise(r=>setTimeout(r,10));
 assert.equal(d.getElementById('menuLanguage').options.length,12);
+const cardOrder=()=>[...d.querySelectorAll('[data-card]')].map(card=>card.dataset.card);
+const fullOrder=[products[0].id,'ugro','plov','half-plov','wings','salad','samsa-chicken','samsa-pumpkin',products[1].id,'drink','sauce','other'];
+assert.deepEqual([...d.querySelectorAll('#categories [data-category]')].map(button=>button.dataset.category),
+ ['all','soups','mains','grill','salads','bakery','desserts','drinks','sauces']);
+assert.deepEqual(cardOrder(),fullOrder,'the full menu follows the visible category order');
+for(const [category,expected] of [
+ ['soups',[products[0].id,'ugro']], ['mains',['plov','half-plov']],
+ ['bakery',['samsa-chicken','samsa-pumpkin']], ['all',fullOrder]
+]){
+ d.querySelector('[data-category="'+category+'"]').click();
+ assert.deepEqual(cardOrder(),expected);
+}
+
 const googleReview=d.getElementById('googleReviewLink');
 const reviewPrompt=d.querySelector('#cafePage > #cafeReviewPrompt');
 const reviewFooter=d.querySelector('.menu-footer #cafeReviewFooter');
