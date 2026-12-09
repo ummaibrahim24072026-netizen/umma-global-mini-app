@@ -3,6 +3,9 @@
 "use strict";
 const languages={"ru": ["Русский", "ru-RU"], "en": ["English", "en-GB"], "vi": ["Tiếng Việt", "vi-VN"], "ko": ["한국어", "ko-KR"], "zh": ["简体中文", "zh-CN"], "de": ["Deutsch", "de-DE"], "fr": ["Français", "fr-FR"], "th": ["ไทย", "th-TH"], "ms": ["Bahasa Melayu", "ms-MY"], "id": ["Bahasa Indonesia", "id-ID"], "ar": ["العربية", "ar"], "pt": ["Português", "pt-PT"]};
 const copy={
+"Только что приготовили":{"en":"Freshly prepared","vi":"Vừa chế biến xong","ko":"방금 만들었어요","zh":"刚刚做好","de":"Frisch zubereitet","fr":"Tout juste préparé","th":"เพิ่งทำเสร็จ","ms":"Baru disediakan","id":"Baru saja dibuat","ar":"طازج من المطبخ","pt":"Acabado de preparar"},
+"Заказать":{"en":"Order","vi":"Đặt món","ko":"주문하기","zh":"点餐","de":"Bestellen","fr":"Commander","th":"สั่งอาหาร","ms":"Pesan","id":"Pesan","ar":"اطلب","pt":"Pedir"},
+"Заказать: {dish}":{"en":"Order {dish}","vi":"Đặt món: {dish}","ko":"{dish} 주문하기","zh":"点餐：{dish}","de":"{dish} bestellen","fr":"Commander {dish}","th":"สั่ง {dish}","ms":"Pesan {dish}","id":"Pesan {dish}","ar":"اطلب {dish}","pt":"Pedir {dish}"},
 "Добавка сейчас недоступна":{"en":"Extra egg currently unavailable","vi":"Hiện không có trứng thêm","ko":"지금은 달걀을 추가할 수 없습니다","zh":"暂时无法加鸡蛋","de":"Zusätzliches Ei derzeit nicht verfügbar","fr":"Œuf supplémentaire indisponible","th":"ขณะนี้ไม่สามารถเพิ่มไข่ได้","ms":"Telur tambahan tidak tersedia buat masa ini","id":"Telur tambahan sedang tidak tersedia","ar":"البيضة الإضافية غير متاحة حالياً","pt":"Ovo extra temporariamente indisponível"},
 "Дополнительное яйцо":{"en":"Extra egg","vi":"Trứng thêm","ko":"추가 달걀","zh":"额外鸡蛋","de":"Zusätzliches Ei","fr":"Œuf supplémentaire","th":"ไข่เพิ่ม","ms":"Telur tambahan","id":"Telur tambahan","ar":"بيضة إضافية","pt":"Ovo extra"},
 "Курьер":{"en":"Courier","vi":"Tài xế"},

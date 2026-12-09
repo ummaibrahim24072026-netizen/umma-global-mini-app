@@ -6,7 +6,7 @@
 <link rel="manifest" href="umma-menu.webmanifest"><link rel="icon" href="logo/assets/umma-logo.png">
 <link rel="apple-touch-icon" sizes="180x180" href="logo/assets/umma-apple-touch-icon.png">
 <script src="js/cafe/menu-install.js?v=2"></script>
-<script src="js/cafe/public-menu-i18n.js?v=review-prompt-2"></script>
+<script src="js/cafe/public-menu-i18n.js?v=fresh-batch-1"></script>
 <link rel="stylesheet" href="css/voice-order.css?v=palette-1"><link rel="stylesheet" href="css/brand.css?v=palette-2"><link rel="stylesheet" href="css/cafe-cards.css?v=2">
 <style>
 :root{font-family:Inter,system-ui,-apple-system,sans-serif;--gold:#c4a356;--umma-surface:linear-gradient(155deg,#fff 40%,var(--umma-brand-pale));--umma-shadow-card:0 8px 28px #163d3e0b;--umma-action:var(--umma-brand-primary);color:var(--umma-brand-ink);background:var(--umma-brand-canvas)}
@@ -557,6 +557,42 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 .public-cafe-menu :is(#menuHeading, .customer-heading h2[tabindex="-1"]):focus {
   outline: none;
 }
+.cafe-fresh-batch { margin-block: 8px 12px; }
+.cafe-fresh-batch h2 {
+  margin: 0 0 8px;
+  padding-inline-start: 8px;
+  border-inline-start: 3px solid var(--gold);
+  font-size: 16px;
+  line-height: 1.3;
+}
+.cafe-fresh-batch-cards { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.cafe-fresh-batch-card {
+  min-width: 0;
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
+  gap: 5px;
+  padding: 8px;
+  border: 1px solid var(--umma-brand-line);
+  border-radius: 14px;
+  background: var(--umma-brand-white);
+  box-shadow: var(--umma-shadow-card);
+}
+.cafe-fresh-batch-card img {
+  width: 100%;
+  height: 100px;
+  display: block;
+  object-fit: contain;
+  border-radius: 8px;
+  background: #fff;
+}
+.cafe-fresh-batch-card h3 { margin: 0; font-size: 14px; line-height: 1.3; }
+.cafe-fresh-batch-card .primary {
+  min-height: 40px;
+  padding: 5px 6px;
+  border-radius: 10px;
+  background: var(--umma-brand-strong);
+  color: var(--umma-brand-white);
+}
 </style><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/public-storefront.css?v=review-visit-1"><link rel="stylesheet" href="css/cafe-extras.css?v=frameless-photos-1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"></head><body class="public-cafe-menu">
 <main id="cafePage">
 <header class="cafe-pinned-header" id="cafePinnedHeader">
@@ -638,6 +674,10 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M6 18 18 6M8 6h10v10"/></svg>
   </span>
 </a>
+<section id="cafeFreshBatch" class="cafe-fresh-batch" aria-labelledby="cafeFreshBatchTitle" hidden>
+  <h2 id="cafeFreshBatchTitle" data-i18n="Только что приготовили">Только что приготовили</h2>
+  <div id="cafeFreshBatchCards" class="cafe-fresh-batch-cards"></div>
+</section>
 <section class="menu-sticky" aria-label="Категории меню" data-i18n-label="Категории меню"><div class="menu-tools"><div class="storefront-menu-heading"><button type="button" class="plain-btn" id="leaveCafeSection" aria-label="Вернуться в меню" data-i18n-label="Вернуться в меню" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><h1 id="menuHeading" tabindex="-1" data-i18n="Меню">Меню</h1></div><div class="menu-actions"><span id="voiceOrderHost"></span><button id="searchToggle" class="plain-btn menu-search-button" type="button" aria-expanded="false" aria-controls="searchPanel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.3 15.3 4.2 4.2"/></svg><span data-i18n="Поиск">Поиск</span></button></div></div>
 <div id="searchPanel" class="menu-search-panel" role="search" hidden>
   <div class="menu-search-field">
@@ -1726,7 +1766,34 @@ function renderOrderCatalog(terms,dishes){
   '</p><button class="primary" type="button" data-dish-inquiry="">'+esc(t('Запросить блюдо'))+'</button></aside>';
 }
 
+const freshBatch = {
+ skus:['MANTI-PUMPKIN','SAMSA-PUMPKIN'],
+ expiresAt:Date.parse('2026-12-09T16:05:00Z')
+};
+let freshBatchMarkup='';
+function renderFreshBatch(){
+ const host=$('cafeFreshBatch');
+ const onCafeHome=!marketStorefront?.active&&cafeSection==='all'&&category==='all'&&!query.trim();
+ const cards=onCafeHome&&Date.now()<freshBatch.expiresAt
+  ?freshBatch.skus.map(sku=>{
+   const dish=products.find(p=>cafeSku(p)===sku&&!p.isPreorder&&visibleDish(p));
+   if(!dish||dish.assortment?.selling===false||dish.assortment?.hidden||stockLeft(dish)<1)return '';
+   const title=esc(name(dish)),image=safeImage(dish);
+   return '<article class="cafe-fresh-batch-card">'+
+    (image?'<img src="'+esc(image)+'" alt="" decoding="async">':'<div></div>')+
+    '<h3>'+title+'</h3><strong class="cafe-product-price">'+dishPrice(dish)+'</strong>'+
+    '<button type="button" class="primary" data-dish="'+esc(dish.id)+'" aria-haspopup="dialog" aria-label="'+
+    esc(t('Заказать: {dish}',{dish:name(dish)}))+'">'+esc(t('Заказать'))+'</button></article>';
+  }).join('')
+  :'';
+ host.hidden=!cards;
+ if(cards!==freshBatchMarkup){
+  $('cafeFreshBatchCards').innerHTML=cards;
+  freshBatchMarkup=cards;
+ }
+}
 function renderProducts(){
+ renderFreshBatch();
  for(const details of $('products').querySelectorAll('[data-inline-combo] .storefront-combo-extras')){
   inlineComboExtrasOpen.set(details.closest('[data-inline-combo]').dataset.inlineCombo,details.open);
  }
@@ -2560,7 +2627,8 @@ async function refreshAvailability(){
     }
     const replacement=[...document.querySelectorAll('[data-change],[data-category],[data-dish]')].find(node=>{
       if(focusData.category)return node.dataset.category===focusData.category;
-      if(focusData.dish)return node.dataset.dish===focusData.dish&&node.matches('.dish-link');
+      if(focusData.dish)return node.dataset.dish===focusData.dish&&
+       (focused?.closest('#cafeFreshBatch')?node.closest('#cafeFreshBatch'):node.matches('.dish-link'));
       return focusData.change&&node.dataset.change===focusData.change&&node.dataset.id===focusData.id&&
         node.closest('dialog')===focused?.closest('dialog');
     });
@@ -2661,7 +2729,13 @@ try{
 for(const [code,[label]] of Object.entries(I.languages)){const option=document.createElement('option');option.value=code;option.textContent=label;option.lang=code;option.dir='auto';$('menuLanguage').append(option);}
 $('menuLanguage').onchange=e=>I.setLanguage(e.target.value);
 // Native selects may restore a stale value when navigating back to the menu.
-window.addEventListener('pageshow',()=>I.staticText());
+window.addEventListener('pageshow',()=>{
+ I.staticText();
+ renderFreshBatch();
+});
+const freshBatchRemaining=freshBatch.expiresAt-Date.now();
+if(freshBatchRemaining>0)setTimeout(renderFreshBatch,freshBatchRemaining);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)renderFreshBatch();});
 const marketStorefront=window.ummaPublicStorefront?.create({
  endpoint:API+'cafe-web-storefront', t, name, description, money, num, photo:safeImage,
  onSwitch(active){
@@ -2680,6 +2754,7 @@ const marketStorefront=window.ummaPublicStorefront?.create({
   query='';
   if(!active){renderCategories();renderProducts();renderLoadState();}
   else {
+   renderFreshBatch();
    $('cafePage').classList.remove('is-cafe-collection');
    $('leaveCafeSection').hidden=true;
    $('cafeInquiryTiles').hidden=true;
