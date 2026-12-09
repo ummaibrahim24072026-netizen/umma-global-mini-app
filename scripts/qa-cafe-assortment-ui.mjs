@@ -43,7 +43,7 @@ try{
  let language='ru',lastPayment=null;
  const root=document.querySelector('#products'),button=document.querySelector('#alerts');
  const context=window.ummaAssortmentCustomer.mount({
-  root,button,location:()=>location,language:()=>language,locale:()=>language,
+  root,button,location:()=>location,language:()=>language,locale:()=>language,announceReady:false,
   findProduct:value=>value===id?item:null,openProduct(){},
   render(){root.innerHTML=context.actions(item,false);},
   checkout(request){lastPayment=request;},
@@ -79,6 +79,15 @@ try{
  await tick();
  assert.match(dialog.textContent,/Ожидает подтверждения/);
  assert.equal(dialog.querySelector('[data-assortment-decision="checkout"]'),null);
+ const menuStatus=document.querySelector('.cafe-assortment-announcement');
+ const previousStatus=menuStatus.textContent;
+ waits.push({id,productId:id,product:item,notifiedAt:'2027-07-01T08:00:00Z'});
+ button.click();
+ await tick();
+ assert.match(button.textContent,/\(1\)/);
+ assert.match(dialog.textContent,/Блюдо, которое вы ждали, уже готово/);
+ assert.equal(menuStatus.textContent,previousStatus);
+ waits.length=0;
  requests[0]={...requests[0],state:'confirmed',offered_at:requests[0].requested_at,offer_amount_vnd:180000,
   decision_note:'<img src=x onerror="alert(1)">',revision:1};
  button.click();

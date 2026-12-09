@@ -33,7 +33,7 @@
   (active?' fill="currentColor"':'')+'/>'+
   '<path d="M4.5 4.5A8.5 8.5 0 0 0 2.5 9m17-4.5a8.5 8.5 0 0 1 2 4.5"/></svg>';
  function mount(options){
-  const {root,button}=options;
+  const {root,button,announceReady=true}=options;
   const {language,locale,location,findProduct,openProduct,render,checkout}=options;
   const t=key=>copy.text(key,language());
   const waitContent=active=>bell(active)+'<span>'+esc(t(active?'waiting':'wait'))+'</span>';
@@ -71,7 +71,7 @@
    button.textContent=t('updates');
    const count=state.unread+state.waits.filter(w=>w.notifiedAt&&!w.readAt).length;
    if(count)button.append(' ('+count+')');
-   const next=state.waits.find(w=>w.notifiedAt&&!w.readAt);
+   const next=announceReady&&state.waits.find(w=>w.notifiedAt&&!w.readAt);
    if(next)accessibility.textContent=name(next.product)+' · '+t('readyMessage');
   };
   const update=async()=>{

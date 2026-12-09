@@ -983,7 +983,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 <!-- Voice ordering is temporarily disabled. Load js/cafe/voice-order.js?v=4 to enable it. -->
 <script src="js/cafe/menu-audience.js?v=1"></script>
 <link rel="stylesheet" href="css/cafe-assortment.css?v=5">
-<script src="js/cafe/assortment-copy.js?v=4"></script><script src="js/cafe/assortment-customer.js?v=3"></script>
+<script src="js/cafe/assortment-copy.js?v=4"></script><script src="js/cafe/assortment-customer.js?v=4"></script>
 <script>
 'use strict';
 const mantiPieceSkus = ["MANTI-PIECE", "MANTI-PUMPKIN-PIECE", "MANTI-LAMB-PIECE"];
@@ -1041,7 +1041,7 @@ let specialCheckout=null, ordinaryCheckout=null;
 const assortment=window.ummaAssortmentCustomer?.mount({
  root:$('products'),button:$('customerAssortment'),language:()=>I.language,locale:()=>I.locale(),
  location:()=>locationId,findProduct:id=>products.find(p=>p.id===id&&!p.unlisted),
- openProduct:p=>showDish(p),render:()=>renderProducts(),checkout:openSpecialCheckout,
+ openProduct:p=>showDish(p),render:()=>renderProducts(),checkout:openSpecialCheckout,announceReady:false,
 });
 let products=[],catalogPreviews=[],cart=new Map(),category='all',query='',busy=false,pending=null,lastOrder=null,receipts=new Map(),lastStatus=null,menuState='loading';
 let catalogRequest=0,loadingCatalog=false,availabilityBusy=false;
