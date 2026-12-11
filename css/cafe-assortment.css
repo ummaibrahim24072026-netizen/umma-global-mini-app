@@ -139,13 +139,8 @@
 .cafe-assortment-demand-footer .plain-btn[data-assortment-wait]{
   padding-inline:.6rem;
   font-size:.75rem;
-}
-.cafe-assortment-demand-footer .plain-btn[data-assortment-wait][aria-pressed="true"]{
-  border-color:var(--umma-brand-line-strong);
-  background:var(--umma-brand-white);
-  color:var(--umma-brand-deep);
-  -webkit-text-fill-color:currentColor;
-  box-shadow:none;
+  background:var(--umma-brand-primary);
+  text-shadow:0 1px 2px #0057619c;
 }
 @media (forced-colors:active){
   .cafe-assortment-progress progress{appearance:auto}
