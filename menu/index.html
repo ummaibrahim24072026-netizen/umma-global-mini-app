@@ -1057,6 +1057,7 @@ try{
 const locationId='e22788bd-4734-4b3a-911e-ba103d52617a';
 const storefrontSections=[
  ['combo','Комбо'],
+ ['special','Готовим для вас','M4 12h16M6 12a6 6 0 0 1 12 0M3 16h18M12 3v3'],
  ['breakfast','Завтраки'],
  ['lunch','Обеды'],
  ['dinner','Ужины'],
@@ -1119,7 +1120,13 @@ function persistCart(){
 function sectionPlacement(section,dish){
  return storefrontAssignments.find(row=>row.section===section&&row.productId===dish.id);
 }
+function demandOnly(dish,batch){
+ const a=dish.assortment;
+ return Boolean(a&&!a.hidden&&a.kind!=='permanent'&&(a.allowWait||a.allowRequest)&&(a.selling===false||stockLeft(dish)===0)&&!orderableFuture(batch));
+}
 function sectionIncludes(section,{dish,batch}){
+ if(section==='special')return demandOnly(dish,batch);
+ if(demandOnly(dish,batch))return false;
  if(section==='all')return true;
  if(section==='family')return stockLeft(dish)>0&&(sectionPlacement(section,dish)||familyDishSkus.includes(cafeSku(dish)));
  if(section==='cooking')return orderableFuture(batch)&&localDay(batch.plannedReadyAt)===localDay(Date.now());
@@ -1141,11 +1148,15 @@ function orderableFuture(batch){
 function localDay(value){
  return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(value));
 }
+function specialSectionTitle(){
+ const labels={ru:'Готовим для вас',en:'Made for you',vi:'Nấu riêng cho bạn',ko:'당신을 위해 준비해요',zh:'为您定制',de:'Wir kochen für Sie',fr:'Préparé pour vous',th:'ปรุงเพื่อคุณ',ms:'Dimasak untuk anda',id:'Dimasak untuk Anda',ar:'نطبخ من أجلك',pt:'Preparamos para você',tr:'Sizin için hazırlıyoruz',tk:'Siziň üçin taýýarlaýarys',tg:'Барои шумо мепазем',uz:'Siz uchun tayyorlaymiz',ja:'あなたのためにお作りします',ug:'سىز ئۈچۈن تەييارلايمىز'};
+ return labels[I.language]||labels.en;
+}
 function renderCafeSections(){
  const dishes=menuDishes();
  const combos=publishedCombos();
  const active=storefrontSections.filter(([id])=>id==='combo'?combos.length:
-   sectionVisibility[id]&&dishes.some(row=>sectionIncludes(id,row)));
+   (id==='special'||sectionVisibility[id])&&dishes.some(row=>sectionIncludes(id,row)));
  if(!['all','custom'].includes(cafeSection)&&!active.some(([id])=>id===cafeSection)){
   cafeSection='all';
   category='all';
@@ -1159,13 +1170,19 @@ function renderCafeSections(){
 
  if(insideCafe){
   const heading={family:'Для семьи',custom:'Домашняя кухня'}[cafeSection]||active.find(([id])=>id===cafeSection)?.[1]||'Меню';
-  $('menuHeading').dataset.i18n=heading;
-  $('menuHeading').textContent=t(heading);
+  if(cafeSection==='special'){
+   delete $('menuHeading').dataset.i18n;
+   $('menuHeading').textContent=specialSectionTitle();
+  }else{
+   $('menuHeading').dataset.i18n=heading;
+   $('menuHeading').textContent=t(heading);
+  }
  }
  const host=$('cafeSections');
  const mealSections=['breakfast','lunch','dinner'];
  const visible=active.filter(([id])=>{
-  if(['family','custom'].includes(cafeSection))return false;
+  if(['family','custom','special'].includes(cafeSection))return false;
+  if(id==='special')return !inCollection;
   if(cafeSection==='combo')return id==='combo';
   if(inCollection&&mealSections.includes(cafeSection))return mealSections.includes(id);
   return id!=='family';
@@ -1173,7 +1190,7 @@ function renderCafeSections(){
  host.hidden=!visible.length||!insideCafe;
  const comboPrices=combos.filter(p=>stockLeft(p)>0 && Number(p.price_vnd)>0).map(p=>Number(p.price_vnd));
  host.innerHTML=visible.map(([id,label,icon])=>{
-  const title=esc(t(label));
+  const title=esc(id==='special'?specialSectionTitle():t(label));
   const stackedPhoto=id==='breakfast'||id==='combo';
   const imageVersion=id==='combo'?'?v=cutout-1':'';
   const image='<img src="assets/menu-category-art/'+id+'.webp'+imageVersion+'" alt="" decoding="async">';
@@ -1561,7 +1578,7 @@ function cardQuantity(p,n,detail=false){
 function publishedCombos(){return products.filter(p=>isCombo(p)&&!p.catalog_preview&&!p.unlisted).sort((a,b)=>(a.comboConfiguration?.position||0)-(b.comboConfiguration?.position||0));}
 function menuDishes(){
  const batches=new Map(products.filter(p=>p.isPreorder&&visibleDish(p)).map(p=>[p.productId,p]));
- return products.filter(p=>!p.isPreorder&&!isCombo(p)&&(visibleDish(p)||batches.has(p.id))).map(p=>({dish:p,batch:batches.get(p.id)}));
+ return products.filter(p=>!p.assortment?.hidden&&!p.isPreorder&&!isCombo(p)&&(visibleDish(p)||batches.has(p.id))).map(p=>({dish:p,batch:batches.get(p.id)}));
 }
 
 function renderCategories(){
