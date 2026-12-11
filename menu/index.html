@@ -32,6 +32,12 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 #cafePage .cafe-products{grid-template-columns:repeat(2,minmax(0,1fr))}
 #cafePage .cafe-product-media,#cafePage .cafe-product-no-photo .cafe-product-placeholder{aspect-ratio:4/3;max-height:none}
 #products [data-card]{cursor:pointer}
+#cafePage #categories {
+  position: sticky;
+  inset-block-start: var(--cafe-category-sticky-top, var(--menu-topbar-height, 0px));
+  z-index: 9;
+  background: var(--umma-brand-canvas);
+}
 #cafePage #products { overflow-anchor: none; }
 #cafePage:has(#categories .storefront-filter[aria-pressed="true"]:not([data-category="all"])) #products {
   /* Leave room below the filters when only a few dishes match. */
@@ -1186,11 +1192,19 @@ const API='https://zwzojugspldexyyljwpr.supabase.co/functions/v1/', $=id=>docume
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const I=window.ummaMenuI18n,t=I.t,num=I.number;
 const cafePinnedHeader = $('cafePinnedHeader');
+const cafeMenuTools = document.querySelector('.menu-sticky');
 function syncMenuHeaderHeight() {
-  $('cafePage').style.setProperty('--menu-topbar-height', cafePinnedHeader.offsetHeight + 'px');
+  const pageStyle = $('cafePage').style;
+  pageStyle.setProperty('--menu-topbar-height', cafePinnedHeader.offsetHeight + 'px');
+  const toolsTop = Number.parseFloat(getComputedStyle(cafeMenuTools).top) || 0;
+  pageStyle.setProperty('--cafe-category-sticky-top', (toolsTop + cafeMenuTools.offsetHeight) + 'px');
 }
 syncMenuHeaderHeight();
-if (typeof ResizeObserver === 'function') new ResizeObserver(syncMenuHeaderHeight).observe(cafePinnedHeader);
+if (typeof ResizeObserver === 'function') {
+  const menuHeaderObserver = new ResizeObserver(syncMenuHeaderHeight);
+  menuHeaderObserver.observe(cafePinnedHeader);
+  menuHeaderObserver.observe(cafeMenuTools);
+}
 else window.addEventListener('resize', syncMenuHeaderHeight);
 document.querySelector('.dock-menu').onclick=event=>{
   event.preventDefault();
