@@ -61,7 +61,12 @@
    const id=esc(product.id);
    const subscribed=waiting(product.id);
    const status=a.allowWait&&a.kind==='special'?'demand':a.kind==='request_only'?'special':'unavailable';
-   const label='<small>'+esc(t(status))+'</small>';
+   const votes=Number(a.waitingCount),target=Number(a.waitingTarget);
+   const showVotes=a.kind==='special'&&a.allowWait&&Number.isFinite(votes)&&target>0;
+   const progressLabels={ru:['Уже хотят попробовать','Набрали желающих'],en:['Interested','Goal reached'],vi:['Người muốn thử','Đã đủ người'],ko:['참여 인원','목표 달성'],zh:['已报名','已达目标'],de:['Interessierte','Ziel erreicht'],fr:['Personnes intéressées','Objectif atteint'],th:['ผู้สนใจ','ครบจำนวนแล้ว'],ms:['Berminat','Sasaran dicapai'],id:['Berminat','Target tercapai'],ar:['المهتمون','اكتمل العدد'],pt:['Interessados','Meta atingida']};
+   const labels=progressLabels[language()]||progressLabels.en;
+   const progress=showVotes?'<small>'+esc(labels[0])+' · '+esc(new Intl.NumberFormat(locale()).format(votes))+' / '+esc(new Intl.NumberFormat(locale()).format(target))+'</small><progress style="width:100%;accent-color:#00B8C8" max="'+target+'" value="'+Math.min(votes,target)+'" aria-label="'+esc(labels[0])+'"></progress>'+(votes>=target?'<strong>'+esc(labels[1])+'</strong>':''):'';
+   const label='<small>'+esc(t(status))+'</small>'+progress;
    const wait=a.allowWait?'<button type="button" class="plain-btn" data-assortment-wait="'+id+'" aria-pressed="'+subscribed+'"'+
     (subscribed?' title="'+esc(t('stop'))+'"':'')+'>'+waitContent(subscribed)+'</button>':'';
    const request=a.allowRequest?'<button type="button" class="plain-btn" data-assortment-request="'+id+'">'+esc(t('request'))+'</button>':'';
