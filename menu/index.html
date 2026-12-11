@@ -1504,6 +1504,12 @@ function weight(p){
 }
 function batchTime(value){return new Intl.DateTimeFormat(I.locale(),{timeZone:'Asia/Ho_Chi_Minh',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date(value));}
 function batchLabel(p){return t('Готовится · к {time}',{time:batchTime(p.plannedReadyAt)})+' · '+t('Время Нячанга');}
+function catalogStockRows(catalog){
+ return catalog.products.map(product=>({...product,
+  catalog_preview:product.catalog_preview===true,
+  stockChecksPaused:catalog.stockChecksPaused===true||product.stockChecksPaused===true
+ }));
+}
 function expandBatches(rows,metadata=new Map()){const expanded=rows.flatMap(p=>{let base={...metadata.get(p.id),...p};if(base.comboConfiguration&&configurable){
  const standard=configurable.quote(base.comboConfiguration,configurable.defaults(base.comboConfiguration));
  base={...base,...standard,price_vnd:standard?.price_vnd??p.price_vnd,available:standard?.available??0};
@@ -2765,7 +2771,7 @@ function renderSuccess(){
 function renderLoadState(){if(menuState==='empty'&&!['family','custom','combo'].includes(cafeSection))$('products').innerHTML='<div class="message">'+t('Сейчас нет доступных блюд.')+'</div>';if(menuState==='error'){$('products').innerHTML='<div class="message"><p>'+t('Не удалось загрузить меню. Проверьте подключение к интернету.')+'</p><button class="plain-btn" type="button" id="retry">'+t('Повторить')+'</button></div>';$('retry').onclick=load;}if(menuState==='loading')$('products').innerHTML='<div class="message" role="status">'+t('Загружаем меню…')+'</div>';}
 async function load(){if(loadingCatalog||busy)return;loadingCatalog=true;catalogRequest++;menuState='loading';renderLoadState();try{const [base,rich]=await Promise.all([fetch(API+'cafe-guest-order?catalog=1',{cache:'no-store',signal:AbortSignal.timeout(20000)}).then(r=>{if(!r.ok)throw Error();return r.json();}),fetch(API+'cafe-menu',{cache:'no-store',signal:AbortSignal.timeout(20000)}).then(r=>r.ok?r.json():null).catch(()=>null)]);if(!base.ok||!Array.isArray(base.products))throw Error();if(window.ummaCafeEpoch?.apply(base.cafeResetEpoch)){resetReceipts();pending=null;cart.clear();}const metadata=new Map((rich?.products||[]).map(p=>[p.id,p]));
 catalogPreviews=(rich?.products||[]).filter(p=>p.catalog_preview&&p.price_vnd==null&&!rich?.assortment?.[locationId]?.some(a=>a.id===p.id));
-products=expandBatches(catalogRows(base.products.map(p=>({...p,catalog_preview:p.catalog_preview===true,image_url:metadata.get(p.id)?.image_url||p.image_url}))),metadata);const loc=rich?.locations?.find(l=>l.id===locationId);window.ummaPublicDelivery?.setCafe(loc);window.ummaNearbyCafe?.setLocations(rich?.locations,locationId);if(loc?.address){$('location').innerHTML='<strong>'+esc(loc.name)+'</strong><a dir="ltr" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(loc.address)+'" target="_blank" rel="noopener">'+esc(loc.address)+' ↗</a>';delete $('pickupAddress').dataset.i18n;$('pickupAddress').dir='ltr';$('pickupAddress').textContent=loc.address;}menuState=products.some(p=>visibleDish(p))?'ready':'empty';renderCategories();renderProducts();renderCart();renderLoadState();if(lastOrder)renderSuccess();if(products.some(p=>p.assortment))assortment?.enable();}catch{menuState='error';renderLoadState();}finally{loadingCatalog=false;}}
+products=expandBatches(catalogRows(catalogStockRows(base).map(p=>({...p,image_url:metadata.get(p.id)?.image_url||p.image_url}))),metadata);const loc=rich?.locations?.find(l=>l.id===locationId);window.ummaPublicDelivery?.setCafe(loc);window.ummaNearbyCafe?.setLocations(rich?.locations,locationId);if(loc?.address){$('location').innerHTML='<strong>'+esc(loc.name)+'</strong><a dir="ltr" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(loc.address)+'" target="_blank" rel="noopener">'+esc(loc.address)+' ↗</a>';delete $('pickupAddress').dataset.i18n;$('pickupAddress').dir='ltr';$('pickupAddress').textContent=loc.address;}menuState=products.some(p=>visibleDish(p))?'ready':'empty';renderCategories();renderProducts();renderCart();renderLoadState();if(lastOrder)renderSuccess();if(products.some(p=>p.assortment))assortment?.enable();}catch{menuState='error';renderLoadState();}finally{loadingCatalog=false;}}
 
 async function refreshAvailability(){
   if(availabilityBusy||loadingCatalog||busy||document.hidden||!['ready','empty'].includes(menuState))return;
@@ -2775,7 +2781,7 @@ async function refreshAvailability(){
     const r=await fetch(API+'cafe-guest-order?catalog=1',{cache:'no-store',signal:AbortSignal.timeout(12000)});
     const d=await r.json();
     if(!r.ok||!d.ok||!Array.isArray(d.products)||busy||request!==catalogRequest)return;
-    const next=expandBatches(catalogRows(d.products.map(p=>({...p,catalog_preview:p.catalog_preview===true}))),new Map(products.map(p=>[p.id,p])));
+    const next=expandBatches(catalogRows(catalogStockRows(d)),new Map(products.map(p=>[p.id,p])));
     const reset=window.ummaCafeEpoch?.apply(d.cafeResetEpoch);
     if(!reset&&JSON.stringify(next)===JSON.stringify(products))return;
     if(reset){resetReceipts();pending=null;cart.clear();}
