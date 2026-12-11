@@ -32,6 +32,12 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 #cafePage .cafe-products{grid-template-columns:repeat(2,minmax(0,1fr))}
 #cafePage .cafe-product-media,#cafePage .cafe-product-no-photo .cafe-product-placeholder{aspect-ratio:4/3;max-height:none}
 #products [data-card]{cursor:pointer}
+#cafePage #products { overflow-anchor: none; }
+#cafePage:has(#categories .storefront-filter[aria-pressed="true"]:not([data-category="all"])) #products {
+  /* Leave room below the filters when only a few dishes match. */
+  min-block-size: calc(100svh - var(--menu-topbar-height, 0px) - 56px);
+  align-content: start;
+}
 #products [data-inline-combo] .storefront-combo-configurator{cursor:auto}
 #cafePage .cafe-product h3{font-size:14px;min-height:2.7em}
 #cafePage .cafe-card-quantity{width:100%;flex:1 1 100%;grid-template-columns:40px minmax(16px,1fr) 40px;padding:2px;gap:0}
@@ -2159,7 +2165,25 @@ if(dish||cardSurface){
   showDish(p);
  }
  return;
-}const c=e.target.closest('[data-category]');if(c){category=c.dataset.category;document.querySelectorAll('[data-category]').forEach(x=>x.setAttribute('aria-pressed',String(x===c)));renderProducts();if(document.querySelector('.menu-sticky').getBoundingClientRect().bottom<=cafePinnedHeader.getBoundingClientRect().bottom)document.querySelector('.menu-sticky').scrollIntoView();return;}if(e.target.id==='reset'){cafeSection='all';category='all';query='';$('search').value='';renderCategories();renderProducts();}});
+}
+ if(e.target.id==='reset'){
+  cafeSection='all';
+  category='all';
+  query='';
+  $('search').value='';
+  renderCategories();
+  renderProducts();
+ }
+});
+$('categories').addEventListener('click',event=>{
+ const filter=event.target.closest('button[data-category]');
+ if(!filter||filter.dataset.category===category)return;
+ category=filter.dataset.category;
+ $('categories').querySelectorAll('button[data-category]').forEach(button=>{
+  button.setAttribute('aria-pressed',String(button===filter));
+ });
+ renderProducts();
+});
 $('products').addEventListener('error',e=>{if(e.target.matches('.cafe-product-photo')){e.target.closest('.cafe-product-media').innerHTML='<span>UMMA · Halal</span>';}},true);
 const searchToggle = $('searchToggle');
 const searchPanel = $('searchPanel');
