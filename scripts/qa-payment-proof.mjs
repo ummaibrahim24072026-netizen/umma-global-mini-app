@@ -158,6 +158,7 @@ const counterDom=new JSDOM(read('staff.html').replace(/<script\b[^>]*>[\s\S]*?<\
 const cw=counterDom.window,cd=cw.document;
 cw.AbortSignal=AbortSignal;
 cw.scrollTo=()=>{};
+cw.qrcode=()=>({addData(){},make(){},createSvgTag(){return '<svg></svg>';}});
 cw.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
 cw.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new cw.Event('close'));};
 const counterOrder={
@@ -166,7 +167,7 @@ const counterOrder={
  created_via:'customer',chat_available:false,requires_prepayment:true,cafe_order_items:[],
 };
 const proofUrl='https://zwzojugspldexyyljwpr.supabase.co/storage/v1/object/sign/cafe-transfer-proofs/demo?token=synthetic';
-let submitted=0,viewRequests=0,attachmentPresent=false;
+let submitted=0,verifiedQrPayments=0,viewRequests=0,attachmentPresent=false;
 cw.fetch=async(url,opts)=>{
  const b=JSON.parse(opts?.body||'{}');
  let data={ok:true};
@@ -181,6 +182,17 @@ cw.fetch=async(url,opts)=>{
   ];
  }else if(b.action==='list')data.orders=[{...counterOrder,requiresGuestPaymentProof:true,hasPendingPaymentProof:b.includePaymentProof&&attachmentPresent&&counterOrder.payment_status==='pending'}];
  else if(b.action==='details')data.counter=false;
+ else if(b.action==='payment')data.payment={qrPayload:'test-vietqr'};
+ else if(b.action==='settle'){
+  assert.ok(url.endsWith('cafe-counter-payment'));
+  assert.equal(b.orderId,id);
+  assert.equal(b.expectedMethod,'qr');
+  assert.equal(b.expectedAmount,150000);
+  assert.equal(b.verified,true);
+  verifiedQrPayments++;
+  counterOrder.payment_status='paid';counterOrder.status='confirmed';
+  data.order={status:'confirmed',paymentStatus:'paid',paidByTelegramId:42};
+ }
  else if(b.action==='updatePayment'){
   assert.equal(b.orderId,id);assert.equal(b.paymentStatus,'paid');assert.equal(b.paymentMethod,'bank_transfer');
   submitted++;
@@ -218,5 +230,18 @@ try{
  confirm.click();confirm.click();
  await until(()=>submitted===1&&cd.getElementById('counterProofActions').hidden);
  assert.match(cd.getElementById('posResult').textContent,/Оплата подтверждена/);
+ cd.getElementById('counterPaymentBack').click();
+ Object.assign(counterOrder,{payment_method:'qr',payment_status:'pending',status:'pending',rub_payment_kopecks:null});
+ attachmentPresent=false;
+ cd.dispatchEvent(new cw.Event('umma:fulfillment-realtime'));
+ await until(()=>cd.querySelector('[data-counter-action=pay]'));
+ cd.querySelector('[data-counter-action=pay]').click();
+ await until(()=>!confirm.hidden);
+ assert.equal(confirm.disabled,true);
+ cd.getElementById('counterPaymentVerified').click();
+ assert.equal(confirm.disabled,false,'a verified VietQR credit can be recorded without an uploaded screenshot');
+ confirm.click();confirm.click();
+ await until(()=>verifiedQrPayments===1&&cd.getElementById('counterProofActions').hidden);
+ assert.equal(submitted,1);
  console.log('PASS counter receipt: order indicator, signed screenshot and PDF, explicit bank verification, exactly one payment confirmation.');
 }finally{counterDom.window.close();}

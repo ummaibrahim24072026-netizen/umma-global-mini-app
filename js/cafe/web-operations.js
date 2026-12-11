@@ -466,9 +466,12 @@ let counterUnread=0;
 let counterOrdersRevision=0,counterRefreshQueued=false,paymentFrom='sale';
 const paymentMethod=()=>payOrder?.paymentMethod==='cash'&&fxCash()?fxCurrency().toLowerCase():payOrder?.paymentMethod||selectedMethod;
 const orderMethod=order=>order.foreignPayment?.channel||order.paymentMethod;
+const verifiedGuestQr=order=>order?.paymentMethod==='qr'&&order.requiresGuestProof;
+const needsPaymentProof=order=>order?.requiresGuestProof&&!verifiedGuestQr(order);
 const canSwitchPayment=order=>order?.staffCounter&&order.paymentStatus==='pending'&&!closedOrder(order)&&
  (order.paymentMethod!=='bank_transfer'||order.foreignPayment||order.legacyTransfer);
 function settlePayment(order,amounts={}){
+ if(verifiedGuestQr(order))return foreignApi('settle',{orderId:order.id,expectedMethod:'qr',expectedAmount:Number(order.totalVnd),verified:true});
  if(order.staffCounter&&['cash','qr'].includes(order.paymentMethod))return foreignApi('settle',{orderId:order.id,expectedMethod:order.paymentMethod,expectedAmount:order.totalVnd,...amounts});
  return api('updatePayment',{orderId:order.id,paymentStatus:'paid',paymentMethod:order.paymentMethod,...amounts},'cafe-kitchen');
 }
@@ -480,7 +483,7 @@ const foreignAmount=payment=>payment.currency==='USDT'
 const paymentTotal=()=>payOrder?.foreignPayment?foreignAmount(payOrder.foreignPayment)
  :payOrder?.rubKopecks!=null?rubles(payOrder.rubKopecks):money(paymentDue());
 const confirmationReady=()=>$('counterPaymentVerified').checked&&
- (!payOrder?.requiresGuestProof||payOrder.hasPendingPaymentProof)&&(
+ (!needsPaymentProof(payOrder)||payOrder.hasPendingPaymentProof)&&(
  !payOrder?.foreignPayment||$('counterPaymentReference').value.trim().length>=4
 );
 function counterPaymentLabel(order){
@@ -714,7 +717,7 @@ function showPayment(order,payment=null){
    :!pending?'Заказ закрыт.'
    :order.paymentMethod==='cash'?''
    :!canConfirm?'Платёжные реквизиты пока недоступны.'
-   :order.requiresGuestProof&&!order.hasPendingPaymentProof?'Ожидаем чек от клиента.':order.foreignPayment?.currency==='USDT'?'Сверьте поступление в кошельке в указанной сети.'
+   :needsPaymentProof(order)&&!order.hasPendingPaymentProof?'Ожидаем чек от клиента.':order.foreignPayment?.currency==='USDT'?'Сверьте поступление в кошельке в указанной сети.'
    :'Сверьте фактическое поступление в банке.';
  }
  paymentFields();
