@@ -594,7 +594,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   color: #fff;
 }
 </style><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/public-storefront.css?v=category-photos-1"><link rel="stylesheet" href="css/cafe-extras.css?v=frameless-photos-1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"><style id="umma-special-banner-v2">
-#cafePage #cafeSections > .storefront-special-banner {
+.public-cafe-menu #cafePage #cafeSections > .storefront-special-banner {
   grid-column: 1 / -1;
   grid-template-columns: minmax(0, 1.14fr) minmax(0, 1fr);
   align-items: center;
@@ -611,12 +611,12 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   box-shadow: 0 4px 14px #02787a0c;
 }
 
-#cafePage #cafeSections > .storefront-special-banner:focus-visible {
+.public-cafe-menu #cafePage #cafeSections > .storefront-special-banner:focus-visible {
   outline: 2px solid var(--umma-brand-strong);
   outline-offset: 3px;
 }
 
-#cafePage .storefront-special-banner span {
+.public-cafe-menu #cafePage .storefront-special-banner span {
   display: block;
   margin: 0;
   padding: 0;
@@ -626,7 +626,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   font-size: inherit;
 }
 
-#cafePage .storefront-special-banner .special-banner-copy {
+.public-cafe-menu #cafePage .storefront-special-banner .special-banner-copy {
   display: grid;
   justify-items: start;
   gap: 5px;
@@ -636,7 +636,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   color: var(--umma-brand-ink);
 }
 
-#cafePage .special-banner-copy strong {
+.public-cafe-menu #cafePage .special-banner-copy strong {
   max-inline-size: 15ch;
   font-size: clamp(1.125rem, 5.6vw, 1.85rem);
   font-weight: 800;
@@ -645,14 +645,14 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   overflow-wrap: normal;
 }
 
-#cafePage .special-banner-copy small {
+.public-cafe-menu #cafePage .special-banner-copy small {
   color: var(--umma-brand-text);
   font-size: clamp(.75rem, 3.4vw, .95rem);
   font-weight: 600;
   line-height: 1.3;
 }
 
-#cafePage .storefront-special-banner .special-banner-food {
+.public-cafe-menu #cafePage .storefront-special-banner .special-banner-food {
   display: grid;
   place-items: center;
   min-width: 0;
@@ -660,13 +660,13 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   mix-blend-mode: multiply;
 }
 
-#cafePage .special-banner-food img {
+.public-cafe-menu #cafePage .special-banner-food img {
   display: block;
   inline-size: min(100%, 230px);
   block-size: auto;
 }
 
-#cafePage .storefront-special-banner .special-banner-cta {
+.public-cafe-menu #cafePage .storefront-special-banner .special-banner-cta {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -682,18 +682,18 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   transition: background-color 160ms ease;
 }
 
-#cafePage .storefront-special-banner:is(:hover, :focus-visible) .special-banner-cta {
+.public-cafe-menu #cafePage .storefront-special-banner:is(:hover, :focus-visible) .special-banner-cta {
   background: var(--umma-brand-deep);
 }
 
-#cafePage .special-banner-cta svg {
+.public-cafe-menu #cafePage .special-banner-cta svg {
   flex: none;
   width: 15px;
   height: 15px;
   stroke: currentColor;
 }
 
-#cafePage .storefront-special-banner .special-banner-steps {
+.public-cafe-menu #cafePage .storefront-special-banner .special-banner-steps {
   display: grid;
   grid-column: 1 / -1;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -704,7 +704,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   color: var(--umma-brand-deep);
 }
 
-#cafePage .storefront-special-banner .special-banner-step {
+.public-cafe-menu #cafePage .storefront-special-banner .special-banner-step {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -714,24 +714,24 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   line-height: 1.15;
 }
 
-#cafePage .special-banner-step + .special-banner-step {
+.public-cafe-menu #cafePage .special-banner-step + .special-banner-step {
   border-inline-start: 1px solid #eadbb2;
 }
 
-#cafePage .special-banner-step svg {
+.public-cafe-menu #cafePage .special-banner-step svg {
   flex: none;
   width: 17px;
   height: 17px;
   stroke: currentColor;
 }
 
-#cafePage .special-banner-step small {
+.public-cafe-menu #cafePage .special-banner-step small {
   font-size: clamp(.65rem, 2.8vw, .8rem);
   font-weight: 650;
   overflow-wrap: normal;
 }
 
-#cafePage .storefront-special-banner:dir(rtl) .special-banner-cta svg {
+.public-cafe-menu #cafePage .storefront-special-banner:dir(rtl) .special-banner-cta svg {
   transform: scaleX(-1);
 }
 </style></head><body class="public-cafe-menu">
