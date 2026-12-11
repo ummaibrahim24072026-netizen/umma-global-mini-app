@@ -44,6 +44,17 @@
   color: var(--umma-brand-ink, #183b3b);
 }
 .web-fulfillment-dialog::backdrop { background: rgb(18 49 49 / 45%); }
+#counterStockDialog {
+  width: min(92vw, 560px);
+  max-height: 90dvh;
+  overflow: auto;
+}
+#counterStockDialog .ready-stock-panel { margin: 12px 0 0; padding: 0; }
+#counterStockDialog .ready-stock-toolbar { grid-template-columns: 1fr; }
+#counterStockDialog .ready-stock-row { grid-template-columns: minmax(0, 1fr) 110px; }
+#counterStockDialog .ready-stock-submit { top: 0; }
+.ready-stock-panel [hidden] { display: none; }
+
 .web-fulfillment-dialog form,
 .green-delivery-controls { display: grid; gap: 10px; }
 .web-fulfillment-dialog input,

@@ -146,13 +146,36 @@ Deno.serve(async req=>{
   return reply({ok:true,product:data});
  }
  const canSell=(id:string)=>isOwner||assignments?.some(a=>a.location_id===id&&['cashier','manager','kitchen'].includes(a.staff_role)&&a.can_accept_payments);
+ if(b.action==='stockVisibility'){
+  if(!isOwner)return reply({ok:false,error:'Показ наличия может включить только владелец'},403);
+  if(typeof b.enabled!=='boolean')return reply({ok:false,error:'Выберите режим наличия'},400);
+  let update=db.from('locations').update({cafe_stock_checks_paused:!b.enabled})
+   .eq('id',b.locationId).eq('location_type','cafe').eq('is_active',true);
+  if(b.enabled)update=update.eq('ready_stock_enabled',true);
+  const {data,error}=await update.select('id').maybeSingle();
+  if(error)throw error;
+  if(!data)return reply({ok:false,error:'Сохраните фактические остатки кафе перед включением'},409);
+  return reply({ok:true,stockVisible:b.enabled});
+ }
  if(['stockList','stockAdjust','stockPlan'].includes(b.action)){
   const canRead=isOwner||assignments?.some(a=>a.location_id===b.locationId&&['kitchen','manager','cashier'].includes(a.staff_role));
   const canEdit=isOwner||assignments?.some(a=>a.location_id===b.locationId&&['kitchen','manager'].includes(a.staff_role));
-  if(!canRead||b.action!=='stockList'&&!canEdit)return reply({ok:false,error:'Нет прав на изменение наличия'},403);
+  const canAdd=b.action==='stockAdjust'&&b.mode==='add'&&canSell(b.locationId);
+  if(!canRead||(b.action!=='stockList'&&!canEdit&&!canAdd))return reply({ok:false,error:'Нет прав на изменение наличия'},403);
   const name=b.action==='stockList'?'cafe_ready_list':b.action==='stockPlan'?'cafe_ready_plan':'cafe_ready_adjust';
   const {data,error}=await db.rpc(name,{p_actor:actor,p_location:b.locationId,...(b.action!=='stockList'?{p_key:b.requestKey,p_items:b.items,...(b.action==='stockPlan'?{p_action:b.mode}:{p_mode:b.mode})}:{})});
-  if(error)return reply({ok:false,error:/меньше резерва|^План |^Партия |^Укажите |^Время готовности|^Выберите /.test(error.message)?error.message:'Не удалось сохранить наличие. Проверьте количество и повторите.'},400);return reply(data);
+  if(error){
+   const status=error.message.includes('access denied')?403:error.code==='P0001'||error.code?.startsWith('22')?400:503;
+   return reply({ok:false,error:/меньше резерва|^План |^Партия |^Укажите |^Введите |^Время готовности|^Выберите /.test(error.message)?error.message:'Не удалось сохранить наличие. Проверьте количество и повторите.'},status);
+  }
+  if(b.action==='stockList'){
+   const {data:location,error:locationError}=await db.from('locations').select('ready_stock_enabled,cafe_stock_checks_paused')
+    .eq('id',b.locationId).eq('location_type','cafe').eq('is_active',true).maybeSingle();
+   if(locationError)throw locationError;
+   if(!location)return reply({ok:false,error:'Кафе недоступно'},404);
+   return reply({...data,stockVisible:location.ready_stock_enabled&&!location.cafe_stock_checks_paused});
+  }
+  return reply(data);
  }
  if(['ingredientList','ingredientReceive'].includes(b.action)){
   const name=b.action==='ingredientList'?'cafe_ingredients_list':'cafe_ingredients_receive';

@@ -20,5 +20,16 @@ product={...product,plannedReadyAt:localToday+'T15:00:00+07:00'};
 await w.eval('refreshAvailability()');
 assert.match(d.querySelector('.cafe-preorder-card strong').textContent,/^Будет готово сегодня к 15:00$/);
 assert.equal(d.querySelector('.cafe-preorder-action').textContent,'Предзаказать');
+// The standard card displays the live count even without a preorder, and hides it while checks are paused.
+const plannedOffer=product;
+product={...product,available:6,plannedQuantity:0,plannedAvailable:0,planRevision:null};
+await w.eval('refreshAvailability()');
+assert.match(d.querySelector('[data-card] .cafe-availability').textContent,/В наличии: 6/);
+product={...product,stockManaged:false,stockChecksPaused:true,available:99};
+await w.eval('refreshAvailability()');
+assert.equal(d.querySelector('[data-card] .cafe-availability'),null);
+assert.ok(d.querySelector('[data-card] [data-change="1"]'));
+product=plannedOffer;
+await w.eval('refreshAvailability()');
 // Exact public screen, synthetic data, no live ordering or requests in the preview.
 const preview=new JSDOM(dom.serialize().replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,''));preview.window.document.getElementById('receiptButton').hidden=true;preview.window.document.querySelector('dialog').removeAttribute('open');mkdirSync('preview-dist/preorder',{recursive:true});writeFileSync('preview-dist/preorder/index.html',preview.serialize().replaceAll('https://qa.invalid/','/'));cpSync('css','preview-dist/css',{recursive:true});cpSync('logo','preview-dist/logo',{recursive:true});w.close();preview.window.close();console.log('PASS preorder UI: ready/future cards, VN time, cart promise, exact batch payload, same-dish guard, durable retry, receipt waiting state, stale-batch removal and synthetic preview.');
