@@ -664,6 +664,8 @@
   font-size: .875rem;
   font-weight: 700;
   white-space: nowrap;
+  background: var(--umma-brand-white);
+  color: var(--umma-brand-ink);
   box-shadow: none;
 }
 
@@ -675,9 +677,7 @@
 }
 
 .public-cafe-menu #cafePage #categories .storefront-filter[aria-pressed="true"] {
-  background: var(--umma-brand-soft);
   border-color: var(--umma-brand-strong);
-  color: var(--umma-brand-ink);
 }
 
 .public-cafe-menu #cafePage #categories .storefront-filter:focus-visible {
