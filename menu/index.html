@@ -3,6 +3,7 @@
 <meta charset="utf-8"><meta name="google" content="notranslate"><base href="../"><link rel="canonical" href="https://ummaibrahim24072026-netizen.github.io/umma-global-mini-app/menu/"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#00B8C8"><meta name="description" content="Халяльная кухня UMMA Cafe в Нячанге. Закажите блюда с собой, в кафе или с доставкой.">
 <title>UMMA Cafe — Меню</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,700;1,600&amp;display=swap">
 <link rel="manifest" href="umma-menu.webmanifest"><link rel="icon" href="logo/assets/umma-logo.png">
 <link rel="apple-touch-icon" sizes="180x180" href="logo/assets/umma-apple-touch-icon.png">
 <script src="js/cafe/menu-install.js?v=2"></script>
@@ -593,20 +594,20 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   background: var(--umma-brand-primary);
   color: #fff;
 }
-</style><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/public-storefront.css?v=category-photos-1"><link rel="stylesheet" href="css/cafe-extras.css?v=frameless-photos-1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"><style id="umma-special-banner-v2">
+</style><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/public-storefront.css?v=category-photos-1"><link rel="stylesheet" href="css/cafe-extras.css?v=frameless-photos-1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"><style id="umma-special-banner-v3">
 .public-cafe-menu #cafePage #cafeSections > .storefront-special-banner {
   grid-column: 1 / -1;
-  grid-template-columns: minmax(0, 1.14fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
   align-items: center;
   justify-items: stretch;
   gap: 0;
   min-height: 0;
   padding: 0;
   border: 1px solid #e6cb83;
-  border-radius: 18px;
+  border-radius: 20px;
   overflow: hidden;
   isolation: isolate;
-  background: linear-gradient(110deg, #edfafa 0%, #f6fbf5 46%, #fff7e6 100%);
+  background: linear-gradient(110deg, #e0faf8 0%, #effaf5 48%, #fff1d7 100%);
   text-align: start;
   box-shadow: 0 4px 14px #02787a0c;
 }
@@ -629,40 +630,69 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 .public-cafe-menu #cafePage .storefront-special-banner .special-banner-copy {
   display: grid;
   justify-items: start;
-  gap: 5px;
+  gap: clamp(6px, 2vw, 16px);
   min-width: 0;
-  padding-block: clamp(12px, 4vw, 24px);
-  padding-inline: clamp(12px, 4.2vw, 28px) 0;
+  padding-block: clamp(16px, 4vw, 34px);
+  padding-inline: clamp(12px, 4vw, 38px) 0;
   color: var(--umma-brand-ink);
 }
 
 .public-cafe-menu #cafePage .special-banner-copy strong {
-  max-inline-size: 15ch;
-  font-size: clamp(1.125rem, 5.6vw, 1.85rem);
-  font-weight: 800;
-  letter-spacing: -.025em;
+  max-inline-size: 18ch;
+  font-family: Lora, Georgia, serif;
+  font-size: clamp(1.05rem, 4.6vw, 2.65rem);
+  font-weight: 700;
+  letter-spacing: -.035em;
   line-height: 1.08;
-  overflow-wrap: normal;
+}
+
+.public-cafe-menu #cafePage .special-banner-copy strong em {
+  display: block;
+  font-size: 1.08em;
+  font-weight: 600;
 }
 
 .public-cafe-menu #cafePage .special-banner-copy small {
+  max-inline-size: 29ch;
   color: var(--umma-brand-text);
-  font-size: clamp(.75rem, 3.4vw, .95rem);
-  font-weight: 600;
-  line-height: 1.3;
+  font-size: clamp(.72rem, 2.9vw, 1.05rem);
+  font-weight: 500;
+  line-height: 1.38;
 }
 
 .public-cafe-menu #cafePage .storefront-special-banner .special-banner-food {
+  position: relative;
   display: grid;
-  place-items: center;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-self: center;
+  justify-self: center;
+  gap: 0;
+  inline-size: min(100%, 420px);
   min-width: 0;
-  padding: 6px;
-  mix-blend-mode: multiply;
+  padding: clamp(7px, 2vw, 20px);
 }
 
 .public-cafe-menu #cafePage .special-banner-food img {
   display: block;
-  inline-size: min(100%, 230px);
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 50%;
+  mix-blend-mode: multiply;
+}
+
+.public-cafe-menu #cafePage .special-banner-food img:first-child {
+  grid-column: 1 / -1;
+  justify-self: center;
+  inline-size: 51%;
+}
+
+.public-cafe-menu #cafePage .special-banner-food .special-banner-halal {
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-end: 5px;
+  inline-size: clamp(24px, 7.1vw, 64px);
   block-size: auto;
 }
 
@@ -671,27 +701,27 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   align-items: center;
   gap: 5px;
   min-height: 36px;
-  margin-block-start: 5px;
-  padding: 6px 10px;
-  border-radius: 9px;
-  background: var(--umma-brand-primary);
+  padding: 6px clamp(7px, 2.25vw, 18px);
+  border-radius: 10px;
+  background: linear-gradient(#00aabb, #008d9d);
   color: #fff;
   text-shadow: 0 1px 2px #0057619c;
-  font-size: clamp(.75rem, 3.3vw, .9rem);
+  font-size: clamp(.72rem, 2.9vw, 1rem);
   font-weight: 750;
   line-height: 1.15;
-  transition: background-color 160ms ease;
 }
 
 .public-cafe-menu #cafePage .storefront-special-banner:is(:hover, :focus-visible) .special-banner-cta {
-  background: #0097a4;
+  background: #008b99;
 }
 
 .public-cafe-menu #cafePage .special-banner-cta svg {
   flex: none;
-  width: 15px;
-  height: 15px;
+  width: 12px;
+  height: 12px;
+  fill: none;
   stroke: currentColor;
+  stroke-width: 2;
 }
 
 .public-cafe-menu #cafePage .storefront-special-banner .special-banner-steps {
@@ -699,9 +729,9 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   grid-column: 1 / -1;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   align-self: stretch;
-  padding-block: 8px;
+  padding-block: clamp(7px, 1.9vw, 15px);
   border-block-start: 1px solid #eadbb2;
-  background: #ffffffb3;
+  background: #fffefa;
   color: var(--umma-brand-deep);
 }
 
@@ -709,27 +739,33 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  padding-inline: 5px;
+  gap: clamp(3px, 1.3vw, 10px);
+  padding-inline: clamp(3px, 1.25vw, 10px);
   text-align: start;
   line-height: 1.15;
 }
 
 .public-cafe-menu #cafePage .special-banner-step + .special-banner-step {
-  border-inline-start: 1px solid #eadbb2;
+  border-inline-start: 1px solid #d9e9e7;
 }
 
 .public-cafe-menu #cafePage .special-banner-step svg {
   flex: none;
-  width: 17px;
-  height: 17px;
-  stroke: currentColor;
+  inline-size: clamp(21px, 5.7vw, 33px);
+  block-size: clamp(21px, 5.7vw, 33px);
+  padding: 4px;
+  border-radius: 50%;
+  background: #e1f7f7;
+  fill: none;
+  stroke: #087682;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .public-cafe-menu #cafePage .special-banner-step small {
-  font-size: clamp(.65rem, 2.8vw, .8rem);
-  font-weight: 650;
-  overflow-wrap: normal;
+  font-size: clamp(.62rem, 2.45vw, .87rem);
+  font-weight: 600;
 }
 
 .public-cafe-menu #cafePage .storefront-special-banner:dir(rtl) .special-banner-cta svg {
@@ -1335,18 +1371,21 @@ function renderCafeSections(){
   const title=esc(id==='special'?specialSectionTitle():t(label));
   if(id==='special'){
    const localized={
-    ru:['Блюда по вашим заявкам','Собираем желающих','Готовим блюдо','Уведомим вас','Выбрать блюдо'],
-    en:['Dishes by request','Gather interest','Cook the dish','Notify you','Choose a dish'],
-    vi:['Món ăn theo yêu cầu','Đăng ký món','Chuẩn bị món','Thông báo cho bạn','Chọn món']
+    ru:['Что приготовим','для вас?','Приготовим блюдо, когда наберётся 10 желающих, и сообщим вам.','Собираем желающих','Готовим блюдо','Уведомляем вас','Посмотреть блюда'],
+    en:['What shall we','cook for you?','When 10 guests sign up, we’ll cook the dish and let you know.','Gather interest','Cook the dish','Notify you','Browse dishes'],
+    vi:['Bạn muốn','chúng tôi nấu gì?','Khi có 10 người đăng ký, chúng tôi sẽ nấu món và thông báo cho bạn.','Nhận đăng ký','Nấu món','Thông báo','Xem các món']
    }[I.language];
-   const labels=localized||['','','','',t('Смотреть меню')];
    const glyphs=['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8m8 4a4 4 0 0 1 5 4v2m-5-18a4 4 0 0 1 0 8','M3 17h18M5 17a7 7 0 0 1 14 0M10 5h4M12 5v3','M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0'];
    const svg=d=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+d+'"/></svg>';
-   const steps=localized?'<span class="special-banner-steps">'+labels.slice(1,4).map((label,i)=>'<span class="special-banner-step">'+svg(glyphs[i])+'<small>'+esc(label)+'</small></span>').join('')+'</span>':'';
+   const steps=localized?'<span class="special-banner-steps">'+localized.slice(3,6).map((label,i)=>'<span class="special-banner-step">'+svg(glyphs[i])+'<small>'+esc(label)+'</small></span>').join('')+'</span>':'';
+   const heading=localized?esc(localized[0])+' <em>'+esc(localized[1])+'</em>':title;
+   const photos=['borscht.png','spaghetti-pilaf-style-chicken.webp','buckwheat-pilaf-chicken.webp']
+    .map(path=>'<img src="logo/assets/menu/'+path+'" alt="" decoding="async">').join('');
+   const halalBadge='<svg class="special-banner-halal" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><path d="M50 3 64 17 83 17 83 36 97 50 83 64 83 83 64 83 50 97 36 83 17 83 17 64 3 50 17 36 17 17 36 17Z" fill="#fffdf5" stroke="#bd963e" stroke-width="3" stroke-linejoin="round"/><path d="M50 13 62 25 75 25 75 38 87 50 75 62 75 75 62 75 50 87 38 75 25 75 25 62 13 50 25 38 25 25 38 25Z" fill="none" stroke="#bd963e" stroke-width="1.4"/><text x="50" y="48" text-anchor="middle" fill="#075e65" font-family="Times New Roman,serif" font-size="28" lang="ar">حلال</text><text x="50" y="70" text-anchor="middle" fill="#075e65" font-family="Arial,sans-serif" font-size="11" font-weight="700">HALAL</text></svg>';
    return '<button type="button" class="cafe-category storefront-tile storefront-special-banner" data-cafe-section="special" aria-controls="products" aria-pressed="false">'+
-    '<span class="special-banner-copy"><strong>'+title+'</strong>'+(labels[0]?'<small>'+esc(labels[0])+'</small>':'')+
-    '<span class="special-banner-cta">'+esc(labels[4])+svg('m9 6 6 6-6 6')+'</span></span>'+
-    '<span class="special-banner-food" aria-hidden="true"><img src="logo/assets/menu/borscht.png" width="1536" height="1404" alt="" decoding="async"></span>'+
+    '<span class="special-banner-copy"><strong>'+heading+'</strong>'+(localized?'<small>'+esc(localized[2])+'</small>':'')+
+    '<span class="special-banner-cta">'+esc(localized?.[6]||t('Смотреть меню'))+svg('m9 6 6 6-6 6')+'</span></span>'+
+    '<span class="special-banner-food" aria-hidden="true">'+photos+halalBadge+'</span>'+
     steps+'</button>';
   }
   const stackedPhoto=id==='breakfast'||id==='combo';
