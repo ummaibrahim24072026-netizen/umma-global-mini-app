@@ -7,7 +7,7 @@
 <link rel="manifest" href="umma-menu.webmanifest"><link rel="icon" href="logo/assets/umma-logo.png">
 <link rel="apple-touch-icon" sizes="180x180" href="logo/assets/umma-apple-touch-icon.png">
 <script src="js/cafe/menu-install.js?v=2"></script>
-<script src="js/cafe/public-menu-i18n.js?v=fresh-batch-1"></script>
+<script src="js/cafe/public-menu-i18n.js?v=egg-portion-1"></script>
 <link rel="stylesheet" href="css/voice-order.css?v=palette-1"><link rel="stylesheet" href="css/brand.css?v=palette-2"><link rel="stylesheet" href="css/cafe-cards.css?v=2">
 <style>
 :root{font-family:Inter,system-ui,-apple-system,sans-serif;--gold:#c4a356;--umma-surface:linear-gradient(155deg,#fff 40%,var(--umma-brand-pale));--umma-shadow-card:0 8px 28px #163d3e0b;--umma-action:var(--umma-brand-primary);color:var(--umma-brand-ink);background:var(--umma-brand-canvas)}
@@ -1556,6 +1556,7 @@ function receiptPhoto(item,order){
   return (typeof saved==='string'&&safeImage({image_url:saved}))||catalogReceiptPhoto(item);
 }
 function weight(p){
+ if(p.sku==='UMMA-CAFE-FRIED-EGGS')return t('3 яйца');
  if(p.sku?.startsWith('UMMA-CAFE-BAKLAVA-'))return t('1 шт.');
  if(p.sku?.startsWith('UMMA-CAFE-DESSERT-'))return t('1 порция');
  if(!p.weight_value)return '';

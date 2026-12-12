@@ -3,6 +3,7 @@
 "use strict";
 const languages={"ru": ["Русский", "ru-RU"], "en": ["English", "en-GB"], "vi": ["Tiếng Việt", "vi-VN"], "ko": ["한국어", "ko-KR"], "zh": ["简体中文", "zh-CN"], "de": ["Deutsch", "de-DE"], "fr": ["Français", "fr-FR"], "th": ["ไทย", "th-TH"], "ms": ["Bahasa Melayu", "ms-MY"], "id": ["Bahasa Indonesia", "id-ID"], "ar": ["العربية", "ar"], "pt": ["Português", "pt-PT"]};
 const copy={
+"3 яйца":{"en":"3 eggs","vi":"3 quả trứng","ko":"달걀 3개","zh":"3个鸡蛋","de":"3 Eier","fr":"3 œufs","th":"ไข่ 3 ฟอง","ms":"3 biji telur","id":"3 butir telur","ar":"٣ بيضات","pt":"3 ovos"},
 "Только что приготовили":{"en":"Freshly prepared","vi":"Vừa chế biến xong","ko":"방금 만들었어요","zh":"刚刚做好","de":"Frisch zubereitet","fr":"Tout juste préparé","th":"เพิ่งทำเสร็จ","ms":"Baru disediakan","id":"Baru saja dibuat","ar":"طازج من المطبخ","pt":"Acabado de preparar"},
 "Заказать":{"en":"Order","vi":"Đặt món","ko":"주문하기","zh":"点餐","de":"Bestellen","fr":"Commander","th":"สั่งอาหาร","ms":"Pesan","id":"Pesan","ar":"اطلب","pt":"Pedir"},
 "Заказать: {dish}":{"en":"Order {dish}","vi":"Đặt món: {dish}","ko":"{dish} 주문하기","zh":"点餐：{dish}","de":"{dish} bestellen","fr":"Commander {dish}","th":"สั่ง {dish}","ms":"Pesan {dish}","id":"Pesan {dish}","ar":"اطلب {dish}","pt":"Pedir {dish}"},
