@@ -122,12 +122,12 @@
       const disabled = hasStock(option) ? '' : ' disabled';
       const selected = selection.choices[group.id] === option.id;
       const surcharge = Number(option.surchargeVnd || 0);
-      const caption = escape(label(option, view) + (surcharge ? ' +' + money(surcharge) : ''));
+      const caption = escape((option.caption ?? label(option, view)) + (surcharge ? ' +' + money(surcharge) : ''));
       if (!view.customer) {
         return '<option value="' + id + '"' + disabled + (selected ? ' selected' : '') + '>' + caption + '</option>';
       }
       return '<label class="storefront-combo-choice"><input type="radio" name="combo-' + radioScope + '-' + groupId +
-        '" data-combo-choice="' + groupId + '" value="' + id + '"' + disabled + (selected ? ' checked' : '') + '>' +
+        '" data-combo-choice="' + groupId + '" value="' + id + '"' + (group.required ? ' required' : '') + disabled + (selected ? ' checked' : '') + '>' +
         optionPhoto(option, view) + '<span>' + caption + '</span></label>';
     }).join('');
     return view.customer
@@ -267,5 +267,5 @@
     return ()=>draft;
   }
 
-  window.ummaCafeCombo = {defaults, menuConfiguration, restoreSelection, quote, lineKey, label, summary, mount, eggLineKey, eggServing, mountEggExtras};
+  window.ummaCafeCombo = {defaults, menuConfiguration, restoreSelection, quote, lineKey, label, summary, mount, groupControl, extraControl, extrasPanel, eggLineKey, eggServing, mountEggExtras};
 })();
