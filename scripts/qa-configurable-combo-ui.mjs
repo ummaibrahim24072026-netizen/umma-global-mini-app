@@ -55,6 +55,7 @@ let catalogAttempts = 0, retryCatalog;
 const dom = new JSDOM(read('menu/index.html'),{url:'https://qa.invalid/menu/',runScripts:'dangerously',pretendToBeVisual:true,
  beforeParse(window){
   window.AbortSignal=AbortSignal;
+  window.ummaMenuAudience={start(){}};
   const setTimeout=window.setTimeout.bind(window);
   window.setTimeout=(callback,delay,...args)=>{
    if(callback.name===''&&delay===5000&&catalogAttempts===1){
