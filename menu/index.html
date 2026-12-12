@@ -1256,6 +1256,7 @@ try{
  }
 }catch{}
 const locationId='e22788bd-4734-4b3a-911e-ba103d52617a';
+const hiddenCustomerSkus=new Set(['UMMA-CAFE-BREAKFAST-SYRNIKI','UMMA-CAFE-PLOV-HALF']);
 const storefrontSections=[
  ['combo','Комбо'],
  ['breakfast','Завтраки'],
@@ -1695,7 +1696,14 @@ function catalogStockRows(catalog){
   stockChecksPaused:catalog.stockChecksPaused===true||product.stockChecksPaused===true
  }));
 }
-function expandBatches(rows,metadata=new Map()){const expanded=rows.flatMap(p=>{let base={...metadata.get(p.id),...p};if(base.comboConfiguration&&configurable){
+function expandBatches(rows,metadata=new Map()){
+ const hiddenIds=new Set([...metadata.values(),...rows].filter(p=>hiddenCustomerSkus.has(p.sku)).map(p=>p.id));
+ const cartSize=cart.size;
+ for(const id of cart.keys()){
+  if(hiddenIds.has(id.split('~')[0]))cart.delete(id);
+ }
+ if(cart.size!==cartSize)persistCart();
+ const expanded=rows.filter(p=>!hiddenIds.has(p.id)).flatMap(p=>{let base={...metadata.get(p.id),...p};if(base.comboConfiguration&&configurable){
  const standard=configurable.quote(base.comboConfiguration,configurable.defaults(base.comboConfiguration));
  base={...base,...standard,price_vnd:standard?.price_vnd??p.price_vnd,available:standard?.available??0};
  }return [base,...(p.planRevision&&p.plannedQuantity>0&&Number.isFinite(Date.parse(p.plannedReadyAt))?[{...base,id:p.id+'~'+p.planRevision,productId:p.id,isPreorder:true,stockManaged:true,available:p.plannedAvailable}]:[])];});for(const id of cart.keys()){

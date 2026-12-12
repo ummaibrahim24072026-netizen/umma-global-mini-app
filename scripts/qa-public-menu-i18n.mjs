@@ -5,7 +5,7 @@ const html=readFileSync(new URL('../menu/index.html',import.meta.url),'utf8'),la
 const products=[{id:'def936dc-6c57-4b06-ac32-cdf6a736c238',sku:'UMMA-CAFE-SHURPA',name_ru:'Шурпа с бараниной',name_en:'Lamb Shurpa Soup',name_vi:'Súp Shurpa thịt cừu',description_ru:'Наваристая шурпа с бараниной и овощами. Порция — приблизительно 650 г.',description_en:'Hearty shurpa soup with lamb and vegetables. Approx. 650 g per serving.',description_vi:'Súp shurpa đậm đà với thịt cừu và rau củ. Khẩu phần khoảng 650 g.',price_vnd:90000,weight_value:650,weight_unit:'g'}, {id:'a3',sku:'UMMA-CAFE-DESSERT-HONEY',name_ru:'Медовик',name_en:'Honey cake',name_vi:'Bánh mật ong',description_ru:'Медовый торт с прослойками крема. Одна порция.',description_en:'Honey cake layered with cream. One portion.',description_vi:'Bánh mật ong nhiều lớp kem. Một phần.',price_vnd:40000}];
 const mixedCatalog=[
  ['drink','AYRAN-500'], ['samsa-pumpkin','SAMSA-PUMPKIN'], ['salad','SALAD'],
- ['half-plov','PLOV-HALF'], ['sauce','ADJIKA'], ['samsa-chicken','SAMSA-CHICKEN'],
+ ['half-plov','PLOV-HALF'], ['syrniki','BREAKFAST-SYRNIKI'], ['sauce','ADJIKA'], ['samsa-chicken','SAMSA-CHICKEN'],
  ['plov','PLOV'], ['ugro','UGRO-NOODLE-SOUP'], ['wings','GRILLED-CHICKEN-WINGS'],
  ['other','BREAKFAST-MENEMEN']
 ].map(([id,sku])=>({id,sku:'UMMA-CAFE-'+sku,name_ru:id,price_vnd:50000}));
@@ -14,12 +14,12 @@ const dom=new JSDOM(html,{url:'https://example.com/menu/?point=partner-01',runSc
 const w=dom.window,d=w.document;await new Promise(r=>setTimeout(r,10));
 assert.equal(d.getElementById('menuLanguage').options.length,12);
 const cardOrder=()=>[...d.querySelectorAll('[data-card]')].map(card=>card.dataset.card);
-const fullOrder=[products[0].id,'ugro','plov','half-plov','wings','salad','samsa-chicken','samsa-pumpkin',products[1].id,'drink','sauce','other'];
+const fullOrder=['other',products[0].id,'ugro','plov','wings','salad','samsa-chicken','samsa-pumpkin',products[1].id,'drink','sauce'];
 assert.deepEqual([...d.querySelectorAll('#categories [data-category]')].map(button=>button.dataset.category),
- ['all','soups','mains','grill','salads','bakery','desserts','drinks','sauces']);
+ ['all','breakfast','soups','mains','grill','salads','bakery','desserts','drinks','sauces']);
 assert.deepEqual(cardOrder(),fullOrder,'the full menu follows the visible category order');
 for(const [category,expected] of [
- ['soups',[products[0].id,'ugro']], ['mains',['plov','half-plov']],
+ ['soups',[products[0].id,'ugro']], ['mains',['plov']],
  ['bakery',['samsa-chicken','samsa-pumpkin']], ['all',fullOrder]
 ]){
  d.querySelector('[data-category="'+category+'"]').click();

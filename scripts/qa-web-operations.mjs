@@ -20,6 +20,7 @@ for(const [method,service] of [['cash','dine_in'],['qr','pickup'],['qr','deliver
  let out={ok:true};if(url.endsWith('cafe-menu'))out={ok:true,products:[
   {id:'bread',name_ru:'Лепёшка',name_vi:'Bánh mì',price_vnd:25000,sku:'UMMA-CAFE-FLATBREAD'},
   {id:'pilaf',name_ru:'Плов',price_vnd:120000,sku:'UMMA-CAFE-PLOV'},
+  {id:'half-pilaf',name_ru:'Плов (½ порции)',price_vnd:60000,sku:'UMMA-CAFE-PLOV-HALF'},
   {id:'ayran500',name_ru:'Айран с зеленью',price_vnd:40000,sku:'UMMA-CAFE-AYRAN-HERBS-500',weight_value:500,weight_unit:'ml'},
   {id:'damlama',name_ru:'Дамлама с мясом',price_vnd:150000,sku:'UMMA-CAFE-DAMLAMA-MEAT'},
   {id:'ayran300',name_ru:'Айран с зеленью',price_vnd:30000,sku:'UMMA-CAFE-AYRAN-HERBS-300',weight_value:300,weight_unit:'ml'},
@@ -100,7 +101,10 @@ for(const [method,service] of [['cash','dine_in'],['qr','pickup'],['qr','deliver
   const groups=()=>[...d.querySelectorAll('.counter-catalog-group h2')].map(heading=>heading.textContent);
   const items=()=>[...d.querySelectorAll('[data-pos-product]')].map(card=>card.dataset.posProduct);
   assert.deepEqual(groups(),['Супы','Горячее','Выпечка','Напитки']);
-  assert.deepEqual(items(),['ugro','damlama','pilaf','bread','ayran300','ayran500']);
+  assert.deepEqual(items(),['ugro','damlama','pilaf','half-pilaf','bread','ayran300','ayran500']);
+  d.querySelector('[data-pos-add="half-pilaf"]').click();
+  assert.equal(d.querySelector('[data-pos-product="half-pilaf"] [data-pos-count]').textContent,'1');
+  d.querySelector('[data-pos-remove="half-pilaf"]').click();
   for(const category of d.querySelectorAll('[data-pos-category]')){
    const image=category.querySelector('img');
    const artwork='assets/menu-category-art/'+category.dataset.posCategory+'.webp';
