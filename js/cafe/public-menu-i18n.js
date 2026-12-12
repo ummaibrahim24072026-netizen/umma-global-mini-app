@@ -3,6 +3,11 @@
 "use strict";
 const languages={"ru": ["Русский", "ru-RU"], "en": ["English", "en-GB"], "vi": ["Tiếng Việt", "vi-VN"], "ko": ["한국어", "ko-KR"], "zh": ["简体中文", "zh-CN"], "de": ["Deutsch", "de-DE"], "fr": ["Français", "fr-FR"], "th": ["ไทย", "th-TH"], "ms": ["Bahasa Melayu", "ms-MY"], "id": ["Bahasa Indonesia", "id-ID"], "ar": ["العربية", "ar"], "pt": ["Português", "pt-PT"]};
 const copy={
+"Добавка к порции {number}":{"en":"Topping for serving {number}","vi":"Món ăn kèm cho phần {number}","ko":"{number}번 토핑","zh":"第 {number} 份配料","de":"Topping für Portion {number}","fr":"Garniture de la portion {number}","th":"ท็อปปิ้งสำหรับส่วนที่ {number}","ms":"Topping untuk hidangan {number}","id":"Topping untuk porsi {number}","ar":"إضافة للحصة {number}","pt":"Cobertura da porção {number}"},
+"Выберите добавку":{"en":"Choose a topping","vi":"Chọn món ăn kèm","ko":"토핑을 선택하세요","zh":"选择配料","de":"Topping auswählen","fr":"Choisir une garniture","th":"เลือกท็อปปิ้ง","ms":"Pilih topping","id":"Pilih topping","ar":"اختر إضافة","pt":"Escolha uma cobertura"},
+"Сгущёнка":{"en":"Condensed milk","vi":"Sữa đặc","ko":"연유","zh":"炼乳","de":"Kondensmilch","fr":"Lait concentré sucré","th":"นมข้น","ms":"Susu pekat","id":"Susu kental manis","ar":"حليب مكثف","pt":"Leite condensado"},
+"Мёд":{"en":"Honey","vi":"Mật ong","ko":"꿀","zh":"蜂蜜","de":"Honig","fr":"Miel","th":"น้ำผึ้ง","ms":"Madu","id":"Madu","ar":"عسل","pt":"Mel"},
+"Сметана":{"en":"Sour cream","vi":"Kem chua","ko":"사워크림","zh":"酸奶油","de":"Sauerrahm","fr":"Crème aigre","th":"ซาวร์ครีม","ms":"Krim masam","id":"Krim asam","ar":"قشدة حامضة","pt":"Natas azedas"},
 "3 яйца":{"en":"3 eggs","vi":"3 quả trứng","ko":"달걀 3개","zh":"3个鸡蛋","de":"3 Eier","fr":"3 œufs","th":"ไข่ 3 ฟอง","ms":"3 biji telur","id":"3 butir telur","ar":"٣ بيضات","pt":"3 ovos"},
 "Только что приготовили":{"en":"Freshly prepared","vi":"Vừa chế biến xong","ko":"방금 만들었어요","zh":"刚刚做好","de":"Frisch zubereitet","fr":"Tout juste préparé","th":"เพิ่งทำเสร็จ","ms":"Baru disediakan","id":"Baru saja dibuat","ar":"طازج من المطبخ","pt":"Acabado de preparar"},
 "Заказать":{"en":"Order","vi":"Đặt món","ko":"주문하기","zh":"点餐","de":"Bestellen","fr":"Commander","th":"สั่งอาหาร","ms":"Pesan","id":"Pesan","ar":"اطلب","pt":"Pedir"},
