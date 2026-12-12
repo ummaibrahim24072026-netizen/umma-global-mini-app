@@ -14,7 +14,7 @@ BEGIN
     'umma_private.cafe_snapshot_pancake_toppings()'::regprocedure
   ] LOOP
     source := pg_get_functiondef(routine);
-    IF strpos(source, breakfast_dishes) > 0 THEN
+    IF strpos(source, 'UMMA-CAFE-BREAKFAST-SYRNIKI') > 0 THEN
       CONTINUE;
     END IF;
     IF strpos(source, pancake_only) = 0 THEN
