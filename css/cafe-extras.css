@@ -167,7 +167,8 @@
   font-size: .95rem;
 }
 
-.storefront-combo-configurator ul.storefront-combo-contents {
+.storefront-combo-configurator ul.storefront-combo-contents,
+.storefront-combo-preview ul.storefront-combo-contents {
   display: grid;
   gap: 7px;
   margin: 0;
@@ -176,6 +177,7 @@
 }
 
 .storefront-combo-configurator .storefront-combo-contents li,
+.storefront-combo-preview .storefront-combo-contents li,
 .storefront-combo-choice {
   display: flex;
   align-items: center;

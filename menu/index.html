@@ -613,7 +613,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   font-weight: 800;
   line-height: 1.1;
 }
-</style><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/public-storefront.css?v=combo-photo-scale-1"><link rel="stylesheet" href="css/cafe-extras.css?v=frameless-photos-1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"><style id="umma-special-banner-v3">
+</style><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/public-storefront.css?v=combo-photo-scale-1"><link rel="stylesheet" href="css/cafe-extras.css?v=combo-included-1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"><style id="umma-special-banner-v3">
 .public-cafe-menu #cafePage #cafeSections > .storefront-special-banner {
   grid-column: 1 / -1;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
@@ -1173,7 +1173,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 <script src="js/vendor/qrcode-generator.js?v=1"></script>
 <script src="js/maps/delivery-zone.js"></script><script src="js/maps/umma-maps.js?v=5"></script><script src="js/vendor/libphonenumber-1.13.17.min.js"></script><script src="js/cafe/delivery-phone.js?v=1"></script><script src="js/cafe/public-menu-delivery.js?v=13"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script><script src="js/cafe/public-menu-nearby.js?v=6"></script><script src="js/cafe/data-epoch.js?v=2"></script><script src="js/cafe/order-alerts.js?v=messages-hub-1"></script><script src="js/cafe/order-inbox.js?v=direct-messages-1"></script><script src="js/cafe/public-menu-extras.js?v=combo-configurator-1"></script>
 <script src="js/cafe/product-photo.js?v=samsa-variants-1"></script>
-<script src="js/cafe/combo-configurator.js?v=egg-addon-photo-1"></script>
+<script src="js/cafe/combo-configurator.js?v=combo-included-1"></script>
 <script src="js/cafe/public-storefront.js?v=readable-catalog-1"></script>
 <script src="js/cafe/public-menu-avatar.js?v=4"></script>
 <script src="js/cafe/public-menu-profile-name.js?v=3"></script>
@@ -2067,14 +2067,22 @@ function comboContents(p){
  });
  return lines.length?'<ul class="storefront-combo-contents">'+lines.join('')+'</ul>':'';
 }
+function comboIncluded(p, selection){
+ const config=p.comboConfiguration;
+ const included=[...config.fixed,...config.groups.map(group=>group.options.find(option=>option.id===selection.choices[group.id])).filter(Boolean)];
+ return configurable.includedContents(included,comboView());
+}
 function comboCard(p){
  const image=safeImage(p), title=name(p), id=esc(p.id);
  const header='<article class="storefront-family-set storefront-combo-card" data-card="'+id+'">'+
   (image?'<img class="storefront-combo-photo" src="'+esc(image)+'" alt="" loading="lazy" decoding="async">':'');
  const price='<div class="storefront-combo-price"><strong>'+dishPrice(p)+'</strong>'+comboSaving(p)+'</div>';
  if(p.comboConfiguration&&configurable){
-  return header+'<details class="storefront-combo-inline" name="storefront-combos" data-inline-combo="'+id+'"'+
-    (p.id===inlineComboId?' open':'')+'><summary><strong class="storefront-combo-title">'+esc(title)+'</strong>'+
+  const showContents=p.id==='fcfba633-4e86-43ce-b6a4-1e885a809152';
+  const contents=showContents?'<h3>'+esc(title)+'</h3><div class="storefront-combo-preview">'+
+    comboIncluded(p,configurable.restoreSelection(p.comboConfiguration,inlineComboSelections.get(p.id)))+'</div>':'';
+  return header+contents+'<details class="storefront-combo-inline" name="storefront-combos" data-inline-combo="'+id+'"'+
+    (p.id===inlineComboId?' open':'')+'><summary><strong class="storefront-combo-title">'+esc(showContents?t('Выбрать комбо'):title)+'</strong>'+
     price+'</summary><div class="storefront-combo-configurator"></div></details></article>';
  }
  return header+'<h3>'+esc(title)+'</h3>'+comboContents(p)+
@@ -2096,6 +2104,7 @@ function mountInlineCombos(combos){
  for(const card of $('products').querySelectorAll('[data-inline-combo]')){
   const product=byId.get(card.dataset.inlineCombo);
   const container=card.querySelector('.storefront-combo-configurator');
+  const preview=card.closest('.storefront-combo-card').querySelector('.storefront-combo-preview');
   const open=()=>{
    inlineComboId=product.id;
    if(container.firstChild)return;
@@ -2103,9 +2112,10 @@ function mountInlineCombos(combos){
    const config=configurable.menuConfiguration(product.comboConfiguration,previous);
    const selection=configurable.restoreSelection(config,previous);
    configurable.mount(container,config,selection,{
-    ...comboView('Оформить'),inline:true,extrasOpen:inlineComboExtrasOpen.get(product.id),
+    ...comboView('Оформить'),inline:true,showIncluded:!preview,extrasOpen:inlineComboExtrasOpen.get(product.id),
     onSelection:(draft, quote)=>{
      inlineComboSelections.set(product.id,draft);
+     if(preview)preview.innerHTML=comboIncluded(product,draft);
      const price=card.querySelector('.storefront-combo-price');
      price.querySelector('.storefront-combo-saving')?.remove();
      if(quote)price.insertAdjacentHTML('beforeend',comboSaving(quote));

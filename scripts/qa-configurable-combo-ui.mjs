@@ -5,7 +5,7 @@ import {JSDOM} from 'jsdom';
 const read = path => readFileSync(path,'utf8');
 const tick = () => new Promise(resolve=>setTimeout(resolve,30));
 const id = '33333333-3333-4333-8333-333333333333';
-const secondComboId = '22222222-2222-4222-8222-222222222222';
+const secondComboId = 'fcfba633-4e86-43ce-b6a4-1e885a809152';
 const dishId = '44444444-4444-4444-8444-444444444444';
 const drinkId = '55555555-5555-4555-8555-555555555555';
 const thirdId = '66666666-6666-4666-8666-666666666666';
@@ -37,7 +37,19 @@ const combo = {id,sku:'UMMA-COMBO-'+id,name_ru:'COMBO №1',name_en:'COMBO №1'
    option('different-dish',dishId,'Лишнее блюдо',450,'g',60000,60000)
   ]}};
 const secondCombo = {...combo,id:secondComboId,sku:'UMMA-COMBO-'+secondComboId,
- name_ru:'COMBO №2',name_en:'COMBO №2',name_vi:'COMBO №2'};
+ name_ru:'Восточное застолье',name_en:'Eastern Feast',name_vi:'Tiệc Phương Đông',
+ comboConfiguration:{...combo.comboConfiguration,
+  fixed:[{...option('salad',breadId,'Салат Ачичук',200,'g',50000),photoUrl:'assets/salad.webp'}],
+  groups:[
+   {id:'samsa',kind:'filling',defaultId:'beef',options:[
+    {...option('beef',dishId,'Самса с говядиной',120,'g',70000),photoUrl:'assets/samsa.webp'}
+   ]},
+   {...combo.comboConfiguration.groups[0],options:[
+    {...option('regular',drinkId,'Чёрный чай с лимоном',900,'ml',50000),photoUrl:'assets/black-tea.webp'},
+    {...option('large',thirdId,'Зелёный чай',900,'ml',50000),photoUrl:'assets/green-tea.webp'}
+   ]}
+  ]
+ }};
 const calls = [];
 const dom = new JSDOM(read('menu/index.html'),{url:'https://qa.invalid/menu/',runScripts:'dangerously',pretendToBeVisual:true,
  beforeParse(window){
@@ -93,10 +105,19 @@ try {
  extraDrink.parentElement.querySelector('[data-combo-step="-1"]').click();
 
  const second=d.querySelector('[data-inline-combo="'+secondComboId+'"]');
+ const preview=second.closest('article').querySelector('.storefront-combo-preview');
+ assert.equal(second.open,false);
+ assert.deepEqual([...preview.querySelectorAll('li')].map(row=>row.textContent),[
+  'Салат Ачичук · 200 г','Самса с говядиной · 120 г','Чёрный чай с лимоном · 900 мл'
+ ]);
+ assert.equal(preview.querySelectorAll('img').length,3);
  second.open=true;
  await tick();
  assert.equal(card.querySelector('details').open,false);
  click('[data-inline-combo="'+secondComboId+'"] [data-combo-choice="drink"][value="large"]');
+ assert.match(preview.textContent,/Зелёный чай · 900 мл/);
+ assert.ok(preview.querySelector('li:last-child img').src.endsWith('/assets/green-tea.webp'));
+ assert.equal(second.querySelector('.storefront-combo-included'),null);
  assert.equal(card.querySelector('[data-combo-choice="drink"]:checked').value,'regular');
  card.querySelector('details').open=true;
  await tick();

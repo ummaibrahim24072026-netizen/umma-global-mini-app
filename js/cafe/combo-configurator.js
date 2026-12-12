@@ -113,6 +113,15 @@
       '" alt="" loading="lazy" decoding="async"></span>';
   }
 
+  function includedContents(options, view) {
+    if (!options.length) return '';
+    return '<div class="storefront-combo-included">' +
+      (view.customer ? '<h3>' + view.escape(view.t("В составе комбо")) + '</h3>' : '') +
+      '<ul class="storefront-combo-contents">' + options.map(option =>
+        '<li>' + optionPhoto(option, view) + '<span>' + view.escape(label(option, view)) + '</span></li>').join('') +
+      '</ul></div>';
+  }
+
   function groupControl(group, selection, view, radioScope) {
     const {escape, t, money} = view;
     const heading = escape((group.name_ru && view.name(group)) || t(groupLabels[group.kind]));
@@ -210,11 +219,7 @@
     const radioScope = ++nextRadioScope;
     const priceMarkup = '<div data-combo-price aria-live="polite"></div>';
     container.innerHTML = (view.customer && !view.inline ? priceMarkup : '') +
-      (config.fixed.length ? '<div class="storefront-combo-included">' +
-      (view.customer ? '<h3>' + escape(t("В составе комбо")) + '</h3>' : '') +
-      '<ul class="storefront-combo-contents">' + config.fixed.map(option =>
-        '<li>' + optionPhoto(option, view) + '<span>' + escape(label(option, view)) + '</span></li>').join('') +
-      '</ul></div>' : '') +
+      (view.showIncluded === false ? '' : includedContents(config.fixed, view)) +
       config.groups.map(group => groupControl(group, selection, view, radioScope)).join('') +
       (config.extras.length ? extrasPanel(
         config.extras.map(option => extraControl(option, selection.extras[option.id] || 0, view)).join(''),
@@ -267,5 +272,5 @@
     return ()=>draft;
   }
 
-  window.ummaCafeCombo = {defaults, menuConfiguration, restoreSelection, quote, lineKey, label, summary, mount, groupControl, extraControl, extrasPanel, eggLineKey, eggServing, mountEggExtras};
+  window.ummaCafeCombo = {defaults, menuConfiguration, restoreSelection, quote, lineKey, label, summary, mount, includedContents, groupControl, extraControl, extrasPanel, eggLineKey, eggServing, mountEggExtras};
 })();
