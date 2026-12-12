@@ -2004,7 +2004,7 @@ function renderOrderCatalog(terms,dishes){
     '<p>'+esc(t('Цену и время подтвердит кафе'))+'</p>')+
    '<button class="plain-btn" type="button" data-dish-inquiry="'+esc(title)+'">'+esc(t(scheduled||canOrder?'Другой размер или время':'Уточнить заказ'))+'</button></div></article>';
  }).join('');
- const cakes=preorderDate?[]:['Медовик','Наполеон','Красный бархат','Шоколад'].filter(cake=>!terms.length||matchesMenuSearch({name_ru:t(cake)},terms));
+ const cakes=preorderDate?[]:['Медовик','Наполеон','Красный бархат'].filter(cake=>!terms.length||matchesMenuSearch({name_ru:t(cake)},terms));
  const wholeCake=cakes.length?'<article class="storefront-order-card storefront-whole-cakes"><div><h3>'+esc(t('Торты целиком'))+'</h3><p>'+esc(t('20 порций · цену и время подтвердит кафе'))+'</p>'+
    cakes.map(cake=>'<button class="plain-btn" type="button" data-dish-inquiry="'+esc(t('Торт целиком: {cake}',{cake:t(cake)}))+'">'+esc(t(cake))+'</button>').join('')+'</div></article>':'';
  const cards=offerCards+wholeCake;
