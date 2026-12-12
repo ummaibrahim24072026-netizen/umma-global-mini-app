@@ -1173,7 +1173,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 <script src="js/cafe/public-menu-avatar.js?v=4"></script>
 <script src="js/cafe/public-menu-profile-name.js?v=3"></script>
 <!-- Voice ordering is temporarily disabled. Load js/cafe/voice-order.js?v=4 to enable it. -->
-<script src="js/cafe/menu-audience.js?v=1"></script>
+<script src="js/cafe/menu-audience.js?v=2"></script>
 <link rel="stylesheet" href="css/cafe-assortment.css?v=7">
 <script src="js/cafe/assortment-copy.js?v=4"></script><script src="js/cafe/assortment-customer.js?v=6"></script>
 <script>
@@ -1802,6 +1802,9 @@ function extraEggVariant(product){
 }
 let dishScrollY=0, readComboSelection, eggChoice, returnToComboCart=false;
 function showDish(p, focusSelector, replacedProductId=null, currentSelection=null){
+  if (!$('dishDetails').open || $('dishDetails').dataset.productId!==p.id) {
+    window.ummaMenuAudience?.interest('dish',p.productId||p.id);
+  }
   const custom=p.comboConfiguration&&configurable;
   const hasTopping=configurable&&breakfastToppingDishes.has(p.sku)&&!p.catalog_preview&&stockLeft(p)>0;
   const extraEgg=stockLeft(p)>0&&extraEggVariant(p);
@@ -1923,6 +1926,7 @@ function saveComboSelection(product,selection,price,replacedProductId,configurat
  products=products.filter(p=>p.id!==id&&p.id!==oldId);
  products.push(row);
  cart.set(id,quantity);
+ if(!oldId)window.ummaMenuAudience?.interest('cart',productId);
  renderProducts();
  renderCart();
  return true;
@@ -2110,6 +2114,7 @@ function mountInlineCombos(combos){
    if(!card.isConnected)return;
    if(card.open){
     if(inlineComboId===product.id&&container.firstChild)return;
+    window.ummaMenuAudience?.interest('dish',product.id);
     for(const other of $('products').querySelectorAll('[data-inline-combo][open]'))if(other!==card)other.open=false;
     open();
    }else if(inlineComboId===product.id)inlineComboId=null;
@@ -2288,6 +2293,7 @@ if(toppingDish){
  while(choices.length<next)choices.push(Object.hasOwn(breakfastToppingOptions,topping)?topping:'');
  persistBreakfastToppings(toppingDish);
 }
+if(next>qty(id))window.ummaMenuAudience?.interest('cart',p.productId||p.variantOf||p.id);
 if(next)cart.set(id,next);else{cart.delete(id);comboDrafts.delete(id);}const article=document.querySelector('[data-card="'+id+'"]');const row=menuDishes().find(({dish,batch})=>dish===p||batch===p);
 if(cafeSection==='custom'||p.comboComponents&&article)renderProducts();
 else if(row){
@@ -2353,6 +2359,7 @@ $('categories').addEventListener('click',event=>{
  const filter=event.target.closest('button[data-category]');
  if(!filter||filter.dataset.category===category)return;
  category=filter.dataset.category;
+ if(category!=='all')window.ummaMenuAudience?.interest('category',category);
  $('categories').querySelectorAll('button[data-category]').forEach(button=>{
   button.setAttribute('aria-pressed',String(button===filter));
  });
@@ -3181,6 +3188,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)renderFres
 const marketStorefront=window.ummaPublicStorefront?.create({
  endpoint:API+'cafe-web-storefront', t, name, description, money, num, photo:safeImage,
  onSwitch(active){
+  window.ummaMenuAudience?.interest('app',active?'market':'cafe');
   $('products').hidden=active;
   $('categories').hidden=active;
   $('cafeSections').hidden=active||!$('cafeSections').children.length;
@@ -3275,7 +3283,10 @@ $('products').addEventListener('click',event=>{
  const lines=familySetLines(recipe);
  if(!canAddFamilySet(lines))return;
  dismissCartFeedback();
- for(const {dish,quantity} of lines)cart.set(dish.id,qty(dish.id)+quantity);
+ for(const {dish,quantity} of lines){
+  cart.set(dish.id,qty(dish.id)+quantity);
+  window.ummaMenuAudience?.interest('cart',dish.id);
+ }
  renderProducts();
  renderCart();
  $('openCart').focus({preventScroll:true});
@@ -3301,6 +3312,7 @@ $('cafePage').addEventListener('click',event=>{
  if(!button)return;
  const id=button.dataset.cafeSection;
  cafeSection=cafeSection===id?'all':id;
+ if(cafeSection!=='all')window.ummaMenuAudience?.interest('menu',cafeSection);
  preorderDate='';
  category='all';
  query='';
@@ -3326,6 +3338,7 @@ window.ummaMenuVoice=window.UmmaVoiceOrder?.create({
 });
 window.ummaMenuAudience?.start(source);
 marketStorefront?.start();
+window.ummaMenuAudience?.interest('app',marketStorefront?.active?'market':'cafe');
 syncMenuHeaderHeight();
 if (location.hash === '#orders') $('receiptButton').click();
 load();

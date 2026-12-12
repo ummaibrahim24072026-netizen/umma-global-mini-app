@@ -119,6 +119,7 @@
     if (!button) return;
     menuCategory = button.dataset.menuCategory;
     renderProducts();
+    if (menuCategory !== 'all') window.ummaMenuAudience?.interest('category',menuCategory);
     const categoryBar=byId("cafeMenuCategories");
     const page=byId("cafePage");
     if(categoryBar&&page){
@@ -533,6 +534,11 @@
       : field.validationMessage || "Проверьте данные заказа.";
     showCheckoutError(message, field);
   }, true);
+  byId("cafeProducts")?.addEventListener("toggle", event => {
+    if (event.target.matches(".cafe-product-description[open]")) {
+      window.ummaMenuAudience?.interest('dish',event.target.closest("[data-product-card]").dataset.productCard);
+    }
+  }, true);
   byId("cafeCheckoutBack")?.addEventListener("click", closeCheckout);
   byId("cafeEmptyOrderBack")?.addEventListener("click", closeCheckout);
   byId("cafeResultMenu")?.addEventListener("click", closeCheckout);
@@ -576,7 +582,10 @@
     const current = cart.get(product.id);
     const quantity = (current?.quantity || 0) + delta;
     if (quantity <= 0) cart.delete(product.id);
-    else if (quantity <= 99 && quantity <= Number(product.stockAvailable)) cart.set(product.id, { product, quantity, price_vnd: Number(product.price_vnd) });
+    else if (quantity <= 99 && quantity <= Number(product.stockAvailable)) {
+      cart.set(product.id, { product, quantity, price_vnd: Number(product.price_vnd) });
+      if (delta > 0) window.ummaMenuAudience?.interest('cart',product.id);
+    }
     else if (quantity > Number(product.stockAvailable) && typeof showToast === "function") showToast("Доступный остаток: " + Math.max(0, Number(product.stockAvailable)));
     else if (typeof showToast === "function") showToast("Максимум 99 единиц одного блюда");
     renderCart();

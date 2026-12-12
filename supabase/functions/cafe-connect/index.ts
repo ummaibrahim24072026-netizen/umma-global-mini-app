@@ -78,7 +78,7 @@ Deno.serve(async(req:Request)=>{
   }
   const raw=await req.text();if(raw.length>avatarLimit)return reply({ok:false},413);const b=JSON.parse(raw);
   if(raw.length>14000&&b.action!=='avatar')return reply({ok:false},413);
-  if(!['join','list','read','preferences','avatar','send','staffList','staffInbox','staffInboxDetails','staffInboxUpdate','staffInboxHistory','staffThread','staffRead','staffReply','staffCampaign','staffCampaignAudience','staffAudience','visit','dispatch','news','mediaGet','staffMediaGet','voice','staffVoice'].includes(b.action))return reply({ok:false},400);
+  if(!['join','list','read','preferences','avatar','send','staffList','staffInbox','staffInboxDetails','staffInboxUpdate','staffInboxHistory','staffThread','staffRead','staffReply','staffCampaign','staffCampaignAudience','staffAudience','staffAppAnalytics','visit','dispatch','news','mediaGet','staffMediaGet','voice','staffVoice'].includes(b.action))return reply({ok:false},400);
 
   if(b.action==='news')return reply(await rpc('cafe_connect',{p_action:'news'}));
   if(b.action==='dispatch'){
@@ -122,6 +122,11 @@ Deno.serve(async(req:Request)=>{
   if(b.action==='visit'){
    if(typeof b.point!=='string'||!/^[a-zA-Z0-9_-]{0,80}$/.test(b.point)||typeof b.installed!=='boolean')return reply({ok:false},400);
    if(('orderId'in b||'requestKey'in b)&&(!uuid(b.orderId)||!uuid(b.requestKey)))return reply({ok:false},400);
+   if('interest'in b){
+    const {kind,target}=b.interest??{};
+    if(!['dish','cart','category','menu','app'].includes(kind)||typeof target!=='string'||!/^[a-z0-9_-]{1,60}$/.test(target)||'orderId'in b)return reply({ok:false},400);
+    return reply(await rpc('cafe_menu_interest',{p_hash:hash,p_point:b.point,p_installed:b.installed,p_kind:kind,p_target:target}));
+   }
    return reply(await rpc('cafe_menu_visit',{p_hash:hash,p_point:b.point,p_installed:b.installed,p_order_id:b.orderId??null,p_request_key:b.requestKey??null}));
   }
   if(['staffInbox','staffInboxDetails','staffInboxUpdate','staffInboxHistory'].includes(b.action)){
@@ -159,6 +164,10 @@ Deno.serve(async(req:Request)=>{
     }catch{console.warn('Could not load inbox avatars from storage');}
    }
    return reply(result);
+  }
+  if(b.action==='staffAppAnalytics'){
+   if(![1,7,30].includes(b.days))return reply({ok:false},400);
+   return reply(await rpc('cafe_app_analytics',{p_actor:actor,p_days:b.days}));
   }
   if(b.action==='staffAudience'){
    if(!['all','new','returning','regular','viewed','push'].includes(b.segment)||!Number.isInteger(b.offset)||b.offset<0||b.offset>100000)return reply({ok:false},400);

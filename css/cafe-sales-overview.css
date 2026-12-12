@@ -100,3 +100,21 @@
 .work-daily-cash-form label { margin: 0; }
 .work-daily-cash-form input { width: 100%; min-height: 44px; }
 .work-daily-cash-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.work-app-analytics { margin-bottom: 16px; }
+.work-app-analytics .work-sales-orders { margin: 12px 0; }
+.work-app-analytics .work-sales-orders dd { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.work-app-analytics summary { cursor: pointer; font-weight: 700; }
+.work-app-analytics-table { overflow-x: auto; }
+.work-app-analytics table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.work-app-analytics th, .work-app-analytics td {
+  padding: 7px 8px;
+  text-align: right;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--umma-brand-border, #d4eeed);
+}
+.work-app-analytics th:first-child { text-align: left; }
+.work-app-analytics-interests { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px; }
+.work-app-analytics-interests h4 { margin: 0 0 6px; }
+.work-app-analytics-interests ol, .work-app-analytics-visitors ul { margin: 4px 0; padding-inline-start: 24px; }
+.work-app-analytics-visitors details { padding: 8px 0; border-bottom: 1px solid var(--umma-brand-border, #d4eeed); }

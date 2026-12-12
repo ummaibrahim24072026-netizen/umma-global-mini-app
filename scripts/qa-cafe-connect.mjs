@@ -102,6 +102,71 @@ const installedCampaign={...campaign,requestKey:randomUUID(),installedOnly:true}
 assert.equal((await rpc('staffCampaign','',1,installedCampaign)).recipients,1);
 assert.equal((await rpc('staffCampaign','',1,installedCampaign)).recipients,1);
 assert.equal((await audience('push')).matched,1);
+// Reporting deduplicates devices and interests, classifies by local day and protects the owner's report.
+await db.exec('create table public.products(id uuid primary key,name_ru text,name_en text,name_vi text)');
+await db.exec(source('supabase/migrations/20261212113801_cafe_app_analytics.sql'));
+const dishId=randomUUID(), activeVisitor='d'.repeat(64), freshVisitor='e'.repeat(64);
+await db.query("insert into public.products(id,name_ru) values ($1,'Шурпа')",[dishId]);
+await visit(activeVisitor,'shop-1');
+await db.query(`update umma_private.cafe_menu_visits v
+ set started_at=now()-interval '2 days', last_seen_at=now()-interval '2 days'
+ from umma_private.cafe_menu_visitors g where v.visitor_id=g.id and g.token_hash=$1`,[activeVisitor]);
+await db.query(`insert into umma_private.cafe_menu_visits(visitor_id,point,started_at,last_seen_at)
+ select id,'shop-2',now()-interval '1 day',now()-interval '1 day'
+ from umma_private.cafe_menu_visitors where token_hash=$1`,[activeVisitor]);
+const analytics=async(actor=1,days=7)=>(await db.query(
+ 'select cafe_app_analytics($1,$2) result',[actor,days])).rows[0].result;
+const baseline=await analytics();
+const interest=(hash,point,kind,target)=>db.query('select cafe_menu_interest($1,$2,false,$3,$4)',[hash,point,kind,target]);
+await interest(activeVisitor,'shop-1','dish',dishId);
+await interest(activeVisitor,'shop-1','dish',dishId);
+await interest(activeVisitor,'shop-2','cart',dishId);
+await interest(freshVisitor,'','category','soups');
+const analyticsReport=await analytics();
+assert.equal(analyticsReport.daily.length,7);
+assert.equal(analyticsReport.daily[0].total-baseline.daily[0].total,2);
+assert.equal(analyticsReport.daily[0].new-baseline.daily[0].new,1);
+assert.equal(analyticsReport.daily[0].returning-baseline.daily[0].returning,1);
+assert.equal(analyticsReport.daily[0].regular-baseline.daily[0].regular,1);
+assert.equal(analyticsReport.daily[0].new+analyticsReport.daily[0].returning,analyticsReport.daily[0].total);
+assert.equal(analyticsReport.interests.find(item=>item.kind==='dish').visitors,1);
+assert.equal(analyticsReport.interests.find(item=>item.kind==='dish').label,'Шурпа');
+assert.equal(analyticsReport.activity.find(person=>person.days_active===3).events.length,2);
+assert.equal((await analytics(1,1)).daily.length,1);
+await assert.rejects(analytics(2),/Access denied/);
+await assert.rejects(analytics(3),/Access denied/);
+{
+ const app=new JSDOM(source('staff.html'),{url:'https://qa.invalid/staff.html',runScripts:'outside-only',pretendToBeVisual:true});
+ const w=app.window;
+ const panel=w.document.getElementById('webAppAnalytics');
+ w.AbortSignal=AbortSignal;
+ w.ummaStaffAuth={credential:()=> 'web:test'};
+ const requests=[];
+ w.fetch=async(url,init)=>{
+  requests.push(JSON.parse(init.body));
+  return new Response(JSON.stringify(analyticsReport));
+ };
+ w.eval(source('js/cafe/app-analytics.js'));
+ const ready=role=>w.document.dispatchEvent(new w.CustomEvent('umma:staff-ready',{detail:{user:{role}}}));
+ const open=()=>w.document.dispatchEvent(new w.CustomEvent('umma:staff-tab',{detail:'overview'}));
+ ready('employee');
+ open();
+ assert.equal(panel.hidden,true);
+ assert.equal(requests.length,0);
+ ready('super_admin');
+ open();
+ await new Promise(resolve=>setTimeout(resolve,10));
+ assert.equal(panel.hidden,false);
+ assert.deepEqual(requests,[{action:'staffAppAnalytics',initData:'web:test',days:7}]);
+ assert.equal(panel.querySelector('[data-audience-today="total"]').textContent,String(analyticsReport.daily[0].total));
+ assert.equal(panel.querySelectorAll('tbody tr').length,7);
+ assert.match(panel.querySelector('#webAppAnalyticsInterests').textContent,/Шурпа/);
+ assert.match(panel.querySelector('#webAppAnalyticsVisitors').textContent,/Гость/);
+ app.window.close();
+}
+
+assert.equal((await db.query("select has_function_privilege('anon','cafe_app_analytics(bigint,integer)','execute') allowed")).rows[0].allowed,false);
+
 // Public news only includes intentionally published all-customer campaigns.
 await db.exec(source('supabase/proposals/cafe-menu-news.sql'));
 await db.exec(source('supabase/proposals/cafe-menu-news.sql'));
@@ -1085,6 +1150,11 @@ menu.ummaMenuAudience.orderPlaced(firstOrder,firstProof);
 assert.equal(visitCalls[2].orderId,firstOrder);
 assert.ok(visitCalls.every(v=>v.token===visitCalls[0].token));
 assert.equal(menu.localStorage.getItem('umma:connect:token:v1'),null);
+menu.ummaMenuAudience.interest('dish',dishId);
+menu.ummaMenuAudience.interest('dish',dishId);
+menu.ummaMenuAudience.interest('cart',dishId);
+assert.equal(visitCalls.length,5);
+assert.deepEqual(visitCalls.slice(3).map(call=>call.interest),[{kind:'dish',target:dishId},{kind:'cart',target:dishId}]);
 menu.close();
 // The menu shows public news without a chat token, and remembers the local opt-out.
 {

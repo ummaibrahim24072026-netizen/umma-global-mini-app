@@ -94,7 +94,11 @@ function showToast(message) {
    NAVIGATION
    ===================================================== */
 
+window.ummaMenuAudience?.start('');
 function openPage(page) {
+  if (['cafe','market','b2b','islam','quran','rent'].includes(page)) {
+    window.ummaMenuAudience?.interest('app',page);
+  }
   if (!tg?.initData && (page === "cafe" || page === "orders")) {
     window.location.assign(page === "orders" ? "menu/#orders" : "menu/");
     return;
