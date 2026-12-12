@@ -608,6 +608,11 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   background: var(--umma-brand-primary);
   color: #fff;
 }
+.public-cafe-menu #cafePage .menu-tools #menuHeading[data-i18n="UMMA"] {
+  font-size: clamp(24px, 7vw, 36px);
+  font-weight: 800;
+  line-height: 1.1;
+}
 </style><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/public-storefront.css?v=combo-photo-scale-1"><link rel="stylesheet" href="css/cafe-extras.css?v=frameless-photos-1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"><style id="umma-special-banner-v3">
 .public-cafe-menu #cafePage #cafeSections > .storefront-special-banner {
   grid-column: 1 / -1;
@@ -1487,7 +1492,7 @@ function renderCafeSections(){
  $('cafeFamilyInquiry').hidden=!active.some(([id])=>id==='family');
 
  if(insideCafe){
-  const heading={family:'Для семьи',custom:'Домашняя кухня'}[cafeSection]||active.find(([id])=>id===cafeSection)?.[1]||'Меню';
+  const heading={combo:'UMMA',family:'Для семьи',custom:'Домашняя кухня'}[cafeSection]||active.find(([id])=>id===cafeSection)?.[1]||'Меню';
   if(cafeSection==='special'){
    delete $('menuHeading').dataset.i18n;
    $('menuHeading').textContent=specialSectionTitle();
@@ -1499,9 +1504,8 @@ function renderCafeSections(){
  const host=$('cafeSections');
  const mealSections=['breakfast','lunch','dinner'];
  const visible=active.filter(([id])=>{
-  if(['family','custom','special'].includes(cafeSection))return false;
+  if(['combo','family','custom','special'].includes(cafeSection))return false;
   if(id==='special')return !inCollection;
-  if(cafeSection==='combo')return id==='combo';
   if(inCollection&&mealSections.includes(cafeSection))return mealSections.includes(id);
   return id!=='family';
  });
