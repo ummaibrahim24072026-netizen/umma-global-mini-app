@@ -51,14 +51,24 @@ const secondCombo = {...combo,id:secondComboId,sku:'UMMA-COMBO-'+secondComboId,
   ]
  }};
 const calls = [];
+let catalogAttempts = 0, retryCatalog;
 const dom = new JSDOM(read('menu/index.html'),{url:'https://qa.invalid/menu/',runScripts:'dangerously',pretendToBeVisual:true,
  beforeParse(window){
   window.AbortSignal=AbortSignal;
+  const setTimeout=window.setTimeout.bind(window);
+  window.setTimeout=(callback,delay,...args)=>{
+   if(callback.name===''&&delay===5000&&catalogAttempts===1){
+    retryCatalog=callback;
+    return 0;
+   }
+   return setTimeout(callback,delay,...args);
+  };
   window.localStorage.setItem('umma-menu-language','ru');
   window.HTMLDialogElement.prototype.show=window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
   window.HTMLDialogElement.prototype.close=function(){this.open=false;};
   for(const path of ['js/cafe/public-menu-i18n.js','js/cafe/public-menu-extras.js','js/cafe/product-photo.js','js/cafe/combo-configurator.js'])window.eval(read(path));
   window.fetch=async (url,request)=>{
+   if(url.endsWith('?catalog=1')&&++catalogAttempts===1)return new Response(null,{status:503});
    if(!request?.body)return new Response(JSON.stringify({ok:true,products:[dish,...drinks,combo,secondCombo]}));
    calls.push(JSON.parse(request.body));
    return new Response(JSON.stringify({ok:false,code:'COMBO_PRICE_CHANGED'}),{status:409});
@@ -68,6 +78,12 @@ const {window}=dom;
 try {
  await tick();
  const d=window.document;
+ assert.ok(d.getElementById('retry'),'catalog failure exposes a retry');
+ assert.equal(typeof retryCatalog,'function','catalog failure schedules an automatic retry');
+ retryCatalog();
+ await tick();
+ assert.equal(catalogAttempts,2);
+ assert.equal(d.getElementById('retry'),null);
  const click = selector => {
   const button=d.querySelector(selector);
   assert.ok(button,selector);

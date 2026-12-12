@@ -7,7 +7,7 @@
 <link rel="manifest" href="umma-menu.webmanifest"><link rel="icon" href="logo/assets/umma-logo.png">
 <link rel="apple-touch-icon" sizes="180x180" href="logo/assets/umma-apple-touch-icon.png">
 <script src="js/cafe/menu-install.js?v=2"></script>
-<script src="js/cafe/public-menu-i18n.js?v=pancake-toppings-1"></script>
+<script src="js/cafe/public-menu-i18n.js?v=catalog-recovery-1"></script>
 <link rel="stylesheet" href="css/voice-order.css?v=palette-1"><link rel="stylesheet" href="css/brand.css?v=palette-2"><link rel="stylesheet" href="css/cafe-cards.css?v=2">
 <style>
 :root{font-family:Inter,system-ui,-apple-system,sans-serif;--gold:#c4a356;--umma-surface:linear-gradient(155deg,#fff 40%,var(--umma-brand-pale));--umma-shadow-card:0 8px 28px #163d3e0b;--umma-action:var(--umma-brand-primary);color:var(--umma-brand-ink);background:var(--umma-brand-canvas)}
@@ -1245,6 +1245,7 @@ const assortment=window.ummaAssortmentCustomer?.mount({
 });
 let products=[],catalogPreviews=[],cart=new Map(),category='all',query='',busy=false,pending=null,lastOrder=null,receipts=new Map(),lastStatus=null,menuState='loading';
 let catalogRequest=0,loadingCatalog=false,availabilityBusy=false;
+let catalogRetryTimer,catalogRetryDelay=5000,nextAvailabilityCheck=0,availabilityRetryDelay=5000;
 let source='';
 try{
  const url=new URL(location.href);
@@ -3040,19 +3041,89 @@ function renderSuccess(){
     $('receiptHint').textContent=t('Назовите сотруднику ваш номер заказа.');
   }else $('receiptHint').textContent=receiptHint(lastOrder);
 }
-function renderLoadState(){if(menuState==='empty'&&!['family','custom','combo'].includes(cafeSection))$('products').innerHTML='<div class="message">'+t('Сейчас нет доступных блюд.')+'</div>';if(menuState==='error'){$('products').innerHTML='<div class="message"><p>'+t('Не удалось загрузить меню. Проверьте подключение к интернету.')+'</p><button class="plain-btn" type="button" id="retry">'+t('Повторить')+'</button></div>';$('retry').onclick=load;}if(menuState==='loading')$('products').innerHTML='<div class="message" role="status">'+t('Загружаем меню…')+'</div>';}
-async function load(){if(loadingCatalog||busy)return;loadingCatalog=true;catalogRequest++;menuState='loading';renderLoadState();try{const [base,rich]=await Promise.all([fetch(API+'cafe-guest-order?catalog=1',{cache:'no-store',signal:AbortSignal.timeout(20000)}).then(r=>{if(!r.ok)throw Error();return r.json();}),fetch(API+'cafe-menu',{cache:'no-store',signal:AbortSignal.timeout(20000)}).then(r=>r.ok?r.json():null).catch(()=>null)]);if(!base.ok||!Array.isArray(base.products))throw Error();if(window.ummaCafeEpoch?.apply(base.cafeResetEpoch)){resetReceipts();pending=null;cart.clear();}const metadata=new Map((rich?.products||[]).map(p=>[p.id,p]));
-catalogPreviews=(rich?.products||[]).filter(p=>p.catalog_preview&&p.price_vnd==null&&!rich?.assortment?.[locationId]?.some(a=>a.id===p.id));
-products=expandBatches(catalogRows(catalogStockRows(base).map(p=>({...p,image_url:metadata.get(p.id)?.image_url||p.image_url}))),metadata);const loc=rich?.locations?.find(l=>l.id===locationId);window.ummaPublicDelivery?.setCafe(loc);window.ummaNearbyCafe?.setLocations(rich?.locations,locationId);if(loc?.address){$('location').innerHTML='<strong>'+esc(loc.name)+'</strong><a dir="ltr" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(loc.address)+'" target="_blank" rel="noopener">'+esc(loc.address)+' ↗</a>';delete $('pickupAddress').dataset.i18n;$('pickupAddress').dir='ltr';$('pickupAddress').textContent=loc.address;}menuState=products.some(p=>visibleDish(p))?'ready':'empty';renderCategories();renderProducts();renderCart();renderLoadState();if(lastOrder)renderSuccess();if(products.some(p=>p.assortment))assortment?.enable();}catch{menuState='error';renderLoadState();}finally{loadingCatalog=false;}}
+function renderLoadState(){
+ const container=$('products');
+ if(menuState==='empty'&&!['family','custom','combo'].includes(cafeSection)){
+  container.innerHTML='<div class="message">'+t('Сейчас нет доступных блюд.')+'</div>';
+ }
+ if(menuState==='error'){
+  container.innerHTML='<div class="message"><p role="status">'+t('Меню временно недоступно.')+
+   '</p><button class="plain-btn" type="button" id="retry">'+t('Повторить')+'</button></div>';
+  $('retry').onclick=load;
+ }
+ if(menuState==='loading')container.innerHTML='<div class="message" role="status">'+t('Загружаем меню…')+'</div>';
+}
+function retryCatalog(){
+ clearTimeout(catalogRetryTimer);
+ if(document.hidden||navigator.onLine===false)return;
+ catalogRetryTimer=setTimeout(()=>{
+  if(document.hidden||navigator.onLine===false||menuState!=='error')return;
+  if(busy)retryCatalog();
+  else void load();
+ },catalogRetryDelay);
+ catalogRetryDelay=Math.min(catalogRetryDelay*2,60000);
+}
+async function fetchCatalog(timeout){
+ const response=await fetch(API+'cafe-guest-order?catalog=1',{cache:'no-store',signal:AbortSignal.timeout(timeout)});
+ if(!response.ok)throw new Error('Catalog request failed');
+ const data=await response.json();
+ if(!data?.ok||!Array.isArray(data.products))throw new Error('Invalid catalog response');
+ return data;
+}
+async function load(){
+ if(loadingCatalog||busy)return;
+ clearTimeout(catalogRetryTimer);
+ loadingCatalog=true;
+ catalogRequest++;
+ if(menuState!=='error'){
+  menuState='loading';
+  renderLoadState();
+ }
+ try{
+  const [base,rich]=await Promise.all([
+   fetchCatalog(15000),
+   fetch(API+'cafe-menu',{cache:'no-store',signal:AbortSignal.timeout(6000)})
+    .then(r=>r.ok?r.json():null).catch(()=>null)
+  ]);
+  if(window.ummaCafeEpoch?.apply(base.cafeResetEpoch)){resetReceipts();pending=null;cart.clear();}
+  const richProducts=Array.isArray(rich?.products)?rich.products:[];
+  const locations=Array.isArray(rich?.locations)?rich.locations:undefined;
+  const assortmentRows=rich?.assortment?.[locationId];
+  const activeAssortment=Array.isArray(assortmentRows)?assortmentRows:[];
+  const metadata=new Map(richProducts.map(p=>[p.id,p]));
+  catalogPreviews=richProducts.filter(p=>p.catalog_preview&&p.price_vnd==null&&!activeAssortment.some(a=>a.id===p.id));
+  products=expandBatches(catalogRows(catalogStockRows(base).map(p=>({...p,image_url:metadata.get(p.id)?.image_url||p.image_url}))),metadata);
+  const loc=locations?.find(l=>l.id===locationId);
+  window.ummaPublicDelivery?.setCafe(loc);
+  window.ummaNearbyCafe?.setLocations(locations,locationId);
+  if(loc?.address){
+   $('location').innerHTML='<strong>'+esc(loc.name)+'</strong><a dir="ltr" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(loc.address)+'" target="_blank" rel="noopener">'+esc(loc.address)+' ↗</a>';
+   delete $('pickupAddress').dataset.i18n;
+   $('pickupAddress').dir='ltr';
+   $('pickupAddress').textContent=loc.address;
+  }
+  menuState=products.some(visibleDish)?'ready':'empty';
+  catalogRetryDelay=availabilityRetryDelay=5000;
+  nextAvailabilityCheck=0;
+  renderCategories();renderProducts();renderCart();renderLoadState();
+  if(lastOrder)renderSuccess();
+  if(products.some(p=>p.assortment))assortment?.enable();
+ }catch{
+  menuState='error';
+  renderLoadState();
+  retryCatalog();
+ }finally{loadingCatalog=false;}
+}
 
 async function refreshAvailability(){
-  if(availabilityBusy||loadingCatalog||busy||document.hidden||!['ready','empty'].includes(menuState))return;
+  if(availabilityBusy||loadingCatalog||busy||document.hidden||!['ready','empty'].includes(menuState)||Date.now()<nextAvailabilityCheck)return;
   const request=catalogRequest;
   availabilityBusy=true;
   try{
-    const r=await fetch(API+'cafe-guest-order?catalog=1',{cache:'no-store',signal:AbortSignal.timeout(12000)});
-    const d=await r.json();
-    if(!r.ok||!d.ok||!Array.isArray(d.products)||busy||request!==catalogRequest)return;
+    const d=await fetchCatalog(12000);
+    availabilityRetryDelay=5000;
+    nextAvailabilityCheck=0;
+    if(busy||request!==catalogRequest)return;
     const next=expandBatches(catalogRows(catalogStockRows(d)),new Map(products.map(p=>[p.id,p])));
     const reset=window.ummaCafeEpoch?.apply(d.cafeResetEpoch);
     if(!reset&&JSON.stringify(next)===JSON.stringify(products))return;
@@ -3106,7 +3177,10 @@ async function refreshAvailability(){
       (control&&!control.disabled?control:card?.querySelector('summary'))?.focus({preventScroll:true});
     }else replacement?.focus({preventScroll:true});
     if(!pending&&shortages())status('Часть блюд уже закончилась. Измените корзину.',true);
-  }catch{}finally{availabilityBusy=false;}
+  }catch{
+    nextAvailabilityCheck=Date.now()+availabilityRetryDelay;
+    availabilityRetryDelay=Math.min(availabilityRetryDelay*2,60000);
+  }finally{availabilityBusy=false;}
 }
 // Independently reconcile the customer tracking button with the authoritative delivery state.
 // The receipt/payment refresh can fail or lag without preventing live delivery tracking.
@@ -3139,8 +3213,16 @@ async function syncDeliveryButton(){
 setInterval(()=>void syncDeliveryButton(),3000);
 document.addEventListener('umma:fulfillment-realtime',()=>void syncDeliveryButton());
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void syncDeliveryButton();});
-setInterval(()=>void refreshAvailability(),5000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshAvailability();});
-window.addEventListener('online',()=>{if(menuState==='error')void load();else void refreshAvailability();});
+setInterval(()=>void refreshAvailability(),5000);
+function resumeCatalog(){
+ if(document.hidden)return;
+ if(menuState==='error'){
+  if(busy)retryCatalog();
+  else void load();
+ }else void refreshAvailability();
+}
+document.addEventListener('visibilitychange',resumeCatalog);
+window.addEventListener('online',()=>{nextAvailabilityCheck=0;resumeCatalog();});
 
 function renderTables(){const selected=$('tableNumber').value;$('tableNumber').replaceChildren();for(const value of ['',...Array.from({length:6},(_,i)=>String(i+1))]){const option=document.createElement('option');option.value=value;option.textContent=value?t('Стол №{number}',{number:num(Number(value))}):t('У стойки выдачи');$('tableNumber').append(option);}$('tableNumber').value=selected;}
 for(const storage of [sessionStorage,localStorage]){

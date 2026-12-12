@@ -1362,8 +1362,10 @@ function showPosDish(product,oldId,onAdd){
   };
   if(eggVariant){
    const portionControls=$('posEggPortions');
-   const eggs=combo.mountEggExtras($('posEggOptions'),'Дополнительное яйцо',eggVariant.price_vnd-base.price_vnd,
-    posComboView(),null,()=>{
+   const eggs=combo.mountEggExtras($('posEggOptions'),{
+    caption:'Дополнительное яйцо',
+    surchargeVnd:eggVariant.price_vnd-base.price_vnd
+   },posComboView(),null,()=>{
      const current=latestProducts.get(productId);
      const extra=latestProducts.get(eggVariant.id);
      const free=current?.eggUnitsPerPortion?Math.max(0,eggsRemaining(current)):0;

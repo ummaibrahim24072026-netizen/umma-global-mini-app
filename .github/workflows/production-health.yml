@@ -1,0 +1,69 @@
+name: UMMA production health
+
+on:
+  schedule:
+    - cron: '4,14,24,34,44,54 * * * *'
+  workflow_dispatch:
+  page_build:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: umma-production-health
+  cancel-in-progress: false
+
+jobs:
+  startup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    env:
+      UMMA_APP_URL: https://ummaibrahim24072026-netizen.github.io/umma-global-mini-app/
+      UMMA_FUNCTIONS_URL: https://zwzojugspldexyyljwpr.supabase.co/functions/v1/
+    steps:
+      - name: Verify the deployed app, legacy link and live catalog
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          const app = new URL(process.env.UMMA_APP_URL);
+          const functions = new URL(process.env.UMMA_FUNCTIONS_URL);
+          const get = (url, options) => fetch(url, { signal: AbortSignal.timeout(15000), ...options });
+          const checks = [
+            ['home', async () => {
+              const response = await get(app);
+              assert.equal(response.status, 200);
+              assert.match(await response.text(), /id="homeDirectionsTitle"/);
+            }],
+            ['public menu', async () => {
+              const response = await get(new URL('menu/', app));
+              assert.equal(response.status, 200);
+              assert.match(await response.text(), /id="products"/);
+            }],
+            ['staff sign-in', async () => {
+              const response = await get(new URL('staff.html', app));
+              assert.equal(response.status, 200);
+              assert.match(await response.text(), /id="webLogin"/);
+            }],
+            ['legacy link', async () => {
+              const response = await get(new URL('umma-app/menu/?point=health-check', functions), { redirect: 'manual' });
+              assert.equal(response.status, 302);
+              assert.equal(response.headers.get('location'), new URL('menu/?point=health-check', app).href);
+            }],
+            ['live catalog', async () => {
+              const response = await get(new URL('cafe-guest-order?catalog=1', functions));
+              assert.equal(response.status, 200);
+              const data = await response.json();
+              assert.equal(data.ok, true);
+              assert.ok(Array.isArray(data.products));
+            }],
+          ];
+          await Promise.all(checks.map(async ([name, check]) => {
+            try {
+              await check();
+              console.log(`Passed: ${name}`);
+            } catch (error) {
+              console.error(`Failed: ${name}: ${error.message}`);
+              process.exitCode = 1;
+            }
+          }));
+          NODE
