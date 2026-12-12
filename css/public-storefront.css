@@ -843,6 +843,15 @@
   mix-blend-mode: multiply;
 }
 
+#products [data-card="fcfba633-4e86-43ce-b6a4-1e885a809152"] > .storefront-combo-photo {
+  width: min(100%, 360px);
+  height: auto;
+  aspect-ratio: 1;
+  margin-inline: auto;
+  object-fit: cover;
+  object-position: center 58%;
+}
+
 #products .storefront-combo-card h3 {
   color: var(--umma-brand-ink);
   font-size: 1.05rem;
