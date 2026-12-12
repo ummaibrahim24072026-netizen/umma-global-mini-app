@@ -1545,7 +1545,13 @@ paymentInputs.forEach(input=>input.addEventListener('change',()=>{
  renderCheckoutAmounts();
 }));
 $('deliveryCashAmount').addEventListener('input',()=>renderCheckoutAmounts());
-const safeImage=p=>window.ummaCafeProductPhoto?.(p)||'';
+function safeImage(product) {
+  const image = window.ummaCafeProductPhoto?.(product) || '';
+  if (!image || product.sku !== 'UMMA-CAFE-PLOV') return image;
+  const url = new URL(image);
+  url.searchParams.set('v', 'white-background-1');
+  return url.href;
+}
 function catalogReceiptPhoto(item){
   if(!item.name_ru)return '';
   const photos=new Set(products.filter(p=>p.name_ru===item.name_ru).map(safeImage).filter(Boolean));
