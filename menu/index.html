@@ -1167,7 +1167,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 <script src="js/vendor/qrcode-generator.js?v=1"></script>
 <script src="js/maps/delivery-zone.js"></script><script src="js/maps/umma-maps.js?v=5"></script><script src="js/vendor/libphonenumber-1.13.17.min.js"></script><script src="js/cafe/delivery-phone.js?v=1"></script><script src="js/cafe/public-menu-delivery.js?v=13"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script><script src="js/cafe/public-menu-nearby.js?v=6"></script><script src="js/cafe/data-epoch.js?v=2"></script><script src="js/cafe/order-alerts.js?v=messages-hub-1"></script><script src="js/cafe/order-inbox.js?v=direct-messages-1"></script><script src="js/cafe/public-menu-extras.js?v=combo-configurator-1"></script>
 <script src="js/cafe/product-photo.js?v=samsa-variants-1"></script>
-<script src="js/cafe/combo-configurator.js?v=breakfast-additions-1"></script>
+<script src="js/cafe/combo-configurator.js?v=egg-addon-photo-1"></script>
 <script src="js/cafe/public-storefront.js?v=readable-catalog-1"></script>
 <script src="js/cafe/public-menu-avatar.js?v=4"></script>
 <script src="js/cafe/public-menu-profile-name.js?v=3"></script>
@@ -1809,7 +1809,7 @@ function showDish(p, focusSelector, replacedProductId=null, currentSelection=nul
     (custom?'<div id="comboConfigurator" class="storefront-combo-configurator"></div>':p.comboComponents?comboDetails(p):'')+
     (hasTopping?'<div id="breakfastConfigurator" class="storefront-combo-configurator breakfast-topping"></div>'+
       '<div class="dish-detail-order">'+stockSummary(p)+'<button class="dish-detail-submit" type="button" id="addBreakfastServing">'+
-      esc(t('В корзину'))+'</button></div>':extraEgg?`<div class="storefront-combo-stepper" id="eggPortions"><span>${esc(t("Количество порций"))}</span><button type="button" data-egg-portion="-1" aria-label="−">−</button><output>1</output><button type="button" data-egg-portion="1" aria-label="+">+</button></div><div id="eggConfigurator"></div><small id="extraEggAvailability" hidden>${esc(t('Добавка сейчас недоступна'))}</small>
+      esc(t('В корзину'))+'</button></div>':extraEgg?`<div class="storefront-combo-stepper" id="eggPortions"><span>${esc(t("Количество порций"))}</span><button type="button" data-egg-portion="-1" aria-label="−">−</button><output>1</output><button type="button" data-egg-portion="1" aria-label="+">+</button></div><div id="eggConfigurator" class="storefront-combo-configurator breakfast-topping"></div><small id="extraEggAvailability" hidden>${esc(t('Добавка сейчас недоступна'))}</small>
     <div class="dish-detail-order">${stockSummary(p)}
       <button type="button" class="dish-detail-submit" id="addEggServing">${esc(t('В корзину'))}</button>
     </div>`:custom?'':'<div class="dish-detail-order">'+stockSummary(p)+
@@ -1835,8 +1835,11 @@ function showDish(p, focusSelector, replacedProductId=null, currentSelection=nul
     const portionControls=$('eggPortions');
     const canAdd=choice=>qty(choice.id)+portions<=Math.min(20,cartLimit(choice))&&(qty(choice.id)>0||cart.size<25);
     const serving=extras=>p.eggUnitsPerPortion?configurable.eggServing(p,extras):extras?extraEgg:p;
-    eggChoice=configurable.mountEggExtras($('eggConfigurator'),t('Дополнительное яйцо'),
-      extraEgg.price_vnd-p.price_vnd,comboView(),currentSelection,()=>{
+    eggChoice=configurable.mountEggExtras($('eggConfigurator'),{
+      caption:t('Дополнительное яйцо'),
+      surchargeVnd:extraEgg.price_vnd-p.price_vnd,
+      photoUrl:'logo/assets/menu/fried-egg-addon-white.webp'
+    },comboView(),currentSelection,()=>{
         const used=[...cart].reduce((total,[id,quantity])=>
           total+(products.find(row=>row.id===id)?.eggUnitsPerPortion||0)*quantity,0);
         const free=Math.max(0,p.eggStockAvailable-used);

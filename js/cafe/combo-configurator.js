@@ -177,8 +177,8 @@
       price_vnd:base.price_vnd + extras * 10000, unlisted:true};
   }
 
-  function mountEggExtras(container, caption, surchargeVnd, view, initial, availability, onChange) {
-    const option = {id:'egg-extra', caption, surchargeVnd, repeatable:true};
+  function mountEggExtras(container, {caption, surchargeVnd, photoUrl}, view, initial, availability, onChange) {
+    const option = {id:'egg-extra', caption, surchargeVnd, photoUrl, repeatable:true};
     container.innerHTML = extrasPanel(extraControl(option, initial?.count || 0, view), view, initial?.open ?? true);
     const panel = container.querySelector('details');
     const output = container.querySelector('output');
