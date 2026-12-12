@@ -2565,7 +2565,7 @@ $('cartItems').addEventListener('change',event=>{
  persistBreakfastToppings(dish);
 });
 function startCheckout(){
-  if(!checkBreakfastToppings()){
+  if(!pending&&!checkBreakfastToppings()){
     $('cartItems').querySelector('select[data-breakfast-topping]:invalid')?.reportValidity();
     return;
   }
@@ -3051,7 +3051,7 @@ try{
  if(saved?.action==='create'&&/^[a-f0-9-]{36}$/i.test(saved.requestKey)&&Array.isArray(saved.items)){
   pending=saved;
   cart=new Map(saved.items.map(p=>[p.comboSelection?.extraEggs?configurable.eggLineKey(p.productId,p.comboSelection.extraEggs):
-   p.comboSelection&&configurable?configurable.lineKey(p.productId,p.comboSelection):
+   p.comboSelection?.choices&&p.comboSelection?.extras&&configurable?configurable.lineKey(p.productId,p.comboSelection):
    p.productId+(p.planRevision?'~'+p.planRevision:''),p.quantity]));
   $('orderType').value=orderModeInputs.some(input=>input.value===saved.orderType)?saved.orderType:'pickup';
   if(saved.paymentMethod==='bank_transfer'||paymentInputs.some(input=>input.value===saved.paymentMethod)){
