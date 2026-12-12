@@ -63,6 +63,8 @@ function leaflet(){
  if(!document.getElementById('publicDeliveryMapCSS')){
   const css=document.createElement('link');
   css.id='publicDeliveryMapCSS';css.rel='stylesheet';css.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+  css.integrity='sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=';
+  css.crossOrigin='anonymous';
   document.head.append(css);
  }
  loading=new Promise((resolve,reject)=>{
@@ -70,6 +72,8 @@ function leaflet(){
   const fail=()=>{clearTimeout(timer);script.remove();reject(Error('Leaflet unavailable'));};
   const timer=setTimeout(fail,10000);
   script.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+  script.integrity='sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=';
+  script.crossOrigin='anonymous';
   script.onload=()=>{clearTimeout(timer);window.L?resolve():fail();};
   script.onerror=fail;
   document.head.append(script);
