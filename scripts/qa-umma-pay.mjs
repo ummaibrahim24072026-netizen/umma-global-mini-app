@@ -24,6 +24,14 @@ try{
    grant usage on schema umma_private to service_role;
  `);
  await db.exec(readFileSync('supabase/migrations/20261121063918_cafe_guest_transfer_receipts.sql','utf8'));
+ await db.exec(`
+   alter table cafe_orders
+     add column source_module text default 'cafe',
+     add column payment_timing text default 'now',
+     add column requires_prepayment boolean default false,
+     add column preorder_waiting boolean default false;
+ `);
+ await db.exec(readFileSync('supabase/migrations/20261213124500_umma_pay_close_table_bill.sql','utf8'));
  await db.exec("insert into locations(name,location_type) values('QA','cafe'); insert into telegram_users(telegram_id,role) values(99,'user');");
  const loc=(await db.query('select id from locations')).rows[0].id;
  const device=(await db.query("insert into umma_private.pay_devices(location_id,account,activation_hash,activation_expires) values($1,$2,'code',now()+interval '1 hour') returning id",[loc,acct])).rows[0].id;
@@ -72,6 +80,25 @@ try{
  await confirmGuest();
  assert.deepEqual((await db.query('select review_status, reviewed_by_telegram_id from cafe_transfer_proofs where order_id=$1',[guestOrder])).rows[0],
   {review_status:'confirmed',reviewed_by_telegram_id:99});
+ await db.query("insert into telegram_users(telegram_id,role) values(100,'super_admin')");
+ async function tableBill(number,status,timing){
+  return (await db.query(`insert into cafe_orders
+   (location_id,order_number,order_type,payment_method,total_vnd,subtotal_vnd,customer_name,created_via,created_by_telegram_id,status,payment_timing)
+   overriding system value values($1,$2,'dine_in','qr',120000,120000,$5,'staff',100,$3,$4)
+   returning id`,[loc,number,status,timing,'Стол №'+(number-125)])).rows[0].id;
+ }
+ const readyBill=await tableBill(126,'ready','later');
+ const advanceBill=await tableBill(127,'ready','now');
+ const cookingBill=await tableBill(128,'preparing','later');
+ assert.equal((await ingest('table-wrong-amount',126,130000)).reason,'amount_mismatch');
+ for(const number of [126,127,128])assert.equal((await ingest('table-'+number,number)).state,'confirmed');
+ assert.equal((await ingest('table-126',126)).duplicate,true);
+ const billState=async id=>(await db.query('select status,payment_status from cafe_orders where id=$1',[id])).rows[0];
+ assert.deepEqual(await billState(readyBill),{status:'completed',payment_status:'paid'});
+ assert.deepEqual(await billState(advanceBill),{status:'ready',payment_status:'paid'});
+ assert.deepEqual(await billState(cookingBill),{status:'preparing',payment_status:'paid'});
+ assert.equal(Number((await db.query("select count(*) n from cafe_order_events where order_id=$1 and to_status='completed'",[readyBill])).rows[0].n),1);
+ assert.equal(Number((await db.query('select count(*) n from cafe_payment_receipts where order_id=$1',[readyBill])).rows[0].n),1);
  await db.query('update umma_private.pay_devices set enabled=false where id=$1',[device]);await assert.rejects(ingest('disabled'),/unauthorized/);
  for(const role of ['anon','authenticated'])assert.equal((await db.query("select has_function_privilege($1,'public.umma_pay_ingest(text,text,text,text,timestamptz,integer,bigint)','execute') v",[role])).rows[0].v,false);
  console.log('PASS UMMA Pay: strict parser, pairing replay, revoked devices, exact matching, duplicate events, single receipt, private notification, amount/time/cancelled checks, restricted RPCs');
