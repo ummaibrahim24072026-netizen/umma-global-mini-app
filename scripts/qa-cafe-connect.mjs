@@ -105,6 +105,7 @@ assert.equal((await audience('push')).matched,1);
 // Reporting deduplicates devices and interests, classifies by local day and protects the owner's report.
 await db.exec('create table public.products(id uuid primary key,name_ru text,name_en text,name_vi text)');
 await db.exec(source('supabase/migrations/20261212113801_cafe_app_analytics.sql'));
+await db.exec(source('supabase/migrations/20261213030731_cafe_app_installation_analytics.sql'));
 const dishId=randomUUID(), activeVisitor='d'.repeat(64), freshVisitor='e'.repeat(64);
 await db.query("insert into public.products(id,name_ru) values ($1,'Шурпа')",[dishId]);
 await visit(activeVisitor,'shop-1');
@@ -133,6 +134,26 @@ assert.equal(analyticsReport.interests.find(item=>item.kind==='dish').visitors,1
 assert.equal(analyticsReport.interests.find(item=>item.kind==='dish').label,'Шурпа');
 assert.equal(analyticsReport.activity.find(person=>person.days_active===3).events.length,2);
 assert.equal((await analytics(1,1)).daily.length,1);
+const installationBaseline = analyticsReport.installations;
+const installOnlyVisitor = 'f'.repeat(64);
+await visit(installOnlyVisitor,'shop-1',true);
+const installationId = (await db.query(
+  'select id from umma_private.cafe_menu_visitors where token_hash=$1',[installOnlyVisitor])).rows[0].id;
+const initialInstallReport = await analytics();
+const installation = initialInstallReport.activity.find(person=>person.id===installationId);
+assert.ok(installation.installed_at);
+assert.deepEqual(installation.events,[]);
+await visit(installOnlyVisitor,'shop-2',true);
+await visit(installOnlyVisitor,'shop-1');
+const installedReport = await analytics();
+assert.equal(installedReport.installations.total,installationBaseline.total+1);
+assert.equal(installedReport.installations.period,installationBaseline.period+1);
+assert.equal(installedReport.activity.find(person=>person.id===installationId).installed_at,installation.installed_at);
+await db.query("update umma_private.cafe_menu_visitors set installed_at=now()-interval '8 days' where id=$1",[installationId]);
+assert.deepEqual((await analytics()).installations,{
+  total: installationBaseline.total+1, period: installationBaseline.period
+});
+assert.equal((await analytics(1,30)).activity.find(person=>person.id===installationId).events.length,0);
 await assert.rejects(analytics(2),/Access denied/);
 await assert.rejects(analytics(3),/Access denied/);
 {
@@ -144,7 +165,7 @@ await assert.rejects(analytics(3),/Access denied/);
  const requests=[];
  w.fetch=async(url,init)=>{
   requests.push(JSON.parse(init.body));
-  return new Response(JSON.stringify(analyticsReport));
+  return new Response(JSON.stringify(installedReport));
  };
  w.eval(source('js/cafe/app-analytics.js'));
  const ready=role=>w.document.dispatchEvent(new w.CustomEvent('umma:staff-ready',{detail:{user:{role}}}));
@@ -158,10 +179,13 @@ await assert.rejects(analytics(3),/Access denied/);
  await new Promise(resolve=>setTimeout(resolve,10));
  assert.equal(panel.hidden,false);
  assert.deepEqual(requests,[{action:'staffAppAnalytics',initData:'web:test',days:7}]);
- assert.equal(panel.querySelector('[data-audience-today="total"]').textContent,String(analyticsReport.daily[0].total));
+ assert.equal(panel.querySelector('[data-audience-today="total"]').textContent,String(installedReport.daily[0].total));
  assert.equal(panel.querySelectorAll('tbody tr').length,7);
  assert.match(panel.querySelector('#webAppAnalyticsInterests').textContent,/Шурпа/);
  assert.match(panel.querySelector('#webAppAnalyticsVisitors').textContent,/Гость/);
+ assert.match(panel.querySelector('#webAppAnalyticsVisitors').textContent,/Добавил на главный экран/);
+ assert.equal(panel.querySelector('#webAppInstallsTotal').textContent,String(installedReport.installations.total));
+ assert.equal(panel.querySelector('#webAppInstallsPeriod').textContent,String(installedReport.installations.period));
  app.window.close();
 }
 

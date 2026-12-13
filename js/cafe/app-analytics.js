@@ -32,6 +32,9 @@
 
   function render(report) {
     const [today] = report.daily;
+    const installationCount = key => report.installations ? number.format(report.installations[key]) : '—';
+    byId('webAppInstallsTotal').textContent = installationCount('total');
+    byId('webAppInstallsPeriod').textContent = installationCount('period');
     for (const field of panel.querySelectorAll('[data-audience-today]')) {
       field.textContent = number.format(today[field.dataset.audienceToday]);
     }
@@ -66,9 +69,14 @@
       const list = node('ul');
       list.append(...person.events.map(event =>
         node('li', time.format(new Date(event.last_seen_at)) + ' · ' + actions[event.kind] + ' — ' + label(event))));
-      entry.append(node('summary', heading),
+      const installed = person.installed_at ? ' · Добавил на главный экран' : '';
+      entry.append(node('summary', heading + installed),
         node('p', 'Первый визит ' + date.format(new Date(person.first_seen)) +
-          ' · Дней с визитами за последние 30 дней: ' + number.format(person.days_active)), list);
+          ' · Дней с визитами за последние 30 дней: ' + number.format(person.days_active)));
+      if (person.installed_at) {
+        entry.append(node('p', 'Добавление подтверждено ' + time.format(new Date(person.installed_at))));
+      }
+      if (person.events.length) entry.append(list);
       return entry;
     });
     visitorList.replaceChildren(...(visitors.length ? visitors :
@@ -104,6 +112,8 @@
   document.addEventListener('umma:staff-ready', event => {
     panel.hidden = event.detail?.user?.role !== 'super_admin';
     details.hidden = true;
+    byId('webAppInstallsTotal').textContent = '—';
+    byId('webAppInstallsPeriod').textContent = '—';
     ++request;
     loading = false;
   });
@@ -113,6 +123,7 @@
   });
   period.addEventListener('change', () => {
     details.hidden = true;
+    byId('webAppInstallsPeriod').textContent = '—';
     void refresh();
   });
   byId('webOverviewRefresh').addEventListener('click', refresh);
