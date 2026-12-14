@@ -14,7 +14,8 @@ Deno.serve(async (req:Request)=>{
  const authorized=Boolean(defaultSecret&&apikey===defaultSecret)||
   Boolean(serviceKey&&req.headers.get('Authorization')==='Bearer '+serviceKey);
  if(!authorized)return reply({ok:false,code:'SUPABASE_AUTH_REQUIRED'},403);
- const appId=Deno.env.get('ALLINGO_LIVE_APP_ID');
+ // Public application identifier from the owner's Allingo portal; not a secret.
+ const appId=Deno.env.get('ALLINGO_LIVE_APP_ID')||'app_live_c0ecd3457637133c2c4850f2793f8f87';
  const secret=Deno.env.get('ALLINGO_LIVE_APP_SECRET');
  let action;
  try{const raw=await req.text();if(raw.length>256)return reply({ok:false,code:'INVALID_REQUEST'},400);action=raw?JSON.parse(raw).action:undefined;}catch{return reply({ok:false,code:'INVALID_REQUEST'},400);}
