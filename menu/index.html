@@ -1177,7 +1177,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 </section><p id="syncState" class="guest-hint" role="status"></p><button type="button" id="newOrder" class="primary" data-i18n="Вернуться в меню">Вернуться к меню</button></section>
 </div></dialog>
 <script src="js/vendor/qrcode-generator.js?v=1"></script>
-<script src="js/maps/delivery-zone.js"></script><script src="js/maps/umma-maps.js?v=5"></script><script src="js/vendor/libphonenumber-1.13.17.min.js"></script><script src="js/cafe/delivery-phone.js?v=1"></script><script src="js/cafe/public-menu-delivery.js?v=14"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script><script src="js/cafe/public-menu-nearby.js?v=6"></script><script src="js/cafe/data-epoch.js?v=2"></script><script src="js/cafe/order-alerts.js?v=messages-hub-1"></script><script src="js/cafe/order-inbox.js?v=direct-messages-1"></script><script src="js/cafe/public-menu-extras.js?v=delivery-price-breakdown-1"></script>
+<script src="js/maps/delivery-zone.js"></script><script src="js/maps/umma-maps.js?v=5"></script><script src="js/vendor/libphonenumber-1.13.17.min.js"></script><script src="js/cafe/delivery-phone.js?v=1"></script><script src="js/cafe/public-menu-delivery.js?v=15"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script><script src="js/cafe/public-menu-nearby.js?v=6"></script><script src="js/cafe/data-epoch.js?v=2"></script><script src="js/cafe/order-alerts.js?v=messages-hub-1"></script><script src="js/cafe/order-inbox.js?v=direct-messages-1"></script><script src="js/cafe/public-menu-extras.js?v=delivery-price-breakdown-1"></script>
 <script src="js/cafe/product-photo.js?v=samsa-variants-1"></script>
 <script src="js/cafe/combo-configurator.js?v=combo-included-1"></script>
 <script src="js/cafe/public-storefront.js?v=readable-catalog-1"></script>
@@ -2726,6 +2726,7 @@ async function submitSpecialCheckout(){
 }
 function checkoutStage(stage){
   $('checkout').dataset.stage=stage;
+  if(stage==='cart'){lastStatus=null;$('result').hidden=true;}
   $('closeCart').hidden=stage==='cart';
   $('cartStep').hidden=stage!=='cart';
   $('checkoutStep').hidden=stage!=='checkout';
@@ -2771,12 +2772,14 @@ $('cartItems').addEventListener('change',event=>{
  persistBreakfastToppings(dish);
 });
 function startCheckout(){
+  if(busy)return;
   if(!pending&&!checkBreakfastToppings()){
     $('cartItems').querySelector('[data-breakfast-topping] input:invalid')?.reportValidity();
     return;
   }
   const checkout=$('checkout');
   if(checkout.open)checkout.close();
+  lastStatus=null;$('result').hidden=true;
   $('checkoutContent').hidden=false;
   $('success').hidden=true;
   checkoutStage('checkout');
@@ -2786,6 +2789,10 @@ function startCheckout(){
   checkout.showModal();
   document.body.style.overflow='hidden';
   $('checkoutTitle').focus({preventScroll:true});
+  if($('orderType').value==='delivery'&&!pending){
+   $('orderType').dispatchEvent(new Event('change',{bubbles:true}));
+   window.ummaPublicDelivery?.revealMap?.();
+  }
 }
 $('continueCheckout').onclick=startCheckout;
 $('backToCart').onclick=()=>{
@@ -2831,6 +2838,11 @@ $('newOrder').onclick=()=>{closeCart();$('checkoutContent').hidden=false;$('succ
 function status(key,error=false,suffix=''){lastStatus={key,error,suffix};$('result').hidden=false;$('result').dataset.state=error?'error':'pending';$('result').textContent=t(key)+(suffix?' '+t(suffix):'');}
 $('form').onsubmit=async e=>{
  e.preventDefault();
+ // A cart action must never validate a delivery point in a hidden checkout form.
+ if($('checkout').dataset.stage!=='checkout'){
+  if($('checkout').dataset.stage==='cart'&&cart.size&&!busy)startCheckout();
+  return;
+ }
  if(specialCheckout){await submitSpecialCheckout();return;}
  if(!cart.size||busy||$('submit').disabled||!pending&&(shortages()||!checkBreakfastToppings()))return;
  const orderType=$('orderType').value;
@@ -2852,7 +2864,7 @@ $('form').onsubmit=async e=>{
   }
   let deliveryFields;
   try{deliveryFields=window.ummaPublicDelivery?.fields()||{};}
-  catch(err){status(err.message,true);return;}
+  catch(err){status(err.message,true);if(orderType==='delivery')window.ummaPublicDelivery?.revealMap?.();return;}
   const q=matchedGreenQuote(deliveryFields);
   if(orderType==='delivery'&&q?.quoteStatus!=='confirmed'){await requestGreenQuote(deliveryFields);return;}
   pending={
