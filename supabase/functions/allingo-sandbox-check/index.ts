@@ -25,6 +25,29 @@ Deno.serve(async (req:Request)=>{
   if(!response.ok)return reply({ok:false,mode:'sandbox',code:'AUTH_REJECTED',providerStatus:response.status},502);
   const data=await response.json();
   if(typeof data.access_token!=='string'||data.access_token.length<10||String(data.token_type).toLowerCase()!=='bearer')return reply({ok:false,mode:'sandbox',code:'INVALID_AUTH_RESPONSE'},502);
-  return reply({ok:true,mode:'sandbox',authenticated:true});
+  // Separate, opt-in quote probe. The sandbox request uses only fixed synthetic points.
+  // Never return raw provider data, authorization tokens, or order identifiers.
+  let action;
+  try{const raw=await req.text();if(raw.length>256)return reply({ok:false,code:'INVALID_REQUEST'},400);action=raw?JSON.parse(raw).action:undefined;}catch{return reply({ok:false,code:'INVALID_REQUEST'},400);}
+  if(action===undefined||action==='auth')return reply({ok:true,mode:'sandbox',authenticated:true});
+  if(action!=='quote')return reply({ok:false,code:'INVALID_ACTION'},400);
+  const quote=await fetch('https://pro.allingo.vn/api/v1/inquiries',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json',Authorization:'Bearer '+data.access_token},body:JSON.stringify({type:'on_demand',pickup:{location:{lat:12.280000,lng:109.200000}},dropoff:{location:{lat:12.270000,lng:109.195000}},package:{weight:1.0,length:20,width:15,height:10}}),signal:AbortSignal.timeout(12000)});
+  if(!quote.ok)return reply({ok:false,mode:'sandbox',authenticated:true,code:'INQUIRY_REJECTED',providerStatus:quote.status},502);
+  const result=await quote.json();
+  if(!result||typeof result!=='object')return reply({ok:false,mode:'sandbox',authenticated:true,code:'INVALID_INQUIRY_RESPONSE'},502);
+  // Report numeric fare candidates with their field paths, not a presumed schema.
+  // These are simulated values, never used in production checkout.
+  const fareFields:{field:string,value:number}[]=[];
+  function scan(value:unknown,path:string,depth:number){
+   if(depth>5||fareFields.length>=20||!value||typeof value!=='object')return;
+   for(const [key,item] of Object.entries(value)){
+    if(!/^[a-zA-Z0-9_-]{1,50}$/.test(key))continue;
+    const field=path?path+'.'+key:key;
+    if(typeof item==='number'&&Number.isFinite(item)&&item>=0&&item<=100000000&&/^(?:price|fee|cost|fare|amount|total)(?:[_A-Z].*)?$/i.test(key)&&fareFields.length<20)fareFields.push({field,value:item});
+    else if(item&&typeof item==='object')scan(item,field,depth+1);
+   }
+  }
+  scan(result,'',0);
+  return reply({ok:true,mode:'sandbox',authenticated:true,inquiryResponded:true,providerStatus:quote.status,fareFields,note:'Simulated inquiry only; no order booked; not a live Green fare.'});
  }catch{return reply({ok:false,mode:'sandbox',code:'PROVIDER_UNAVAILABLE'},502);}
 });
