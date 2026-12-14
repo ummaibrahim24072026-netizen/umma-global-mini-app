@@ -3125,8 +3125,8 @@ function deliveryProgressModel(order,locale='ru') {
  if(active===3)title=phase==='booked'?tr('Курьер вызван','Courier requested','Đã gọi tài xế'):phase==='arrived'?tr('Курьер прибыл','Courier arrived','Tài xế đã đến'):tr('Курьер назначен','Courier assigned','Đã có tài xế');
  if(order.paymentStatus==='pending'&&order.paymentMethod!=='cash'&&!delivered&&active===0)title=tr('Ожидаем подтверждение оплаты','Awaiting payment confirmation','Đang chờ xác nhận thanh toán');
  const raw=order.greenSmTrackingUrl;
- const tracking=green&&!delivered&&active===4&&typeof raw==='string'&&raw.length<=1000&&/^https:\/\/(?:[a-z0-9-]+\.)*(?:greensm\.com|xanhsm\.com)\/[a-z0-9][^\s\\\x00-\x1f\x7f]*$/i.test(raw)?raw:null;
- return {green,active,title,steps,delivered,tracking,heading:green?'Green SM Express':tr('Доставка','Delivery','Giao hàng'),trackLabel:tr('Отследить доставку Green','Track Green delivery','Theo dõi giao hàng Green'),note:green&&!delivered?tr('Статус обновляется по подтверждениям кафе.','Status updates when the cafe confirms each step.','Trạng thái cập nhật khi quán xác nhận từng bước.'):''};
+ const tracking=green&&!delivered&&order.paymentStatus==='paid'&&['assigned','arrived','picked_up'].includes(phase)&&typeof raw==='string'&&raw.length<=1000&&/^https:\/\/(?:[a-z0-9-]+\.)*(?:greensm\.com|xanhsm\.com)\/[a-z0-9][^\s\\\x00-\x1f\x7f]*$/i.test(raw)?raw:null;
+ return {green,active,title,steps,delivered,tracking,heading:green?'Green SM Express':tr('Доставка','Delivery','Giao hàng'),trackLabel:tr('Открыть карту Green Express','Open Green Express tracking','Mở bản đồ Green Express'),note:green&&!delivered?tr('Статус обновляется по подтверждениям кафе.','Status updates when the cafe confirms each step.','Trạng thái cập nhật khi quán xác nhận từng bước.'):''};
 }
 function renderDeliveryProgress(order){
  const model=deliveryProgressModel(order,I.locale()),panel=$('receiptDeliveryProgress');
