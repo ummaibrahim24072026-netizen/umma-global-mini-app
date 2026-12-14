@@ -9,7 +9,7 @@
  const name=p=>p['name_'+lang()]||p.name_en||p.name_ru;
  const formatTime=value=>new Intl.DateTimeFormat(lang(),{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Ho_Chi_Minh'}).format(new Date(value));
  const timeLocal=value=>new Date(Date.parse(value)+7*3600000).toISOString().slice(0,16);
- const location=()=>tab==='portions'?$('readyStockLocation')?.value:$('posLocation')?.value||$('readyStockLocation')?.value;
+ const location=()=>tab==='overview'?$('webOverviewLocation')?.value:tab==='portions'?$('readyStockLocation')?.value:$('posLocation')?.value||$('readyStockLocation')?.value;
  const endpoint=(action,details={},meta={})=>send('cafe-assortment',{
   action,details,locationId:location(),...meta,initData:window.ummaStaffAuth.credential(),
  });
@@ -18,6 +18,58 @@
  document.body.append(dialog);
  let tab='',data=null,locationLoaded='',busy=false,loading=false,allowed=false,view='products',focusProduct;
  let knownPending=new Set();
+ let demandError=false,demandRetry=false;
+ const overview=$('webOverview');
+ const demand=document.createElement('section');
+ demand.id='webCustomerDemand';
+ demand.className='work-overview-card';
+ demand.hidden=true;
+ demand.setAttribute('aria-labelledby','webCustomerDemandTitle');
+ demand.innerHTML='<div class="work-overview-card-heading"><h2 id="webCustomerDemandTitle"></h2><button type="button" id="webCustomerDemandRefresh"></button></div><p id="webCustomerDemandStatus" class="work-sales-muted" role="status"></p><div id="webCustomerDemandRows"></div><details id="webCustomerDemandZero" hidden><summary></summary><div></div></details>';
+ if(overview){
+  const analytics=$('webAppAnalytics');
+  if(analytics)analytics.after(demand);else overview.append(demand);
+ }
+ const demandCopy={
+  ru:['Спрос клиентов','Загружаем голоса…','Не удалось обновить голоса. Нажмите «Обновить».','Голосов пока нет','Цель достигнута','До цели осталось','Без голосов','Голоса показывают интерес, а не оплаченные заказы.'],
+  en:['Customer demand','Loading votes…','Could not refresh votes. Please retry.','No votes yet','Goal reached','Votes remaining','No votes','Votes indicate interest, not paid orders.'],
+  vi:['Nhu cầu khách hàng','Đang tải lượt bình chọn…','Không thể cập nhật lượt bình chọn. Vui lòng thử lại.','Chưa có lượt bình chọn','Đã đạt mục tiêu','Số lượt còn thiếu','Chưa có lượt bình chọn','Lượt bình chọn thể hiện sự quan tâm, không phải đơn đã thanh toán.']
+ };
+ function demandRows(products,labels){
+  return products.map(p=>{
+   const votes=Number(p.waitingCount),target=Number(p.waitingTarget);
+   const fmt=new Intl.NumberFormat(lang());
+   return '<div style="padding:.65rem 0;border-block-end:1px solid var(--umma-brand-line,#c5dcde)"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:.75rem"><strong>'+esc(name(p))+'</strong><bdi style="white-space:nowrap">'+esc(fmt.format(votes))+' / '+esc(fmt.format(target))+'</bdi></div><progress style="width:100%;height:.65rem;accent-color:#00B8C8" max="'+target+'" value="'+Math.min(votes,target)+'" aria-label="'+esc(name(p))+'"></progress><small class="work-sales-muted">'+esc(votes>=target?labels[4]:labels[5]+' '+fmt.format(target-votes))+'</small></div>';
+  }).join('');
+ }
+ function renderDemand(){
+  if(!overview)return;
+  const current=location();
+  const valid=allowed&&tab==='overview'&&!!current;
+  demand.hidden=!valid;
+  if(!valid)return;
+  const labels=demandCopy[lang()]||demandCopy.en;
+  $('webCustomerDemandTitle').textContent=labels[0];
+  $('webCustomerDemandRefresh').textContent=t('refresh');
+  $('webCustomerDemandRefresh').disabled=loading;
+  const status=$('webCustomerDemandStatus'),rows=$('webCustomerDemandRows'),zero=$('webCustomerDemandZero');
+  const fresh=data&&locationLoaded===current;
+  if(!fresh||demandError){
+   status.textContent=demandError?labels[2]:labels[1];
+   rows.innerHTML='';zero.hidden=true;zero.querySelector('div').innerHTML='';
+   return;
+  }
+  const products=data.products.filter(p=>p.kind==='special'&&p.allowWait&&!p.hidden&&p.waitingCount!=null&&Number.isFinite(Number(p.waitingCount))&&Number(p.waitingCount)>=0&&Number.isFinite(Number(p.waitingTarget))&&Number(p.waitingTarget)>0)
+   .sort((a,b)=>Number(b.waitingCount)-Number(a.waitingCount)||String(name(a)).localeCompare(String(name(b)),lang()));
+  const active=products.filter(p=>Number(p.waitingCount)>0),empty=products.filter(p=>Number(p.waitingCount)===0);
+  status.textContent=active.length?labels[7]:labels[3]+'. '+labels[7];
+  rows.innerHTML=demandRows(active,labels);
+  zero.hidden=!empty.length;
+  zero.querySelector('summary').textContent=labels[6]+' ('+empty.length+')';
+  zero.querySelector('div').innerHTML=demandRows(empty,labels);
+ }
+ $('webCustomerDemandRefresh')?.addEventListener('click',()=>void load(false));
+ $('webOverviewRefresh')?.addEventListener('click',()=>{if(tab==='overview')void load(false);});
  let intakeDraft;
  const buttons=[$('manageCafeAssortment'),$('manageCafeRequests')].filter(Boolean);
  const rowWait=id=>data?.products.find(p=>p.id===id)?.waiting||0;
@@ -28,6 +80,7 @@
    button.textContent=t(label)+(count?' ('+count+')':'');
    button.hidden=!allowed||!data;
   }
+  renderDemand();
   document.querySelectorAll('[data-assortment-wait-count]').forEach(node=>{
    const count=rowWait(node.dataset.assortmentWaitCount);
    node.hidden=!count;
@@ -36,8 +89,9 @@
  }
  async function load(render=true){
   const current=location();
-  if(!allowed||!current||loading)return;
-  loading=true;
+  if(!allowed||!current)return;
+  if(loading){if(tab==='overview'&&locationLoaded!==current)demandRetry=true;return;}
+  loading=true;renderDemand();
   try{
    const next=await endpoint('staffList');
    if(location()!==current)return;
@@ -47,11 +101,12 @@
     if(status)status.textContent=t('requestsCount')+' · '+pending.length;
    }
    knownPending=new Set(pending.map(r=>r.id));
-   data=next;locationLoaded=current;updateButton();
+   data=next;locationLoaded=current;demandError=false;updateButton();
    if(render&&dialog.open)show();
   }catch(error){
+   if(location()===current){demandError=true;renderDemand();}
    if(dialog.open)setNotice(error);
-  }finally{loading=false;}
+  }finally{loading=false;renderDemand();if(demandRetry){demandRetry=false;void load(false);}}
  }
  function button(action,label,id){
   return '<button type="button" data-work-assortment="'+action+'"'+(id?' data-id="'+esc(id)+'"':'')+'>'+esc(t(label))+'</button>';
@@ -211,11 +266,11 @@
  });
  document.addEventListener('umma:staff-tab',event=>{
   tab=event.detail;
-  if(locationLoaded!==location()){data=null;updateButton();}
+  if(locationLoaded!==location()){data=null;demandError=false;updateButton();}else renderDemand();
   if(['portions','pos','kitchen','orders','overview'].includes(tab))void load(false);
  });
- for(const id of ['posLocation','readyStockLocation'])$(id)?.addEventListener('change',()=>{
-  data=null;updateButton();void load(false);
+ for(const id of ['posLocation','readyStockLocation','webOverviewLocation'])$(id)?.addEventListener('change',()=>{
+  data=null;demandError=false;updateButton();void load(false);
  });
  document.addEventListener('umma:stock-changed',()=>{if(!busy)void load(false);});
  document.addEventListener('umma:stock-rendered',updateButton);
