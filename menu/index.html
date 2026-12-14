@@ -1615,7 +1615,59 @@ function loadPaymentQuote(method){
  quoteRequests.set(method,request);
  renderCheckoutAmounts();
 }
-const deliveryFee=()=>30000;
+let greenQuote=null,greenQuoteBusy=false,greenQuoteNextPoll=0;
+const greenText=(ru,en,vi)=>I.locale().startsWith('ru')?ru:I.locale().startsWith('vi')?vi:en;
+function greenDestination(fields){
+ const point=fields||window.ummaPublicDelivery?.point?.();
+ const address=(fields?.address??$('deliveryAddress').value).trim();
+ if(!point||!Number.isFinite(point.latitude)||!Number.isFinite(point.longitude)||address.length<8)return null;
+ return {locationId,address,latitude:point.latitude,longitude:point.longitude};
+}
+const greenSignature=d=>d?JSON.stringify([d.locationId,d.address,d.latitude,d.longitude]):'';
+function matchedGreenQuote(fields){
+ const sig=greenSignature(greenDestination(fields));
+ return sig&&greenQuote?.signature===sig&&Date.parse(greenQuote.expiresAt)>Date.now()?greenQuote:null;
+}
+function deliveryFee(){
+ if(pending?.orderType==='delivery'&&Number.isInteger(pending.greenFeeVnd)&&pending.greenFeeVnd>0)return pending.greenFeeVnd;
+ const q=matchedGreenQuote();
+ return q?.quoteStatus==='confirmed'&&Number.isInteger(q.deliveryFeeVnd)&&q.deliveryFeeVnd>0?q.deliveryFeeVnd:null;
+}
+const specialResume=()=>specialCheckout?.state==='awaiting_payment'&&Boolean(specialCheckout.order_id);
+async function greenCall(body){
+ const r=await fetch(API+'cafe-green-quote',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
+ const d=await r.json();if(!r.ok||!d.ok)throw Error(d.code||'GREEN_SERVICE_UNAVAILABLE');return d;
+}
+function applyGreenQuote(q,d){
+ if(greenQuote!==q)return;
+ if(!['pending','confirmed','expired','used'].includes(d.quoteStatus)||!Number.isFinite(Date.parse(d.expiresAt)))throw Error('GREEN_INVALID_RESPONSE');
+ if(d.quoteStatus==='confirmed'&&(!Number.isInteger(d.deliveryFeeVnd)||d.deliveryFeeVnd<=0))throw Error('GREEN_INVALID_RESPONSE');
+ Object.assign(q,{quoteStatus:d.quoteStatus,deliveryFeeVnd:d.deliveryFeeVnd,expiresAt:d.expiresAt});
+}
+async function requestGreenQuote(fields){
+ if(greenQuoteBusy)return;
+ const dest=greenDestination(fields);if(!dest){status('Выберите точку доставки на карте.',true);return;}
+ let q=matchedGreenQuote(fields);
+ if(q?.quoteStatus==='pending'||q?.quoteStatus==='confirmed')return;
+ if(!q||q.quoteStatus!=='error')q={requestKey:crypto.randomUUID(),signature:greenSignature(dest),expiresAt:new Date(Date.now()+900000).toISOString()};
+ greenQuote=q;q.quoteStatus='requesting';greenQuoteBusy=true;renderCheckoutAmounts();
+ try{applyGreenQuote(q,await greenCall({action:'request',requestKey:q.requestKey,...dest}));greenQuoteNextPoll=Date.now()+3000;}
+ catch{if(greenQuote===q)q.quoteStatus='error';}
+ finally{greenQuoteBusy=false;renderCheckoutAmounts();}
+}
+async function pollGreenQuote(){
+ if(document.hidden||!$('checkout').open||$('checkout').dataset.stage!=='checkout'||$('orderType').value!=='delivery'||pending||busy||greenQuoteBusy)return;
+ const q=matchedGreenQuote();
+ if(!q||q.quoteStatus!=='pending'){renderCheckoutAmounts();return;}
+ if(Date.now()<greenQuoteNextPoll)return;
+ greenQuoteBusy=true;greenQuoteNextPoll=Date.now()+4000;
+ try{applyGreenQuote(q,await greenCall({action:'status',requestKey:q.requestKey}));}
+ catch{greenQuoteNextPoll=Date.now()+10000;}
+ finally{greenQuoteBusy=false;renderCheckoutAmounts();}
+}
+setInterval(()=>void pollGreenQuote(),3000);
+$('deliveryAddress').addEventListener('input',()=>renderCheckoutAmounts());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void pollGreenQuote();});
 function requestedCashAmount(){
  const value=$('deliveryCashAmount').value.replace(/\s/g,'');
  if(!value)return null;
@@ -1647,25 +1699,32 @@ function renderCheckoutAmounts(subtotal=specialCheckout?.offer_amount_vnd??total
  $('checkoutSubtotalRow').hidden=!delivery;
  $('checkoutSubtotal').textContent=money(subtotal);
  $('checkoutDeliveryRow').hidden=!delivery;
- $('checkoutDeliveryFee').textContent=money(fee);
- const amount=subtotal+fee;
- $('checkoutTotal').textContent=money(amount);
+ $('checkoutDeliveryFee').textContent=fee===null?greenText('Рассчитывается…','Awaiting quote…','Đang tính phí…'):money(fee);
+ const amount=fee===null?null:subtotal+fee;
+ $('checkoutTotal').textContent=amount===null?'—':money(amount);
  const method=checkoutMethod()==='bank_transfer'?'sber':checkoutMethod();
  const quote=paymentQuotes.get(method),foreign=foreignMethods.has(method);
  const loading=quoteRequests.has(method);
- $('checkoutFxRow').hidden=!foreign||!quote;
- if(quote)$('checkoutFxAmount').textContent='≈ '+window.ummaGuestExtras.formatForeign(window.ummaGuestExtras.convert(amount,quote),quote.currency);
+ $('checkoutFxRow').hidden=!foreign||!quote||amount===null;
+ if(quote&&amount!==null)$('checkoutFxAmount').textContent='≈ '+window.ummaGuestExtras.formatForeign(window.ummaGuestExtras.convert(amount,quote),quote.currency);
  const notice=$('checkoutPaymentNotice');
  const courierCash=delivery&&method==='cash';
- renderCashChange(courierCash,amount);
+ renderCashChange(courierCash&&amount!==null,amount);
  const deliveryCash=delivery&&['usd','eur'].includes(method);
  const unavailable=paymentOptions&&(delivery?['sber','kaspi']:['sber','kaspi','usdt']).some(m=>!paymentOptions[m==='usdt'?'usdtRate':m]);
  const key=loading?'Получаем курс Google Finance…':foreign&&!quote?'Курс временно недоступен. Выберите другой способ оплаты.':
   courierCash?'Оплата наличными курьеру при получении.':deliveryCash?'Оплатите наличными на стойке до отправки заказа.':unavailable?'Недоступные способы оплаты отмечены серым.':'';
  notice.hidden=!key;
  notice.textContent=key?t(key):'';
- $('submit').textContent=t(pending?'Повторить':courierCash?'Оформить заказ':'Перейти к оплате');
- $('submit').disabled=busy||(!specialCheckout&&(!cart.size||(!pending&&(shortages()||(foreign&&(!quote||loading))))));
+ const needsGreen=delivery&&fee===null&&!pending&&!specialResume();
+ const activeGreen=matchedGreenQuote();
+ const waitingGreen=needsGreen&&(greenQuoteBusy||['pending','requesting'].includes(activeGreen?.quoteStatus));
+ if(needsGreen){
+  notice.hidden=false;
+  notice.textContent=waitingGreen?greenText('Стойка проверяет стоимость Green Express. Цена появится автоматически.','Staff are checking the Green Express fare. The price will update automatically.','Nhân viên đang kiểm tra giá Green Express. Phí sẽ tự động cập nhật.'):activeGreen?.quoteStatus==='error'?greenText('Не удалось запросить тариф. Повторите.','Quote request failed. Try again.','Không lấy được phí. Vui lòng thử lại.'):greenText('Запросите точную стоимость доставки перед оплатой.','Request the exact delivery fee before paying.','Yêu cầu phí giao hàng chính xác trước khi thanh toán.');
+ }
+ $('submit').textContent=needsGreen?(waitingGreen?greenText('Ожидаем расчёта','Awaiting quote','Đang chờ báo giá'):greenText('Рассчитать доставку','Get delivery quote','Tính phí giao hàng')):t(pending?'Повторить':courierCash?'Оформить заказ':'Перейти к оплате');
+ $('submit').disabled=busy||waitingGreen||(!specialCheckout&&(!cart.size||(!pending&&(shortages()||(!needsGreen&&foreign&&(!quote||loading))))));
 }
 const orderModeInputs=[...document.querySelectorAll('[name="checkoutOrderMode"]')];
 function syncCheckoutMode(){
@@ -2641,18 +2700,19 @@ function openSpecialCheckout(request){
  document.querySelector('input[name="paymentMethod"][value="qr"]').checked=true;
  startCheckout();
  renderCheckoutAmounts(request.offer_amount_vnd);
- $('submit').disabled=false;
 }
 async function submitSpecialCheckout(){
- if(!specialCheckout||busy)return;
+ if(!specialCheckout||busy||$('submit').disabled)return;
  let deliveryData;
  try{deliveryData=window.ummaPublicDelivery?.fields()||{};}
  catch(error){status(error.message,true);return;}
  const request=specialCheckout;
+ const q=matchedGreenQuote(deliveryData);
+ if(request.fulfillment==='delivery'&&!specialResume()&&q?.quoteStatus!=='confirmed'){await requestGreenQuote(deliveryData);return;}
  busy=true;$('submit').disabled=true;
  try{
   const d=await window.ummaAssortmentCustomer.send('cafe-guest-order',{
-   ...deliveryData,action:'specialCheckout',specialRequestId:request.id,locationId,
+   ...deliveryData,action:'specialCheckout',specialRequestId:request.id,locationId,greenQuoteKey:q?.requestKey,
    ...window.ummaAssortmentCustomer.credentials(),
   });
   lastOrder={...d.order,requestKey:d.requestKey,payment:d.payment,trackingToken:d.trackingToken};
@@ -2661,8 +2721,8 @@ async function submitSpecialCheckout(){
   $('checkoutTitle').focus();
  }catch(error){
   $('result').hidden=false;$('result').dataset.state='error';
-  $('result').textContent=assortment.errors(error);
- }finally{busy=false;$('submit').disabled=false;}
+  if(error.code==='GREEN_QUOTE_REQUIRED'||error.message==='GREEN_QUOTE_REQUIRED'){greenQuote=null;$('result').textContent=greenText('Запросите стоимость доставки заново.','Request a new delivery quote.','Vui lòng yêu cầu lại phí giao hàng.');}else $('result').textContent=assortment.errors(error);
+ }finally{busy=false;renderCheckoutAmounts();}
 }
 function checkoutStage(stage){
   $('checkout').dataset.stage=stage;
@@ -2793,8 +2853,10 @@ $('form').onsubmit=async e=>{
   let deliveryFields;
   try{deliveryFields=window.ummaPublicDelivery?.fields()||{};}
   catch(err){status(err.message,true);return;}
+  const q=matchedGreenQuote(deliveryFields);
+  if(orderType==='delivery'&&q?.quoteStatus!=='confirmed'){await requestGreenQuote(deliveryFields);return;}
   pending={
-   ...deliveryFields,action:'create',requestKey:crypto.randomUUID(),locationId,orderType,
+   ...deliveryFields,action:'create',requestKey:orderType==='delivery'?q.requestKey:crypto.randomUUID(),locationId,orderType,...(orderType==='delivery'?{greenFeeVnd:q.deliveryFeeVnd}:{}),
    tableNumber:$('tableNumber').value,paymentMethod:checkoutMethod(),point:source,
    ...(cash===null?{}:{requestedCashVnd:cash}),
    items:[...cart].map(([id,quantity])=>{
@@ -2817,6 +2879,7 @@ $('form').onsubmit=async e=>{
   const d=await r.json();
   if(!r.ok||!d.ok){
    if(r.status>=400&&r.status<500){
+    if(d.code==='GREEN_QUOTE_REQUIRED')greenQuote=null;
     pending=null;
     try{sessionStorage.removeItem('umma-menu-pending');}catch{}
    }
@@ -2834,7 +2897,7 @@ $('form').onsubmit=async e=>{
   $('result').hidden=true;
   $('success').hidden=false;
   $('checkoutTitle').focus();
-  pending=null;
+  pending=null;greenQuote=null;
   $('deliveryCashAmount').value='';
   window.ummaPublicDelivery?.resetPhone?.();
   try{sessionStorage.removeItem('umma-menu-pending');}catch{}
@@ -2859,7 +2922,7 @@ $('form').onsubmit=async e=>{
    PAYMENT_RATE_UNAVAILABLE:'Курс временно недоступен. Выберите другой способ оплаты.',
    RUBLE_RATE_UNAVAILABLE:'Курс Google Finance временно недоступен. Выберите другой способ оплаты или попробуйте позже.'
   };
-  const paymentError=paymentMessages[err.message];
+  const paymentError=err.message==='GREEN_QUOTE_REQUIRED'?greenText('Запросите стоимость доставки заново.','Request a new delivery quote.','Vui lòng yêu cầu lại phí giao hàng.'):paymentMessages[err.message];
   const comboError=['COMBO_PRICE_CHANGED','INVALID_COMBO_SELECTION'].includes(err.message);
   const message=paymentError||(comboError?'Проверьте комплектацию и цену комбо.':null)||(err.message==='STOCK_UNAVAILABLE'?'Часть блюд уже закончилась. Измените корзину.'
    :err.name==='TimeoutError'?'Сервер долго отвечает.':'Не удалось оформить заказ.');
