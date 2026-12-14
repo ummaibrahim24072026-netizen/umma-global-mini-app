@@ -155,6 +155,11 @@ function mode(){
 $('orderType').onchange=mode;mode();
 window.ummaPublicDelivery={
  loadMapLibrary:leaflet,
+ revealMap(){
+  if(!isDelivery())return;
+  const canvas=$('deliveryMap');const reveal=()=>{if(isDelivery()&&$('checkout')?.open&&$('checkout').dataset.stage==='checkout'){map?.invalidateSize();}};
+  const openingMap=openMap();if(openingMap)openingMap.then(reveal);else requestAnimationFrame(reveal);
+ },
  setCafe(value){cafe=value;if(value)openMap();},
  point:()=>point?{...point}:null,
  fields(){if($('orderType').value!=='delivery')return {};if(!point)throw Error(t('Выберите точку доставки на карте.'));return {orderType:'delivery',address:$('deliveryAddress').value.trim(),phone:phone.deliveryPhone?.() ?? phone.value.trim(),...point};},
