@@ -417,6 +417,16 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 #checkout #rubleBankPickerTitle { margin: 5px 0 3px; font-size: 11px; color: #355b5b; }
 #checkout #rubleBankLinks { margin: 0; gap: 4px; }
 #receiptTracking[aria-disabled="true"] { cursor: default; opacity: .5; }
+#receiptDeliveryProgress:not([hidden]) {display:grid;gap:8px;text-align:start;padding:12px;border:1px solid #cde9e9;border-radius:12px;background:#fff;color:#244c4c;margin:8px 0;}
+#receiptDeliveryProgress .receipt-delivery-heading {font-size:14px;color:#397476;}
+#receiptDeliveryProgress .receipt-delivery-current {font-size:16px;font-weight:700;color:#007f89;margin:0;}
+#receiptDeliveryProgress .receipt-delivery-steps {list-style:none;padding:0;margin:0;display:grid;gap:7px;}
+#receiptDeliveryProgress .receipt-delivery-steps li {display:flex;align-items:center;gap:8px;font-size:13px;color:#627777;}
+#receiptDeliveryProgress .receipt-delivery-mark {display:grid;place-items:center;width:22px;height:22px;flex:0 0 22px;border-radius:50%;border:1px solid #cde0e0;font-size:12px;}
+#receiptDeliveryProgress li[data-state="done"] .receipt-delivery-mark {background:#007f89;color:white;border-color:#007f89;}
+#receiptDeliveryProgress li[data-state="current"] {font-weight:700;color:#007f89;}
+#receiptDeliveryProgress li[data-state="current"] .receipt-delivery-mark {border:2px solid #00b8c8;}
+#receiptDeliveryProgress small {font-size:11px;color:#627777;}
 #checkout #rubleBankLinks .bank-link { min-height: 44px; margin: 0; padding: 4px; background: var(--umma-brand-soft); }
 #checkout #guestTransferProof { margin-top: 5px; }
 #checkout #attachGuestTransferProof { width: 100%; min-height: 44px; }
@@ -1125,6 +1135,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   <div id="receiptCash" class="receipt-lines" hidden><div><span data-i18n="Получено наличными">Получено наличными</span><strong id="receiptTendered"></strong></div><div><span data-i18n="Сдача">Сдача</span><strong id="receiptChange"></strong></div></div><div class="receipt-instructions">
   <p id="paymentState" role="status"></p>
   <p id="receiptHint"></p>
+  <section id="receiptDeliveryProgress" aria-live="polite" hidden></section>
   <div id="receiptCourierContact" hidden>
     <button id="receiptCourierChat" type="button" data-i18n="Чат с курьером">Чат с курьером</button>
     <button id="receiptCourierCall" type="button" data-i18n="Позвонить курьеру" hidden>Позвонить курьеру</button>
@@ -2892,7 +2903,8 @@ function renderReceiptList(list,orders,emptyKey){
     const awaitingPayment=paymentPending(order);
     const deliveryStatus=order.orderType==='delivery'&&!terminal(order)
       ? ({picked_up:'Курьер в пути',courier_assigned:'Курьер назначен',delivered:'Заказ доставлен'})[order.deliveryStatus] : '';
-    const status=awaitingPayment?'Ожидаем оплату':deliveryStatus||
+    const greenProgress=deliveryProgressModel(order,I.locale());
+    const status=awaitingPayment?'Ожидаем оплату':greenProgress?.green&&order.status==='ready'?greenProgress.title:deliveryStatus||
       (order.orderType==='delivery'&&order.status==='completed'?'Заказ доставлен':statuses[order.status]);
     const tone=awaitingPayment?'payment':order.status==='cancelled'?'cancelled':'progress';
     const item=order.items?.[0];
@@ -3001,6 +3013,48 @@ $('receiptCourierCall').onclick=()=>{
   if(canContactCourier(lastOrder))window.ummaDeliveryContact?.callCourier(lastOrder.id);
 };
 window.ummaDeliveryContact?.guestIdentity(()=>canContactCourier(lastOrder)?lastOrder:activeReceipts().find(canContactCourier));
+function deliveryProgressModel(order,locale='ru') {
+ if(!order||(order.orderType||order.order_type)!=='delivery'||order.status==='cancelled'||order.paymentStatus==='refunded')return null;
+ const lang=String(locale).toLowerCase().startsWith('ru')?0:String(locale).toLowerCase().startsWith('vi')?2:1;
+ const tr=(ru,en,vi)=>[ru,en,vi][lang];
+ const green=order.isGreenSm===true||Boolean(order.greenSmStage);
+ const delivered=order.status==='completed'||order.greenSmStage==='delivered'||order.deliveryStatus==='delivered';
+ const phase=green?order.greenSmStage:order.deliveryStatus;
+ const steps=[tr('Заказ оформлен','Order placed','Đã đặt hàng'),tr('Готовится','Preparing','Đang chuẩn bị'),tr('Заказ готов','Order ready','Đơn hàng đã sẵn sàng'),tr('Курьер назначается','Courier dispatch','Đang điều phối tài xế'),tr('Курьер в пути','Out for delivery','Đang giao hàng'),tr('Заказ доставлен','Delivered','Đã giao hàng')];
+ let active=0;
+ if(delivered)active=5;
+ else if(phase==='picked_up')active=4;
+ else if(order.status==='ready')active=['booked','assigned','arrived','courier_assigned'].includes(phase)?3:2;
+ else if(order.status==='preparing')active=1;
+ let title=steps[active];
+ if(active===2)title=tr('Заказ готов · ожидаем курьера','Order ready · awaiting courier','Đơn đã sẵn sàng · đang chờ tài xế');
+ if(active===3)title=phase==='booked'?tr('Курьер вызван','Courier requested','Đã gọi tài xế'):phase==='arrived'?tr('Курьер прибыл','Courier arrived','Tài xế đã đến'):tr('Курьер назначен','Courier assigned','Đã có tài xế');
+ if(order.paymentStatus==='pending'&&order.paymentMethod!=='cash'&&!delivered&&active===0)title=tr('Ожидаем подтверждение оплаты','Awaiting payment confirmation','Đang chờ xác nhận thanh toán');
+ const raw=order.greenSmTrackingUrl;
+ const tracking=green&&!delivered&&active===4&&typeof raw==='string'&&raw.length<=1000&&/^https:\/\/(?:[a-z0-9-]+\.)*(?:greensm\.com|xanhsm\.com)\/[a-z0-9][^\s\\\x00-\x1f\x7f]*$/i.test(raw)?raw:null;
+ return {green,active,title,steps,delivered,tracking,heading:green?'Green SM Express':tr('Доставка','Delivery','Giao hàng'),trackLabel:tr('Отследить доставку Green','Track Green delivery','Theo dõi giao hàng Green'),note:green&&!delivered?tr('Статус обновляется по подтверждениям кафе.','Status updates when the cafe confirms each step.','Trạng thái cập nhật khi quán xác nhận từng bước.'):''};
+}
+function renderDeliveryProgress(order){
+ const model=deliveryProgressModel(order,I.locale()),panel=$('receiptDeliveryProgress');
+ panel.hidden=!model;
+ if(!model){panel.replaceChildren();delete panel.dataset.signature;return;}
+ const sig=JSON.stringify(model);
+ if(panel.dataset.signature===sig)return;
+ panel.dataset.signature=sig;
+ const heading=document.createElement('strong');heading.className='receipt-delivery-heading';heading.textContent=model.heading;
+ const current=document.createElement('p');current.className='receipt-delivery-current';current.textContent=model.title;
+ const steps=document.createElement('ol');steps.className='receipt-delivery-steps';
+ model.steps.forEach((label,i)=>{
+  const li=document.createElement('li');li.dataset.state=i<model.active||model.delivered?'done':i===model.active?'current':'next';
+  if(i===model.active&&!model.delivered)li.setAttribute('aria-current','step');
+  const mark=document.createElement('span');mark.className='receipt-delivery-mark';mark.setAttribute('aria-hidden','true');mark.textContent=li.dataset.state==='done'?'✓':String(i+1);
+  const name=document.createElement('span');name.textContent=label;li.append(mark,name);steps.append(li);
+ });
+ panel.replaceChildren(heading,current,steps);
+ if(model.note){const note=document.createElement('small');note.textContent=model.note;panel.append(note);}
+ if(model.tracking){const link=document.createElement('a');link.className='plain-btn bank-link';link.textContent=model.trackLabel;link.href=model.tracking;link.target='_blank';link.rel='noopener noreferrer';panel.append(link);}
+}
+
 function renderSuccess(){
   renderReceiptLinks();
   if(!lastOrder)return;
@@ -3013,13 +3067,14 @@ function renderSuccess(){
   $('success').toggleAttribute('data-kaspi-pending', lastOrder.payment?.currency==='KZT'&&!$('numberTransfer').hidden);
   $('successNumber').textContent=t('Заказ №{number}',{number:String(lastOrder.orderNumber)});
   $('successTotal').textContent=money(lastOrder.totalVnd);
+  renderDeliveryProgress(lastOrder);
   const courierContact=$('receiptCourierContact');
   courierContact.hidden=!canReadCourierChat(lastOrder);
   $('receiptCourierCall').hidden=!canContactCourier(lastOrder)||!window.ummaDeliveryContact?.callAvailable||
     !['courier_assigned','picked_up'].includes(lastOrder.deliveryStatus);
   const tracking=$('receiptTracking');
   tracking.hidden=(lastOrder.orderType||lastOrder.order_type)!=='delivery'||terminal(lastOrder)||lastOrder.deliveryStatus==='delivered'||
-    !(/^[a-f0-9]{64}$/.test(lastOrder.trackingToken||'')||(lastOrder.id&&lastOrder.requestKey))||Boolean(lastOrder.greenSmStage);
+    !(/^[a-f0-9]{64}$/.test(lastOrder.trackingToken||'')||(lastOrder.id&&lastOrder.requestKey))||Boolean(lastOrder.greenSmStage||lastOrder.isGreenSm);
   const canTrack=!tracking.hidden&&lastOrder.deliveryStatus==='picked_up';
   tracking.setAttribute('aria-disabled',String(!canTrack));
   if(canTrack){
@@ -3187,7 +3242,7 @@ async function refreshAvailability(){
 let deliveryButtonSyncBusy=false;
 async function syncDeliveryButton(){
  if(deliveryButtonSyncBusy||document.hidden)return;
- const candidates=activeReceipts().filter(o=>(o.orderType||o.order_type)==='delivery'&&!o.greenSmStage&&
+ const candidates=activeReceipts().filter(o=>(o.orderType||o.order_type)==='delivery'&&!o.greenSmStage&&!o.isGreenSm&&
   (o.id&&o.requestKey||/^[a-f0-9]{64}$/.test(o.trackingToken||'')));
  if(!candidates.length)return;
  deliveryButtonSyncBusy=true;
