@@ -20,7 +20,7 @@ Deno.serve(async (req:Request)=>{
  let action;
  try{const raw=await req.text();if(raw.length>256)return reply({ok:false,code:'INVALID_REQUEST'},400);action=raw?JSON.parse(raw).action:undefined;}catch{return reply({ok:false,code:'INVALID_REQUEST'},400);}
  if(action==='config')return reply({ok:true,mode:'live',appIdConfigured:Boolean(appId),appSecretConfigured:Boolean(secret),liveCredentialFormat:Boolean(appId&&secret&&/^app_live_[A-Za-z0-9_-]+$/.test(appId)&&/^sk_live_[A-Za-z0-9_-]+$/.test(secret))});
- if(!['auth','quote'].includes(action))return reply({ok:false,code:'INVALID_ACTION'},400);
+ if(!['auth','quote','quote_danang'].includes(action))return reply({ok:false,code:'INVALID_ACTION'},400);
  if(!appId||!secret)return reply({ok:false,mode:'live',code:'LIVE_CREDENTIALS_NOT_CONFIGURED'},503);
  if(!/^app_live_[A-Za-z0-9_-]+$/.test(appId)||!/^sk_live_[A-Za-z0-9_-]+$/.test(secret))return reply({ok:false,mode:'live',code:'LIVE_CREDENTIALS_REQUIRED'},400);
  try{
@@ -29,8 +29,10 @@ Deno.serve(async (req:Request)=>{
   const data=await response.json();
   if(typeof data.access_token!=='string'||data.access_token.length<10||String(data.token_type).toLowerCase()!=='bearer')return reply({ok:false,mode:'live',code:'INVALID_AUTH_RESPONSE'},502);
   if(action==='auth')return reply({ok:true,mode:'live',authenticated:true,providerStatus:response.status});
-  // Explicit quote-only request; fixed coordinates, no customer contacts.
-  const quote=await fetch('https://pro.allingo.vn/api/v1/inquiries',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json',Authorization:'Bearer '+data.access_token},body:JSON.stringify({type:'on_demand',pickup:{location:{lat:12.280000,lng:109.200000}},dropoff:{location:{lat:12.270000,lng:109.195000}},package:{weight:1.0,length:20,width:15,height:10}}),signal:AbortSignal.timeout(12000)});
+  // Explicit quote-only requests: original Nha Trang route or a Da Nang control.
+  // Allingo lists Da Nang among its Green partner cities; no carrier filter guessed.
+  const route=action==='quote_danang'?{city:'Da Nang',pickup:{lat:16.0678,lng:108.2208},dropoff:{lat:16.0578,lng:108.2160}}:{city:'Nha Trang',pickup:{lat:12.280000,lng:109.200000},dropoff:{lat:12.270000,lng:109.195000}};
+  const quote=await fetch('https://pro.allingo.vn/api/v1/inquiries',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json',Authorization:'Bearer '+data.access_token},body:JSON.stringify({type:'on_demand',pickup:{location:route.pickup},dropoff:{location:route.dropoff},package:{weight:1.0,length:20,width:15,height:10}}),signal:AbortSignal.timeout(12000)});
   if(!quote.ok)return reply({ok:false,mode:'live',authenticated:true,code:'INQUIRY_REJECTED',providerStatus:quote.status},502);
   const result=await quote.json();
   if(!result||typeof result!=='object')return reply({ok:false,mode:'live',authenticated:true,code:'INVALID_INQUIRY_RESPONSE'},502);
@@ -66,6 +68,6 @@ Deno.serve(async (req:Request)=>{
    const currency=safeLabel(v.currency)??null;
    return {index,fields,price,currency,illustrativePriceWith15Percent:currency==='VND'&&price!==null?price+Math.floor((price*15+50)/100):null};
   });
-  return reply({ok:true,mode:'live',authenticated:true,inquiryResponded:true,providerStatus:quote.status,fareFields,quoteSummaries,quoteCount:quotes.length,note:'Live inquiry diagnostic only; no booking; carrier, coverage and complete charges must be verified before checkout.'});
+  return reply({ok:true,mode:'live',authenticated:true,inquiryResponded:true,providerStatus:quote.status,route,fareFields,quoteSummaries,quoteCount:quotes.length,note:'Live inquiry diagnostic only; no booking; carrier, coverage and complete charges must be verified before checkout.'});
  }catch{return reply({ok:false,mode:'live',code:'PROVIDER_UNAVAILABLE'},502);}
 });
