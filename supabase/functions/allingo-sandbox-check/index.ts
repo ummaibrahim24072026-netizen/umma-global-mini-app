@@ -48,6 +48,25 @@ Deno.serve(async (req:Request)=>{
    }
   }
   scan(result,'',0);
-  return reply({ok:true,mode:'sandbox',authenticated:true,inquiryResponded:true,providerStatus:quote.status,fareFields,note:'Simulated inquiry only; no order booked; not a live Green fare.'});
+  // Only bounded, explicitly selected metadata from each simulated quote.
+  // Do not emit raw responses, contact/address data, or credentials.
+  const quotes=Array.isArray(result.quotes)?result.quotes:[];
+  const safeLabel=(v:unknown)=>typeof v==='string'&&v.length<=100&&/^[\p{L}\p{N} _().&+/-]+$/u.test(v)&&!/(?:^|\s)(?:sk_|sb_secret_|whsec_|Bearer\s|eyJ)/i.test(v)?v:undefined;
+  const quoteSummaries=quotes.slice(0,20).map((q:unknown,index:number)=>{
+   const v=q&&typeof q==='object'?q as Record<string,unknown>:{};
+   const fields:Record<string,string>={};
+   const allowed=['carrier','carrier_code','carrierCode','carrier_name','carrierName','provider','provider_code','providerCode','provider_name','providerName','service','service_code','serviceCode','service_name','serviceName','service_type','serviceType','currency'];
+   for(const k of allowed){
+    const label=safeLabel(v[k]);if(label!==undefined)fields[k]=label;
+    else if(v[k]&&typeof v[k]==='object'){
+     const inner=v[k] as Record<string,unknown>;
+     for(const key of ['code','name','type']){const nested=safeLabel(inner[key]);if(nested!==undefined)fields[k+'.'+key]=nested;}
+    }
+   }
+   const price=typeof v.price==='number'&&Number.isSafeInteger(v.price)&&v.price>=0&&v.price<=100000000?v.price:null;
+   const currency=safeLabel(v.currency)??null;
+   return {index,fields,price,currency,illustrativePriceWith15Percent:currency==='VND'&&price!==null?price+Math.floor((price*15+50)/100):null};
+  });
+  return reply({ok:true,mode:'sandbox',authenticated:true,inquiryResponded:true,providerStatus:quote.status,fareFields,quoteSummaries,quoteCount:quotes.length,note:'Simulated inquiry only; no order booked; not a live Green fare.'});
  }catch{return reply({ok:false,mode:'sandbox',code:'PROVIDER_UNAVAILABLE'},502);}
 });
