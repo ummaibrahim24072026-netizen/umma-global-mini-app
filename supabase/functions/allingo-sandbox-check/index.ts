@@ -5,7 +5,17 @@ const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status
 Deno.serve(async (req:Request)=>{
  if(req.method!=='POST')return reply({ok:false},405);
  const serviceKey=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
- if(!serviceKey||req.headers.get('Authorization')!=='Bearer '+serviceKey)return reply({ok:false},403);
+ // Opaque Supabase secret API keys are not JWTs. Match only the actual
+ // server-injected default secret (never a prefix, publishable key or claim).
+ let defaultSecret='';
+ try{
+  const configured=JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS')||'{}');
+  if(typeof configured.default==='string'&&configured.default.startsWith('sb_secret_'))defaultSecret=configured.default;
+ }catch{/* fail closed */}
+ const apikey=req.headers.get('apikey');
+ const authorized=Boolean(defaultSecret&&apikey===defaultSecret)||
+  Boolean(serviceKey&&req.headers.get('Authorization')==='Bearer '+serviceKey);
+ if(!authorized)return reply({ok:false,code:'SUPABASE_AUTH_REQUIRED'},403);
  const appId=Deno.env.get('ALLINGO_TEST_APP_ID')||defaultAppId;
  const secret=Deno.env.get('ALLINGO_TEST_APP_SECRET');
  if(!secret)return reply({ok:false,mode:'sandbox',code:'TEST_SECRET_NOT_CONFIGURED'},503);
