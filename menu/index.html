@@ -1100,7 +1100,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   <div class="checkout-note" id="pickupInfo">
     <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 10c0 5-7 10-7 10s-7-5-7-10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.2"/></svg>
     <span id="pickupAddress">HALAL UMMA</span>
-  </div><p class="guest-hint" id="checkoutDeliveryHint" hidden data-i18n="Бесплатная доставка от 100 000 ₫. При меньшей сумме доставка стоит 30 000 ₫.">Бесплатная доставка от 100 000 ₫. При меньшей сумме доставка стоит 30 000 ₫.</p><section id="deliveryFields" hidden><p id="deliveryPointState" class="guest-hint" role="status" data-i18n="Выберите точку доставки на карте.">Выберите точку доставки на карте.</p><div class="delivery-map-actions"><button type="button" id="deliveryLocate" class="plain-btn" data-i18n="Моё местоположение">Моё местоположение</button><button type="button" id="deliveryMapOpen" hidden class="plain-btn" data-i18n="Указать на карте">Указать на карте</button></div><div id="deliveryMap" hidden></div><label class="field"><span data-i18n="Адрес доставки">Адрес доставки</span><input id="deliveryAddress" autocomplete="street-address" minlength="8" maxlength="250"></label><label class="field"><span data-i18n="Телефон для доставки">Телефон для доставки</span><input id="deliveryPhone" type="tel" autocomplete="tel" maxlength="32" disabled></label></section><fieldset class="payment-choice"><legend data-i18n="Способ оплаты">Способ оплаты</legend>
+  </div><section id="deliveryFields" hidden><p id="deliveryPointState" class="guest-hint" role="status" data-i18n="Выберите точку доставки на карте.">Выберите точку доставки на карте.</p><div class="delivery-map-actions"><button type="button" id="deliveryLocate" class="plain-btn" data-i18n="Моё местоположение">Моё местоположение</button><button type="button" id="deliveryMapOpen" hidden class="plain-btn" data-i18n="Указать на карте">Указать на карте</button></div><div id="deliveryMap" hidden></div><label class="field"><span data-i18n="Адрес доставки">Адрес доставки</span><input id="deliveryAddress" autocomplete="street-address" minlength="8" maxlength="250"></label><label class="field"><span data-i18n="Телефон для доставки">Телефон для доставки</span><input id="deliveryPhone" type="tel" autocomplete="tel" maxlength="32" disabled></label></section><fieldset class="payment-choice"><legend data-i18n="Способ оплаты">Способ оплаты</legend>
 <div class="checkout-payment-options" data-special-ordinary>
 <label id="cashPaymentChoice"><input type="radio" name="paymentMethod" value="cash" checked><span data-i18n="Наличные">Наличные</span></label>
 <label><input type="radio" name="paymentMethod" value="usd"><span data-i18n="Наличные USD">Наличные USD</span></label>
@@ -1615,7 +1615,7 @@ function loadPaymentQuote(method){
  quoteRequests.set(method,request);
  renderCheckoutAmounts();
 }
-const deliveryFee=subtotal=>subtotal<100000?30000:0;
+const deliveryFee=()=>30000;
 function requestedCashAmount(){
  const value=$('deliveryCashAmount').value.replace(/\s/g,'');
  if(!value)return null;
@@ -1672,8 +1672,7 @@ function syncCheckoutMode(){
  const mode=$('orderType').value;
  orderModeInputs.forEach(input=>{input.checked=input.value===mode;});
  $('pickupInfo').hidden=mode==='delivery';
- $('checkoutDeliveryHint').hidden=mode!=='delivery';
- const cashLabel=$('cashPaymentChoice').querySelector('[data-i18n]');
+  const cashLabel=$('cashPaymentChoice').querySelector('[data-i18n]');
  cashLabel.dataset.i18n=mode==='delivery'?'Наличные курьеру':'Наличные';
  cashLabel.textContent=t(cashLabel.dataset.i18n);
  syncPaymentAvailability();
