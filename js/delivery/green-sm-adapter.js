@@ -29,6 +29,7 @@
       ${next ? `<button type="button" class="kitchen-action" data-green-stage="${next[0]}">${next[1]}</button>` : ''}
       <button type="button" class="kitchen-action" data-green-details
         data-booking="${escape(order.green_sm_booking_id)}" data-tracking="${escape(order.green_sm_tracking_url)}">Номер и ссылка доставки</button>
+      ${['arrived','picked_up'].includes(order.green_sm_stage)?`<button type="button" class="kitchen-action" data-green-evidence-order="${escape(order.id)}">Фотографии доставки</button>`:''}
       <p role="status" data-green-status></p>
     </section>`;
   }
