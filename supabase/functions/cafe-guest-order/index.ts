@@ -97,8 +97,8 @@ Deno.serve(async req=>{
    const trackingHash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(trackingToken))),v=>v.toString(16).padStart(2,'0')).join('');
    const {data,error}=await db.rpc('cafe_assortment_checkout',{p_client:client.key,p_location:cafeId,
     p_request:b.specialRequestId,p_ip_hash:trackingHash,
-    p_data:{name:b.name,phone:b.phone,address:b.address,latitude:b.latitude,longitude:b.longitude,trackingHash}});
-   if(error)return reply({ok:false,code:/^ASSORTMENT_[A-Z_]+$/.test(error.message)?error.message:'ASSORTMENT_INVALID_REQUEST'},409);
+    p_data:{name:b.name,phone:b.phone,address:b.address,latitude:b.latitude,longitude:b.longitude,trackingHash,greenQuoteKey:b.greenQuoteKey}});
+   if(error)return reply({ok:false,code:/^(?:ASSORTMENT|GREEN)_[A-Z_]+$/.test(error.message)?error.message:'ASSORTMENT_INVALID_REQUEST'},409);
    const {data:o,error:orderError}=await db.from('cafe_orders').select('*').eq('id',data.orderId).single();
    if(orderError)return reply({ok:false,code:'ASSORTMENT_ERROR'},503);
    return reply({ok:true,requestKey:data.requestKey,trackingToken:o.order_type==='delivery'?trackingToken:null,
@@ -133,7 +133,7 @@ Deno.serve(async req=>{
    :b.paymentMethod==='bank_transfer'
    ?await db.rpc('submit_cafe_web_ruble_order',{p_args:args,p_vnd_per_rub:quote?.vndPerRub??null,p_quoted_at:quote?.quotedAt??null})
    :await db.rpc(delivery?'submit_cafe_guest_delivery_v4':'submit_cafe_guest_order_v3',args);
-  if(error){if(['COMBO_PRICE_CHANGED','INVALID_COMBO_SELECTION'].includes(error.message))return reply({ok:false,code:error.message},409);if(['CASH_AMOUNT_TOO_LOW','PAYMENT_METHOD_UNAVAILABLE','PAYMENT_RATE_UNAVAILABLE'].includes(error.message))return reply({ok:false,code:error.message},422);if(error.message?.includes('RUBLE_RATE_UNAVAILABLE'))return reply({ok:false,code:'RUBLE_RATE_UNAVAILABLE'},422);if(error.message?.includes('READY_STOCK_UNAVAILABLE'))return reply({ok:false,code:'STOCK_UNAVAILABLE',error:'Часть блюд уже закончилась. Обновите корзину.'},409);console.error('Guest checkout rejected',error.code,error.message);return reply({ok:false,error:'Не удалось оформить заказ. Проверьте данные или позвоните в кафе.'},400);}
+  if(error){if(['COMBO_PRICE_CHANGED','INVALID_COMBO_SELECTION','GREEN_QUOTE_REQUIRED'].includes(error.message))return reply({ok:false,code:error.message},409);if(['CASH_AMOUNT_TOO_LOW','PAYMENT_METHOD_UNAVAILABLE','PAYMENT_RATE_UNAVAILABLE'].includes(error.message))return reply({ok:false,code:error.message},422);if(error.message?.includes('RUBLE_RATE_UNAVAILABLE'))return reply({ok:false,code:'RUBLE_RATE_UNAVAILABLE'},422);if(error.message?.includes('READY_STOCK_UNAVAILABLE'))return reply({ok:false,code:'STOCK_UNAVAILABLE',error:'Часть блюд уже закончилась. Обновите корзину.'},409);console.error('Guest checkout rejected',error.code,error.message);return reply({ok:false,error:'Не удалось оформить заказ. Проверьте данные или позвоните в кафе.'},400);}
   if(delivery&&data?.order){data.trackingToken=trackingToken;data.order.orderType='delivery';}
   if(data?.order){
    const o=data.order;
