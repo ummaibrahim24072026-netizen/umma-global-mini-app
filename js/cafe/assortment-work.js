@@ -35,11 +35,22 @@
   en:['Customer demand','Loading votes…','Could not refresh votes. Please retry.','No votes yet','Goal reached','Votes remaining','No votes','Votes indicate interest, not paid orders.'],
   vi:['Nhu cầu khách hàng','Đang tải lượt bình chọn…','Không thể cập nhật lượt bình chọn. Vui lòng thử lại.','Chưa có lượt bình chọn','Đã đạt mục tiêu','Số lượt còn thiếu','Chưa có lượt bình chọn','Lượt bình chọn thể hiện sự quan tâm, không phải đơn đã thanh toán.']
  };
+ const voterLabels={
+  ru:['Кто проголосовал','Имя не указано','Имя указано клиентом','Не удалось загрузить список.','Список пуст'],
+  en:['View voters','Name not provided','Self-reported name','Could not load voters.','No voters'],
+  vi:['Xem người bình chọn','Chưa cung cấp tên','Tên do khách cung cấp','Không thể tải danh sách.','Chưa có người bình chọn']
+ };
+ const voterText=()=>voterLabels[lang()]||voterLabels.en;
+ function voterRows(waits){
+  const labels=voterText();
+  return waits.length?'<ol>'+waits.map(v=>'<li><strong>'+esc(v.voterName||labels[1])+'</strong> · '+esc(formatTime(v.createdAt))+(v.identifiedBy==='self_reported'?' <small>('+esc(labels[2])+')</small>':'')+'</li>').join('')+'</ol>':'<p>'+esc(labels[4])+'</p>';
+ }
  function demandRows(products,labels){
   return products.map(p=>{
    const votes=Number(p.waitingCount),target=Number(p.waitingTarget);
    const fmt=new Intl.NumberFormat(lang());
-   return '<div style="padding:.65rem 0;border-block-end:1px solid var(--umma-brand-line,#c5dcde)"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:.75rem"><strong>'+esc(name(p))+'</strong><bdi style="white-space:nowrap">'+esc(fmt.format(votes))+' / '+esc(fmt.format(target))+'</bdi></div><progress style="width:100%;height:.65rem;accent-color:#00B8C8" max="'+target+'" value="'+Math.min(votes,target)+'" aria-label="'+esc(name(p))+'"></progress><small class="work-sales-muted">'+esc(votes>=target?labels[4]:labels[5]+' '+fmt.format(target-votes))+'</small></div>';
+   return '<div style="padding:.65rem 0;border-block-end:1px solid var(--umma-brand-line,#c5dcde)"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:.75rem"><strong>'+esc(name(p))+'</strong><bdi style="white-space:nowrap">'+esc(fmt.format(votes))+' / '+esc(fmt.format(target))+'</bdi></div><progress style="width:100%;height:.65rem;accent-color:#00B8C8" max="'+target+'" value="'+Math.min(votes,target)+'" aria-label="'+esc(name(p))+'"></progress><small class="work-sales-muted">'+esc(votes>=target?labels[4]:labels[5]+' '+fmt.format(target-votes))+'</small>'+
+    (votes>0&&data.canViewVoters?'<button type="button" data-demand-voters="'+esc(p.id)+'" style="margin-block-start:.4rem;display:block">'+esc(voterText()[0])+' ('+esc(fmt.format(votes))+')</button>':'')+'</div>';
   }).join('');
  }
  function renderDemand(){
@@ -68,6 +79,20 @@
   zero.querySelector('summary').textContent=labels[6]+' ('+empty.length+')';
   zero.querySelector('div').innerHTML=demandRows(empty,labels);
  }
+ demand.addEventListener('click',async event=>{
+  const control=event.target.closest('[data-demand-voters]');
+  if(!control||!data?.canViewVoters)return;
+  const id=control.dataset.demandVoters, product=data.products.find(p=>p.id===id), current=location();
+  if(!product)return;
+  const labels=voterText();
+  dialog.innerHTML='<h2>'+esc(name(product))+' · '+esc(labels[0])+'</h2><div data-demand-voter-list role="status">'+esc((demandCopy[lang()]||demandCopy.en)[1])+'</div>'+button('close','close');
+  if(!dialog.open)dialog.showModal();
+  const slot=dialog.querySelector('[data-demand-voter-list]');
+  try{
+   const {waits}=await endpoint('activeWaits',{productId:id});
+   if(slot.isConnected&&dialog.open&&current===location())slot.innerHTML=voterRows(waits);
+  }catch{if(slot.isConnected)slot.textContent=labels[3];}
+ });
  $('webCustomerDemandRefresh')?.addEventListener('click',()=>void load(false));
  $('webOverviewRefresh')?.addEventListener('click',()=>{if(tab==='overview')void load(false);});
  let intakeDraft;
@@ -210,7 +235,7 @@
   if(action==='waits')void update(async()=>{
    const {waits}=await endpoint('activeWaits',{productId:id});
    const list=dialog.querySelector('[data-work-waits="'+CSS.escape(id)+'"]');
-   if(list)list.innerHTML='<ol>'+waits.map(wait=>'<li>'+esc(formatTime(wait.createdAt))+'</li>').join('')+'</ol>';
+   if(list)list.innerHTML=data.canViewVoters?voterRows(waits):'<ol>'+waits.map(wait=>'<li>'+esc(formatTime(wait.createdAt))+'</li>').join('')+'</ol>';
   },control);
  };
  dialog.onsubmit=event=>{

@@ -176,7 +176,21 @@
     const productId=item.dataset.assortmentWait;
     void run(async()=>{
      const unsubscribe=waiting(productId);
-     const operation=api(unsubscribe?'unwait':'wait',{productId},true);
+     const details={productId};
+     if(!unsubscribe&&!window.Telegram?.WebApp?.initData){
+      let voterName='',prefill='';
+      try{voterName=localStorage.getItem('umma-assortment-voter-name')?.trim()||'';prefill=localStorage.getItem('umma-menu-profile-name')?.trim()||'';}catch{}
+      if(!voterName){
+       const labels={ru:'Введите ваше имя. Его увидит владелец кафе в списке голосующих.',en:'Enter your name. The cafe owner will see it in the voter list.',vi:'Nhập tên của bạn. Chủ quán sẽ thấy tên trong danh sách bình chọn.'};
+       const entered=window.prompt(labels[language()]||labels.en,prefill);
+       if(entered===null)return;
+       voterName=entered.trim().slice(0,80);
+       if(!voterName)return;
+       try{localStorage.setItem('umma-assortment-voter-name',voterName);}catch{}
+      }
+      details.voterName=voterName.slice(0,80);
+     }
+     const operation=api(unsubscribe?'unwait':'wait',details,true);
      if(!unsubscribe)void enablePush().catch(()=>{});
      await operation;
      await update();

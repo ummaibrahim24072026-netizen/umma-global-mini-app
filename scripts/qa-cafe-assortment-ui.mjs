@@ -15,6 +15,7 @@ const dom=new JSDOM('<button id="alerts" hidden></button><div id="products"></di
 });
 const {window}=dom;
 const {document}=window;
+window.prompt=()=> 'Test voter';
 window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
 window.HTMLDialogElement.prototype.close=function(){this.open=false;};
 window.fetch=async(url,init)=>{
@@ -60,6 +61,7 @@ try{
  assert.equal(root.querySelector('[data-assortment-wait]').getAttribute('aria-pressed'),'true');
  assert.equal(root.querySelector('[data-assortment-wait]').textContent,'Уведомление включено');
  assert.equal(waits.length,1);
+ assert.equal(calls.find(call=>call.action==='wait').details.voterName,'Test voter');
  assert.equal(window.localStorage.getItem('umma-cafe-assortment-client'),guestKey);
  root.querySelector('[data-assortment-wait]').click();
  await tick();
