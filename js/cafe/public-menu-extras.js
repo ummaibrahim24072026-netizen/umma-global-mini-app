@@ -159,8 +159,9 @@ function receiptDetails(value,{t,money,receiptPhoto}){
  for(const item of value.items||[]){
   addRow(window.ummaMenuI18n.field(item,'name'),item.lineTotalVnd,item.quantity+' × '+money(item.unitPriceVnd),receiptPhoto?.(item,value),item.comboComponents);
  }
- if(value.deliveryFeeVnd||value.discountVnd)addRow(t('Стоимость блюд'),value.subtotalVnd);
- if(value.deliveryFeeVnd)addRow(t('Стоимость доставки'),value.deliveryFeeVnd);
+ const delivery=(value.orderType||value.order_type)==='delivery';
+ if(delivery||value.deliveryFeeVnd||value.discountVnd)addRow(t('Стоимость блюд'),value.subtotalVnd);
+ if(delivery||value.deliveryFeeVnd)addRow(t('Стоимость доставки'),value.deliveryFeeVnd??0);
  if(value.discountVnd)addRow(t('Скидка'),-value.discountVnd);
  details.replaceChildren(...rows);
  const cash=$('receiptCash'),receipt=value.cashReceipt;
