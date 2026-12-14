@@ -1,0 +1,19 @@
+# Green Express tracking and delivery evidence
+
+Status: normalized client model prepared, not connected to live Green. Production menu change separately allows opening the existing official Green tracking link when a paid order has an assigned/arrived/picked-up courier.
+
+## Provider capabilities and limits
+Green's published driver guide requires photos of pickup/handover; Shopee help describes a carrier tracking URL for Green. Neither establishes the availability of GPS, route geometry, map SDK/iframe embedding, ETA or proof media through the partner API. Verify exact contract, permission and retention before using them. AllinGo public shipment guide describes live status updates and a link to the provider; its privacy policy describes proof-of-delivery data received from partners. These do not guarantee Green-specific raw photo or GPS API access. Do not assume undocumented endpoints or reuse a consumer session.
+- https://www.greensm.com/vn-vi/news/xanh-express-huong-dan-chup-anh-dung-quy-cach-khi-giao-nhan-hang
+- https://allingo.vn/en/blog/allingo-dashboard-guide-how-to-create-new-shipments
+
+## UI
+Existing order receipt timeline and order-specific official tracking link remain usable in manual mode. Staff records the actual link using the existing booking details action. In live mode use the provider's own embedded map only if its documented integration and origin policy permit it; otherwise use UMMA's existing map and actual provider GPS. Never label UMMA basemap as Green's own map. Display position observation timestamp, stale state, and no-location state. Never animate a guessed route as live. Stop location display on delivery/cancellation/failure. ETA only when supplied by the provider. Photos: pickup proof and delivery proof as distinct slots; display unavailable if not provided; label staff-uploaded evidence separately.
+The prepared `js/delivery/green-tracking-model.mjs` provides a normalized view for these states, Russian/English/Vietnamese labels and proof references. Mock tests passed. It is not yet imported by production and does not render a map or fetch media itself.
+
+## Server contract
+Use dedicated authenticated receipt endpoint with existing order/request-key grant or authorized staff access. Bind external booking ID to exactly one UMMA order and provider. Store event IDs, stage, source, event occurrence time, receipt time, location observation time and verified proof references. Separate live/sandbox records. Verify the provider signature over the documented raw-body scheme, timestamp/replay protection and event ownership before persistence. Never accept a provider callback as evidence of food payment. Handle out-of-order stage updates and reconcile cancellation/failure/return cases; do not mark delivered based on a generic failure or a simulated event. Limit GPS reads/polling; store only necessary last position and avoid leaking another order's data. Clear position on terminal states. Do not store public tracking bearer links in logs.
+Media fetched only from verified provider hosts with safe redirect/size/type limits, stored privately, access by order-scoped short-lived grant; no public bucket or unverified remote image. Bind pickup and dropoff evidence to correct order and stage. Use retention schedule and remove personal information not needed for delivery. Staff-only proof ingestion separately authorized and audited.
+
+## Activation tests
+Provider contract and sandbox: authenticate, quote, book synthetic delivery, accept signed events, verify duplicate/reordered/wrong-order and wrong-mode rejection, GPS freshness and two evidence kinds, private photo access, cancellation and terminal stop. Verify actual Green carrier/service and tracking link plus permitted media/GPS before live launch. Test real delivery only when explicitly authorized. Until then keep manual mode and do not display simulator data to real customers.
