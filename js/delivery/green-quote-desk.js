@@ -3,6 +3,8 @@
 'use strict';
 const endpoint='https://zwzojugspldexyyljwpr.supabase.co/functions/v1/cafe-green-quote';
 const launchUrl='https://vn.greensm.com/3eCA/8li1xfm7';
+// Official dedicated Express booking portal; login may be required. No undocumented URL parameters.
+const expressWebUrl='https://booking.greensm.com/login';
 const root=document.getElementById('counterGreenQuoteRequests');
 if(!root)return;
 const list=root.querySelector('[data-green-requests]'),status=root.querySelector('[data-green-quote-desk-status]'),reload=root.querySelector('[data-green-quote-refresh]'),count=root.querySelector('[data-green-quote-count]');
@@ -32,6 +34,7 @@ function makeCard(q){
  const title=node('strong','Запрос Green Express · '+String(q.request_key).slice(0,8));
  const pickup=addressField('Откуда забрать',q.pickup_address),destination=addressField('Куда доставить',q.address),coords=addressField('Координаты',q.latitude+', '+q.longitude);
  const open=node('a','Скопировать адрес и открыть Green','kitchen-action');open.href=launchUrl;open.target='_blank';open.rel='noopener noreferrer';open.onclick=()=>copy(destination.input.value,destination.input);
+ const express=node('a','Открыть Green Express в браузере','kitchen-action');express.href=expressWebUrl;express.target='_blank';express.rel='noopener noreferrer';express.onclick=()=>copy(coords.input.value,coords.input);
  const form=node('form');form.style.cssText='display:grid;gap:8px;';
  const label=node('label',undefined,'field');label.append(node('span','Фактический тариф Green (₫)'));const amount=node('input');amount.type='number';amount.inputMode='numeric';amount.min='1';amount.max='1000000';amount.step='1';amount.required=true;amount.placeholder='Введите цену из Express';label.append(amount);
  const preview=node('p','Цена клиенту: —');const save=node('button','Подтвердить тариф клиенту','primary');save.type='submit';save.disabled=true;
@@ -48,7 +51,7 @@ function makeCard(q){
   }catch(error){status.textContent=error.message==='GREEN_QUOTE_EXPIRED'?'Запрос устарел. Клиент должен запросить новый тариф.':error.message==='GREEN_QUOTE_ALREADY_CONFIRMED'?'Этот тариф уже подтверждён.':'Не удалось подтвердить тариф. Обновите список и повторите.';amount.disabled=false;save.disabled=!valid();}
  };
  form.append(label,preview,save);
- card.append(title,pickup.wrap,button('Копировать адрес кафе',()=>copy(pickup.input.value,pickup.input)),destination.wrap,coords.wrap,button('Копировать координаты',()=>copy(coords.input.value,coords.input)),open,node('small','Выберите Express, проверьте адрес кафе и вставьте адрес клиента. На этом этапе не вызывайте курьера.'),form);
+ card.append(title,pickup.wrap,button('Копировать адрес кафе',()=>copy(pickup.input.value,pickup.input)),destination.wrap,coords.wrap,button('Копировать координаты',()=>copy(coords.input.value,coords.input)),express,node('small','Веб-кабинет Express может потребовать вход. Координаты скопированы при нажатии; вставьте их вручную. Проверьте адрес кафе. На этапе расчёта не вызывайте курьера.'),open,node('small','В приложении выберите Express и вставьте адрес клиента.'),form);
  return card;
 }
 async function refresh(force=false){
