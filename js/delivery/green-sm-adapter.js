@@ -33,8 +33,43 @@
     </section>`;
   }
 
+  // Preview only. This opens the official app and copies a destination; it does not quote or book.
+  function quoteHandoff(order, location) {
+    if (!handles(order) || ['completed','cancelled'].includes(order.status)) return '';
+    const destination=String(order.delivery_address||'').split(/\nТочка доставки: /)[0].trim();
+    const coords=window.ummaMapLinks?.parseAddress(order.delivery_address);
+    const point=coords?window.ummaMapLinks.coords(coords):'';
+    const pickup=String(location?.address||'').trim();
+    if(!destination||!pickup)return '<p>Проверьте адрес кафе и адрес доставки.</p>';
+    return `<section class="green-quote-handoff">
+      <strong>Green Express · проверка тарифа</strong>
+      <p>Откройте Green, выберите Express и вставьте скопированный адрес назначения. Проверьте адрес кафе. Не вызывайте курьера на этапе расчёта.</p>
+      <label class="field">Откуда забрать<input readonly value="${escape(pickup)}"></label>
+      <button type="button" class="kitchen-action" data-green-quote-copy="${escape(pickup)}">Копировать адрес кафе</button>
+      <label class="field">Куда доставить<input readonly value="${escape(destination)}"></label>
+      ${point?`<button type="button" class="kitchen-action" data-green-quote-copy="${escape(point)}">Копировать координаты</button>`:''}
+      <a class="kitchen-action" href="${launchUrl}" target="_blank" rel="noopener noreferrer" data-green-quote-copy="${escape(destination)}">Скопировать адрес и открыть Green</a>
+      <p role="status" data-green-quote-status>Проверка тарифа. Цена заказа не изменяется этой кнопкой.</p>
+    </section>`;
+  }
+
+  document.addEventListener('click', event => {
+    const button=event.target.closest?.('[data-green-quote-copy]');
+    if(!button)return;
+    const panel=button.closest('.green-quote-handoff');
+    const status=panel?.querySelector('[data-green-quote-status]');
+    const fail=()=>{if(status)status.textContent='Не удалось скопировать. Скопируйте адрес из поля вручную.';};
+    try{
+      if(!navigator.clipboard?.writeText){fail();return;}
+      // Start clipboard write in the click gesture; allow the native link to open.
+      void navigator.clipboard.writeText(button.dataset.greenQuoteCopy).then(()=>{
+        if(status)status.textContent='Скопировано. Вставьте данные в Green Express.';
+      },fail);
+    }catch{fail();}
+  });
+
   function card(order, location) {
-    if (order.status !== 'ready' || order.payment_status !== 'paid' || order.preorder_waiting) return '';
+    if (order.status !== 'ready' || order.payment_status !== 'paid' || order.preorder_waiting) return quoteHandoff(order,location);
     const pickup = location?.address;
     const point = window.ummaMapLinks?.parseAddress(order.delivery_address);
     const address = order.delivery_address?.split(/\nТочка доставки: /)[0];
@@ -146,5 +181,5 @@
       data-owner="${escape(order.accepted_by_telegram_id)}">Передать приготовление</button><small role="status"></small>`;
   }
 
-  window.ummaGreenSm = {handles, card, transfer};
+  window.ummaGreenSm = {handles, card, transfer, quoteHandoff};
 })();
