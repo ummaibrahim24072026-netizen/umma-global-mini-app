@@ -4,6 +4,8 @@
 const $=id=>document.getElementById(id),I=window.ummaMenuI18n,t=I.t;
 const query=new URLSearchParams(location.search), fragment=new URLSearchParams(location.hash.slice(1));
 const token=fragment.get('token')||query.get('token')||'';
+const grabKey=fragment.get('grab')||'';
+const grabTracking=Boolean(grabKey);
 let requestKey=fragment.get('requestKey')||query.get('requestKey')||'';
 let orderId=fragment.get('orderId')||query.get('orderId')||'';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -13,7 +15,7 @@ const mapFallback={lat:12.245,lng:109.194};
 const mapArchive=new URL('assets/maps/nha-trang-v1.pmtiles',document.baseURI);
 // Old tracking links carried only a token. Recover the original order-bound
 // checkout key from this device's saved receipt, without ever guessing a key.
-if(!requestKey||!orderId){
+if(!grabTracking&&(!requestKey||!orderId)){
  try{
   const stored=[localStorage.getItem('umma-menu-receipt'),sessionStorage.getItem('umma-menu-receipt')];
   for(const store of [localStorage,sessionStorage]){
@@ -345,7 +347,15 @@ function labels(){
  $('orderNumber').textContent=$('orderNumber').hidden?'':t('Заказ №{number}',{number});
  const state=data?.state;
  const label=['courier_assigned','picked_up',...terminal].includes(state)?names[state]:names[data?.orderStatus]||names[state];
- $('status').textContent=statusKey?t(statusKey):label?t(label):'';
+ $('status').textContent=statusKey?t(statusKey):grabTracking&&data
+  ?window.ummaGrabTracking.title(data.stage,I.locale()):label?t(label):'';
+ const carrier=$('grabCarrierLink');
+ if(carrier&&grabTracking){
+  const link=window.ummaGrabTracking.carrierLink(data?.trackingUrl);
+  carrier.hidden=!link;
+  if(link)carrier.href=link;else carrier.removeAttribute('href');
+  carrier.textContent=window.ummaGrabTracking.trackLabel(I.locale());
+ }
  const notice=[disconnected&&t('Нет связи'),connectionKey].filter(Boolean).join(' · ');
  $('connection').textContent=notice;
  $('connection').hidden=!notice;
@@ -362,8 +372,9 @@ async function poll(){
   if(uuid.test(orderId))payload.orderId=orderId;
   if(uuid.test(requestKey))payload.requestKey=requestKey;
   if(hex.test(token))payload.token=token;
-  const response=await fetch(base+'/functions/v1/umma-guest-delivery',{
-   method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload),
+  const endpoint=grabTracking?'cafe-grab-dispatch?tracking':'umma-guest-delivery';
+  const response=await fetch(base+'/functions/v1/'+endpoint,{
+   method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(grabTracking?{key:grabKey}:payload),
    cache:'no-store',signal:controller.signal
   });
   const next=await response.json();
@@ -376,13 +387,17 @@ async function poll(){
   }
   if(!response.ok||!next.ok)throw Error('Tracking API unavailable');
   disconnected=false;statusKey='';connectionKey='';
+  if(grabTracking)next.state=next.stage;
   if(next.state==='picked_up'&&data?.state==='picked_up'&&!point(next)&&point(data)&&!isTerminal(next)){
    Object.assign(next,{latitude:data.latitude,longitude:data.longitude,updatedAt:data.updatedAt,positionFresh:false});
   }
   data=next;
   if(isTerminal(next)){stopped=true;stopRealtime();}
   else if(!document.hidden)startRealtime(next.channel);
-  try{drawPosition(next);}catch{hideMap();connectionKey=t('Не удалось загрузить карту');}
+  try{
+   if(!grabTracking||point(next))drawPosition(next);
+   else hideMap();
+  }catch{hideMap();connectionKey=t('Не удалось загрузить карту');}
   window.ummaOrderInbox?.publish({...next,id:'delivery:'+next.number},t);labels();
   const state=next.orderStatus+':'+next.state;
   if(previous&&state!==previous&&document.hidden&&'Notification'in window&&Notification.permission==='granted'){
@@ -392,19 +407,19 @@ async function poll(){
  }catch{
   if(!stopped){
    disconnected=true;
-   if(data)try{drawPosition(data);}catch{}
+   if(data&&(!grabTracking||point(data)))try{drawPosition(data);}catch{}
    labels();
   }
  }finally{
   clearTimeout(timeout);active=false;
-  if(!stopped)timer=setTimeout(poll,refreshQueued?0:3000);
+  if(!stopped)timer=setTimeout(poll,refreshQueued?0:grabTracking?30000:3000);
   refreshQueued=false;
  }
 }
 window.addEventListener('offline',()=>{
  if(stopped)return;
  disconnected=true;stopRealtime();controller?.abort();
- if(data)try{drawPosition(data);}catch{}
+ if(data&&(!grabTracking||point(data)))try{drawPosition(data);}catch{}
  labels();
 });
 window.addEventListener('online',()=>void poll());
@@ -414,7 +429,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 window.addEventListener('pagehide',()=>{stopped=true;clearTimeout(timer);controller?.abort();stopRealtime();hideMap();});
 window.addEventListener('pageshow',event=>{if(event.persisted){stopped=false;void poll();}});
-if(hex.test(token)||(uuid.test(orderId)&&uuid.test(requestKey))){
+if(hex.test(grabKey)||hex.test(token)||(uuid.test(orderId)&&uuid.test(requestKey))){
  statusKey='Подключаем карту доставки…';labels();void poll();
 }else{
  stopped=true;statusKey='Ссылка отслеживания недействительна или истекла.';labels();

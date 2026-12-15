@@ -135,3 +135,17 @@ body {
 
 .umma-map-marker-destination { background: #17473c; }
 [hidden] { display: none !important; }
+
+#grabCarrierLink:not([hidden]) {
+  grid-column: 2 / -1;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: white;
+  color: #155954;
+  font-weight: 700;
+}

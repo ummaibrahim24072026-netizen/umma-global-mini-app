@@ -1,0 +1,111 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {PGlite} from '@electric-sql/pglite';
+import {grabProgress, grabQuote} from '../supabase/functions/_shared/allingo.ts';
+
+const db=new PGlite();
+const id='00000000-0000-4000-8000-000000000001';
+const cafe='00000000-0000-4000-8000-000000000002';
+const quote='00000000-0000-4000-8000-000000000003';
+const counter='00000000-0000-4000-8000-000000000004';
+const lease='00000000-0000-4000-8000-000000000005';
+const secondLease='00000000-0000-4000-8000-000000000006';
+const appKey='0'.repeat(64);
+await db.exec(`
+ create role anon; create role authenticated; create role service_role;
+ create schema umma_private; grant usage on schema umma_private to service_role;
+ create schema cron;
+ create function cron.schedule(text,text,text) returns int language sql as 'select 1';
+ create table locations(id uuid primary key, name text, address text, latitude numeric, longitude numeric, is_active boolean);
+ create table cafe_orders(
+   id uuid primary key,order_number bigint,source_module text,order_type text,dispatch_mode text,status text,
+   payment_status text,preorder_waiting boolean,courier_telegram_id bigint,green_sm_stage text,
+   green_sm_booking_id text,green_sm_tracking_url text,location_id uuid,created_via text,
+   created_at timestamptz default now(),delivery_address text,customer_name text,customer_phone text,
+   delivery_status text default 'waiting_courier',completed_at timestamptz,updated_at timestamptz
+ );
+ create table cafe_order_events(order_id uuid,actor_telegram_id bigint,from_status text,to_status text,note text);
+ create table umma_private.cafe_green_quote_requests(
+   request_key uuid primary key, location_id uuid, address text, latitude double precision, longitude double precision,
+   expires_at timestamptz, confirmed_at timestamptz, confirmed_by bigint, green_cost_vnd integer, used_order_id uuid,
+   constraint cafe_green_quote_requests_check check ((green_cost_vnd is null and confirmed_at is null and confirmed_by is null) or
+    (green_cost_vnd is not null and confirmed_at is not null and confirmed_by is not null))
+ );
+ create function public.cafe_green_quote_status(p_key uuid) returns jsonb language sql as $$
+  select jsonb_build_object('quoteStatus',case when confirmed_at is null then 'pending' else 'confirmed' end,
+    'deliveryFeeVnd',round(green_cost_vnd*1.15))
+  from umma_private.cafe_green_quote_requests where request_key=p_key
+ $$;
+ insert into locations values ('${cafe}','HALAL UMMA','Example cafe',12.2,109.1,true);
+ insert into umma_private.cafe_green_quote_requests(request_key,location_id,address,latitude,longitude,expires_at)
+ values ('${quote}','${cafe}','Example destination',12.24,109.19,now()+interval '10 minutes');
+`);
+const migration=await readFile(new URL('../supabase/migrations/20261215075939_cafe_grab_delivery.sql',import.meta.url),'utf8');
+await db.exec(migration);
+const value=async(sql,args=[]) => (await db.query(sql,args)).rows[0]?.value;
+assert.equal(await value('select cafe_grab_quote_context($1) as value',[quote]),null);
+await db.query("insert into umma_private.cafe_grab_locations values ($1,now()-interval '1 minute','0901234567',2,30,25,20,30000)",[cafe]);
+const context=await value('select cafe_grab_quote_context($1) as value',[quote]);
+assert.deepEqual(context.package,{weight:2,length:30,width:25,height:20});
+const confirmed=await value('select cafe_grab_confirm_quote($1,19000,$2,$3) as value',[quote,'grab123',context.package]);
+assert.deepEqual(confirmed,{quoteStatus:'confirmed',deliveryFeeVnd:21850});
+assert.equal(await value('select has_function_privilege($1,$2,$3) as value',['anon','cafe_grab_claim(uuid)','EXECUTE']),false);
+
+async function seed(orderId,source){
+ await db.query(`insert into cafe_orders(id,order_number,location_id,source_module,order_type,dispatch_mode,status,payment_status,
+  preorder_waiting,green_sm_stage,created_via,delivery_address,customer_name,customer_phone)
+  values($1,100,$2,'cafe','delivery','manual','preparing','pending',false,'awaiting',$3,$4,'Test','0901234567')`,
+  [orderId,cafe,source,'Example destination\nТочка доставки: 12.24, 109.19']);
+ await db.query("update cafe_orders set status='ready' where id=$1",[orderId]);
+ assert.equal(await value('select grab_delivery as value from cafe_orders where id=$1',[orderId]),null);
+}
+await seed(id,'customer');
+await db.query('update umma_private.cafe_green_quote_requests set used_order_id=$1 where request_key=$2',[id,quote]);
+await db.query("update cafe_orders set payment_status='paid' where id=$1",[id]);
+const row=await value('select grab_delivery as value from cafe_orders where id=$1',[id]);
+assert.equal(row.stage,'booking');
+assert.match(row.shareKey,/^[a-f0-9]{64}$/);
+await assert.rejects(db.query("update cafe_orders set green_sm_stage='booked' where id=$1",[id]),/Grab Express/);
+const job=await value('select cafe_grab_claim($1) as value',[lease]);
+assert.equal(job.maxPrice,19000);
+assert.equal(job.payload.service_id,'grab123');
+assert.equal(await value('select cafe_grab_claim($1) as value',[secondLease]),null);
+assert.equal(await value('select cafe_grab_prepare($1,$2,$3,20000) as value',[id,lease,'grab123']),false);
+assert.equal(await value('select cafe_grab_prepare($1,$2,$3,19000) as value',[id,lease,'grab123']),true);
+assert.equal(await value('select cafe_grab_prepare($1,$2,$3,19000) as value',[id,lease,'wrong_service']),false);
+assert.equal(await value('select cafe_grab_tracking($1) as value',[appKey]),null);
+await db.query("select cafe_grab_finish($1,$2,$3,$4,true,false,60)",[id,lease,'ord_'+id,{stage:'delivered',canUseManual:false}]);
+assert.equal(await value('select status as value from cafe_orders where id=$1',[id]),'completed');
+assert.equal(await value('select count(*)::int as value from cafe_order_events where order_id=$1',[id]),1);
+const tracking=await value('select cafe_grab_tracking($1) as value',[row.shareKey]);
+assert.equal(tracking.stage,'delivered');
+assert.equal(tracking.customer_phone,undefined);
+
+await seed(counter,'staff');
+await db.query("update cafe_orders set payment_status='paid' where id=$1",[counter]);
+const counterJob=await value('select cafe_grab_claim($1) as value',[secondLease]);
+assert.equal(counterJob.maxPrice,30000);
+assert.deepEqual(counterJob.payload.dropoff.location,{lat:12.24,lng:109.19});
+await db.query("select cafe_grab_finish($1,$2,null,$3,true,true,60)",[counter,secondLease,{stage:'failed',canUseManual:true}]);
+await db.query("update cafe_orders set green_sm_stage='booked' where id=$1",[counter]);
+assert.equal(await value('select grab_delivery as value from cafe_orders where id=$1',[counter]),null);
+await db.close();
+
+globalThis.Deno={env:{get:key=>key.endsWith('SECRET')?'sk_live_test_stub':'app_live_test_stub'}};
+const requests=[];
+globalThis.fetch=async (url,options)=>{
+ requests.push([url,JSON.parse(options.body)]);
+ if(url.endsWith('/token'))return Response.json({access_token:'mock-token',token_type:'Bearer',expires_in:3600});
+ return Response.json({quotes:[
+  {service_name:'Grab Express',service_id:'grab123',available:true,price:19000,currency:'VND'},
+  {service_name:'Grab Bike 2H',service_id:'other',available:true,price:17000,currency:'VND'},
+ ]});
+};
+assert.deepEqual(await grabQuote({pickup:{},dropoff:{},package:context.package}),{serviceId:'grab123',price:19000});
+assert.equal(requests[1][1].delivery_payment_method,'credit');
+assert.equal(requests[1][1].cod_amount,0);
+assert.deepEqual(grabProgress({delivery:{status:'picked_up',driver_location:{lat:12.24,lng:109.19},partner_track_link:'https://grab.com.invalid/order'}}),{
+ stage:'picked_up',latitude:12.24,longitude:109.19,trackingId:null,trackingUrl:null,
+});
+assert.equal(grabProgress({status:'completed',delivery:{status:'returned'}}).stage,'returning');
+console.log('PASS Grab Express guest and counter dispatch, fee cap, retry binding, delivery completion, private tracking and Green fallback.');

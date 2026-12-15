@@ -295,11 +295,13 @@ function renderChatFeed(list,openOrderId){
   detail.textContent=copy.detail;
   detail.onclick=()=>window.dispatchEvent(new CustomEvent('umma:open-specific-order',{detail:{orderId:id}}));
   const actions=[detail];
-  const trackingUrl=!cancelled&&greenTracking(state.trackingUrl);
+  const grab=state.grabDelivery||receipt?.grabDelivery;
+  const trackingUrl=!cancelled&&(grab?window.ummaGrabTracking?.trackingLink(grab):greenTracking(state.trackingUrl));
+  if(grab&&!cancelled)statusLine.textContent=window.ummaGrabTracking?.title(grab.stage,language)||status;
   if(trackingUrl){
    const tracking=document.createElement('a');
    tracking.className='umma-chat-order-action';
-   tracking.textContent=greenCopy[5];
+   tracking.textContent=grab?window.ummaGrabTracking.trackLabel(language):greenCopy[5];
    tracking.href=trackingUrl;
    tracking.target='_blank';
    tracking.rel='noopener noreferrer';
@@ -399,6 +401,7 @@ function publish(order,t=null){
  if(event&&data.events.includes(event))return;
  const old=data.states[id];
  const next={
+  grabDelivery:order.grabDelivery===undefined?old?.grabDelivery:order.grabDelivery,
   greenStage:order.greenSmStage===undefined?old?.greenStage:order.greenSmStage,
   greenOrder:order.isGreenSm===undefined?old?.greenOrder:order.isGreenSm,
   trackingUrl:order.greenSmTrackingUrl===undefined?old?.trackingUrl:greenTracking(order.greenSmTrackingUrl),

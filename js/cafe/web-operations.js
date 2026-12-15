@@ -874,7 +874,9 @@ function counterOrderMarkup(order){
  const mayPay=needsCounterPayment(order);
  const table=tableNumber(order), deferred=deferredTableOrder(order);
  const delivery=order.order_type==='delivery';
- const green=delivery&&counterCanIssue(order)&&window.ummaGreenSm?.handles(order)
+ const grab=delivery?window.ummaGrabTracking?.staffCard(order.grab_delivery)||'':'';
+ const grabActive=order.grab_delivery&&order.grab_delivery.canUseManual!==true;
+ const green=delivery&&!grabActive&&counterCanIssue(order)&&window.ummaGreenSm?.handles(order)
   ? window.ummaGreenSm.card(order,me.locations.find(location=>location.id===order.location_id)) : '';
  const transfer=window.ummaGreenSm?.transfer(order,auth.actorId())||'';
  const requestedCash=Number(order.requested_cash_vnd),due=Number(order.total_vnd);
@@ -912,7 +914,7 @@ function counterOrderMarkup(order){
   (order.customer_note?'<p class="counter-order-note"><strong>Комментарий</strong> '+esc(order.customer_note)+'</p>':'')+
   actor+(start?issue:'')+
   '</div></details>'+
-  (action||edit||green||transfer?'<div class="counter-order-actions">'+action+edit+green+transfer+'</div>':'')+'</article>';
+  (action||edit||green||grab||transfer?'<div class="counter-order-actions">'+action+edit+grab+green+transfer+'</div>':'')+'</article>';
 }
 function setCounterBadge(id,label,count,description){
  const badge=$(id);
