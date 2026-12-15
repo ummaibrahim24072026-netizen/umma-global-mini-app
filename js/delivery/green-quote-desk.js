@@ -29,6 +29,33 @@ function addressField(label,value){
  const wrap=node('label',undefined,'field');wrap.append(node('span',label));const input=node('input');input.readOnly=true;input.value=String(value||'');wrap.append(input);return {wrap,input};
 }
 function button(label,action){const b=node('button',label,'kitchen-action');b.type='button';b.onclick=action;return b;}
+function grabPreview(q){
+ const details=node('details');details.style.cssText='padding:8px;border:1px solid #cde9e9;border-radius:8px;';
+ details.append(node('summary','Grab Express · предварительный расчёт'));
+ const form=node('form');form.style.cssText='display:grid;gap:8px;padding:8px 0;';
+ const fields={};
+ for(const [key,label,initial,max,step] of [['weight','Вес с упаковкой, кг',1,20,'0.1'],['length','Длина, см',20,60,'1'],['width','Ширина, см',15,60,'1'],['height','Высота, см',10,60,'1']]){
+  const wrap=node('label',undefined,'field'),input=node('input');input.type='number';input.min=step;input.max=String(max);input.step=step;input.value=String(initial);input.required=true;fields[key]=input;wrap.append(node('span',label),input);form.append(wrap);
+ }
+ const submit=node('button','Получить тариф Grab Express','kitchen-action');submit.type='submit';
+ const output=node('p','Укажите реальные размеры заказа. Расчёт не вызывает курьера.');output.setAttribute('role','status');
+ const business=node('a','Проверить полную стоимость в Allingo','kitchen-action');business.href='https://business.allingo.vn';business.target='_blank';business.rel='noopener noreferrer';
+ form.append(submit,output,business);
+ form.onsubmit=async e=>{
+  e.preventDefault();const token=auth();if(!token||token!==credential||submit.disabled)return;
+  submit.disabled=true;output.textContent='Запрашиваем рабочий тариф Grab…';
+  try{
+   const pkg=Object.fromEntries(Object.entries(fields).map(([key,input])=>[key,Number(input.value)]));
+   const response=await fetch('https://zwzojugspldexyyljwpr.supabase.co/functions/v1/cafe-grab-quote',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'staffGrabQuote',requestKey:q.request_key,initData:token,...pkg}),signal:AbortSignal.timeout(24000)});
+   const data=await response.json();
+   if(auth()!==token||!details.isConnected)return;
+   if(!response.ok||!data.ok)throw Error(data.code||'GRAB_QUOTE_UNAVAILABLE');
+   output.textContent='Grab Express: '+money(data.quote.priceVnd)+' · С наценкой 15%: '+money(data.quote.illustrativeFeeVnd)+'. Предварительно, без подтверждения всех сборов. Проверьте итоговую стоимость и допустимость готовой еды в Allingo. Цена не отправлена клиенту.';
+  }catch(error){if(auth()===token&&details.isConnected)output.textContent=error.message==='GRAB_EXPRESS_UNAVAILABLE'?'Grab Express не вернул доступный тариф.':error.message==='LOCATION_NOT_CONFIGURED'?'Проверьте координаты кафе.':'Не удалось получить тариф Grab. Проверьте Allingo или используйте ручной расчёт.';}
+  finally{submit.disabled=false;}
+ };
+ details.append(form);return details;
+}
 function makeCard(q){
  const card=node('article',undefined,'counter-card');card.style.cssText='display:grid;gap:8px;padding:12px;margin:8px 0;';
  const title=node('strong','Запрос Green Express · '+String(q.request_key).slice(0,8));
@@ -51,7 +78,7 @@ function makeCard(q){
   }catch(error){status.textContent=error.message==='GREEN_QUOTE_EXPIRED'?'Запрос устарел. Клиент должен запросить новый тариф.':error.message==='GREEN_QUOTE_ALREADY_CONFIRMED'?'Этот тариф уже подтверждён.':'Не удалось подтвердить тариф. Обновите список и повторите.';amount.disabled=false;save.disabled=!valid();}
  };
  form.append(label,preview,save);
- card.append(title,pickup.wrap,button('Копировать адрес кафе',()=>copy(pickup.input.value,pickup.input)),destination.wrap,coords.wrap,button('Копировать координаты',()=>copy(coords.input.value,coords.input)),express,node('small','Веб-кабинет Express может потребовать вход. Координаты скопированы при нажатии; вставьте их вручную. Проверьте адрес кафе. На этапе расчёта не вызывайте курьера.'),open,node('small','В приложении выберите Express и вставьте адрес клиента.'),form);
+ card.append(title,grabPreview(q),pickup.wrap,button('Копировать адрес кафе',()=>copy(pickup.input.value,pickup.input)),destination.wrap,coords.wrap,button('Копировать координаты',()=>copy(coords.input.value,coords.input)),express,node('small','Веб-кабинет Express может потребовать вход. Координаты скопированы при нажатии; вставьте их вручную. Проверьте адрес кафе. На этапе расчёта не вызывайте курьера.'),open,node('small','В приложении выберите Express и вставьте адрес клиента.'),form);
  return card;
 }
 async function refresh(force=false){
