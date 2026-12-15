@@ -129,12 +129,24 @@
     }
     if(typeof data.phone==='string'&&/^\+[1-9][0-9]{7,14}$/.test(data.phone)){
      actions.replaceChildren();
-     for(const [scheme,labels] of [
-      ['sms',['Написать SMS','Send SMS','Gửi SMS']],['tel',['Позвонить','Call','Gọi điện']],
-     ]){
+     const phone=data.phone;
+     const options=[];
+     if(/^\+84[1-9][0-9]{8,9}$/.test(phone)){
+      options.push(['https://zalo.me/0'+phone.slice(3),['Написать в Zalo','Message on Zalo','Nhắn qua Zalo']]);
+     }
+     options.push(
+      ['https://wa.me/'+phone.slice(1),['Написать в WhatsApp','Message on WhatsApp','Nhắn qua WhatsApp']],
+      ['sms:'+phone,['Написать SMS','Send SMS','Gửi SMS']],
+      ['tel:'+phone,['Позвонить','Call','Gọi điện']],
+     );
+     for(const [href,labels] of options){
       const link=document.createElement('a');
       link.className='umma-chat-order-action';
-      link.href=scheme+':'+data.phone;
+      link.href=href;
+      if(href.startsWith('https://')){
+       link.target='_blank';
+       link.rel='noopener noreferrer';
+      }
       link.textContent=localize(labels,locale);
       actions.append(link);
      }
