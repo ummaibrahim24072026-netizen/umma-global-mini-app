@@ -1,5 +1,5 @@
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.95.3';
-import {allingo, AllingoError, grabOptions, grabProgress, grabQuote, grabTimeline} from '../_shared/allingo.ts';
+import {allingo, AllingoError, grabOptions, grabDriverPhone, grabProgress, grabQuote, grabTimeline} from '../_shared/allingo.ts';
 
 const orderIdPattern=/^ord_[0-9a-f-]{36}$/i;
 type DB=ReturnType<typeof createClient>;
@@ -95,6 +95,24 @@ async function runJob(db:DB, job:Job, lease:string) {
   }
 }
 
+// Cache the carrier lookup briefly, after the order capability is verified in SQL.
+const driverRequests=new Map<string,{expires:number,result:Promise<string|null>}>();
+function driverPhone(providerId:string){
+  const previous=driverRequests.get(providerId);
+  const now=Date.now();
+  if(previous&&previous.expires>now)return previous.result;
+  for(const [key,entry] of driverRequests)if(entry.expires<=now)driverRequests.delete(key);
+  if(driverRequests.size>=100)throw new Error('grab_driver_lookup_busy');
+  const result=allingo('/orders/'+encodeURIComponent(providerId)+'/driver')
+    .then(response=>grabDriverPhone(response?.driver?.phone))
+    .catch(error=>{
+      if(error instanceof AllingoError&&error.status===404)return null;
+      throw error;
+    });
+  driverRequests.set(providerId,{expires:now+20000,result});
+  return result;
+}
+
 const trackingHeaders={
   'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'POST,OPTIONS',
   'Access-Control-Allow-Headers':'content-type','Cache-Control':'no-store',
@@ -102,7 +120,28 @@ const trackingHeaders={
 
 Deno.serve(async req=>{
   if(req.method==='OPTIONS') return new Response(null,{status:204,headers:trackingHeaders});
-  if(req.method==='POST'&&new URL(req.url).searchParams.has('tracking')){
+  const params=new URL(req.url).searchParams;
+  if(req.method==='POST'&&params.has('contact')){
+    try{
+      const raw=await req.text();
+      if(raw.length>256)return Response.json({ok:false},{status:400,headers:trackingHeaders});
+      const {key}=JSON.parse(raw);
+      if(typeof key!=='string'||!/^[a-f0-9]{64}$/.test(key))return Response.json({ok:false},{status:404,headers:trackingHeaders});
+      const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false}});
+      const {data,error}=await db.rpc('cafe_grab_contact',{p_key:key});
+      if(error)return Response.json({ok:false},{status:503,headers:trackingHeaders});
+      if(!orderIdPattern.test(data||''))return Response.json({ok:false},{status:404,headers:trackingHeaders});
+      const phone=await driverPhone(data);
+      // Assignment, payment or delivery can change during the provider request.
+      const current=await db.rpc('cafe_grab_contact',{p_key:key});
+      if(current.error)return Response.json({ok:false},{status:503,headers:trackingHeaders});
+      if(current.data!==data)return Response.json({ok:false},{status:404,headers:trackingHeaders});
+      return Response.json({ok:true,phone},{headers:trackingHeaders});
+    }catch{
+      return Response.json({ok:false},{status:503,headers:trackingHeaders});
+    }
+  }
+  if(req.method==='POST'&&params.has('tracking')){
     try{
       const raw=await req.text();
       if(raw.length>256) return new Response(null,{status:400,headers:trackingHeaders});

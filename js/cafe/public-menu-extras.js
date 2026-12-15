@@ -307,15 +307,20 @@ if(show){
 }
 if(Date.now()-lastPoll>2500)void poll();
 }
+const grabPhotoRefreshAt=new WeakMap();
 async function poll(){
  if(inFlight||!context)return;
  const ctx=context;
- const active=ctx.activeReceipts().filter(receipt=>receipt.requestKey&&receipt.id);
+ const refreshable=ctx.receiptsToRefresh||ctx.activeReceipts;
+ const now=Date.now();
+ const active=refreshable().filter(receipt=>receipt.requestKey&&receipt.id&&
+  (receipt.status!=='completed'||(grabPhotoRefreshAt.get(receipt)||0)<=now));
  if(!active.length)return;
  inFlight=true;
  lastPoll=Date.now();
  try{
   await Promise.all(active.map(async current=>{
+   if(current.status==='completed')grabPhotoRefreshAt.set(current,now+30000);
    try{
     const r=await fetch(ctx.API+'cafe-guest-order',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'status',requestKey:current.requestKey,orderId:current.id}),cache:'no-store',signal:AbortSignal.timeout(15000)});
     const d=await r.json();
@@ -323,7 +328,8 @@ async function poll(){
     const update={...d.order,payment:d.payment};
     // A generic receipt status response must not erase a delivery milestone already confirmed by tracking.
     if(!update.deliveryStatus&&current.deliveryStatus)update.deliveryStatus=current.deliveryStatus;
-    if(!context?.activeReceipts().includes(current)||current.status==='completed')return;
+    const currentReceipts=context?.receiptsToRefresh||context?.activeReceipts;
+    if(!currentReceipts?.().includes(current))return;
     Object.assign(current,update);
     ctx.updated(current);
    }catch{

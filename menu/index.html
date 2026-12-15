@@ -1177,7 +1177,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 </section><p id="syncState" class="guest-hint" role="status"></p><button type="button" id="newOrder" class="primary" data-i18n="Вернуться в меню">Вернуться к меню</button></section>
 </div></dialog>
 <script src="js/vendor/qrcode-generator.js?v=1"></script>
-<script src="js/maps/delivery-zone.js"></script><script src="js/maps/umma-maps.js?v=5"></script><script src="js/vendor/libphonenumber-1.13.17.min.js"></script><script src="js/cafe/delivery-phone.js?v=1"></script><script src="js/cafe/public-menu-delivery.js?v=15"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script><script src="js/cafe/public-menu-nearby.js?v=6"></script><script src="js/cafe/data-epoch.js?v=2"></script><script src="js/cafe/order-alerts.js?v=messages-hub-1"></script><script src="js/delivery/grab-tracking.js?v=2"></script><script src="js/cafe/order-inbox.js?v=grab-timeline-1"></script><script src="js/cafe/public-menu-extras.js?v=delivery-price-breakdown-1"></script><script src="js/delivery/green-evidence.js?v=1"></script>
+<script src="js/maps/delivery-zone.js"></script><script src="js/maps/umma-maps.js?v=5"></script><script src="js/vendor/libphonenumber-1.13.17.min.js"></script><script src="js/cafe/delivery-phone.js?v=1"></script><script src="js/cafe/public-menu-delivery.js?v=15"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script><script src="js/cafe/public-menu-nearby.js?v=6"></script><script src="js/cafe/data-epoch.js?v=2"></script><script src="js/cafe/order-alerts.js?v=messages-hub-1"></script><script src="js/delivery/grab-tracking.js?v=3"></script><script src="js/cafe/order-inbox.js?v=grab-card-1"></script><script src="js/cafe/public-menu-extras.js?v=grab-card-1"></script><script src="js/delivery/green-evidence.js?v=1"></script>
 <script src="js/cafe/product-photo.js?v=samsa-variants-1"></script>
 <script src="js/cafe/combo-configurator.js?v=combo-included-1"></script>
 <script src="js/cafe/public-storefront.js?v=readable-catalog-1"></script>
@@ -2947,6 +2947,10 @@ $('form').onsubmit=async e=>{
 const terminal = order => ['cancelled','completed'].includes(order?.status);
 const receiptKey = order => order.id || String(order.orderNumber);
 const activeReceipts = () => [...receipts.values()].reverse().filter(order => !terminal(order));
+const receiptsToRefresh = () => [...receipts.values()].filter(order =>
+ !terminal(order)||(order.status==='completed'&&order.grabDelivery?.checkingPhotos===true&&
+  Date.parse(order.grabDelivery.proofUntil)+120000>Date.now()));
+
 const isReceivedOrder = order => order.status!=='cancelled' && order.paymentStatus!=='refunded' &&
   (order.status==='completed' || order.deliveryStatus==='delivered');
 function saveReceipt(order = lastOrder){
@@ -3162,7 +3166,7 @@ function renderSuccess(){
   const paid=lastOrder.paymentStatus==='paid'&&!cancelled;
   $('success').dataset.payment=cancelled?'cancelled':paymentPending(lastOrder)?'pending':paid?'paid':'closed';
   $('paymentConfirmedMark').hidden=!paid;
-  try{window.ummaGuestExtras.receipt(lastOrder,{t,money,API,activeReceipts,receiptPhoto,updated:receiptUpdated});}catch(error){console.error('Receipt widget error',error);}
+  try{window.ummaGuestExtras.receipt(lastOrder,{t,money,API,activeReceipts,receiptsToRefresh,receiptPhoto,updated:receiptUpdated});}catch(error){console.error('Receipt widget error',error);}
   $('success').toggleAttribute('data-kaspi-pending', lastOrder.payment?.currency==='KZT'&&!$('numberTransfer').hidden);
   $('successNumber').textContent=t('Заказ №{number}',{number:String(lastOrder.orderNumber)});
   $('successTotal').textContent=money(lastOrder.totalVnd);

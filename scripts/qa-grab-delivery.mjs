@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {JSDOM} from 'jsdom';
 import {PGlite} from '@electric-sql/pglite';
-import {grabProgress, grabQuote, grabTimeline} from '../supabase/functions/_shared/allingo.ts';
+import {grabProgress, grabQuote, grabTimeline, grabDriverPhone} from '../supabase/functions/_shared/allingo.ts';
 
 const db=new PGlite();
 const id='00000000-0000-4000-8000-000000000001';
@@ -51,6 +51,7 @@ await db.query(`insert into umma_private.cafe_green_quote_requests
  (request_key,location_id,expires_at,confirmed_at,confirmed_by,green_cost_vnd)
  values ($1,$2,now()+interval '10 minutes',now(),1,19000)`,[existingQuote,cafe]);
 await db.exec(await readFile(new URL('../supabase/migrations/20261215081727_cafe_delivery_fee_round_up.sql',import.meta.url),'utf8'));
+await db.exec(await readFile(new URL('../supabase/migrations/20261215085718_cafe_grab_contact.sql',import.meta.url),'utf8'));
 const value=async(sql,args=[]) => (await db.query(sql,args)).rows[0]?.value;
 assert.equal(await value('select cafe_grab_quote_context($1) as value',[quote]),null);
 await db.query("insert into umma_private.cafe_grab_locations values ($1,now()-interval '1 minute','0901234567',2,30,25,20,30000)",[cafe]);
@@ -91,12 +92,19 @@ assert.equal(await value('select cafe_grab_prepare($1,$2,$3,20000) as value',[id
 assert.equal(await value('select cafe_grab_prepare($1,$2,$3,19000) as value',[id,lease,'grab123']),true);
 assert.equal(await value('select cafe_grab_prepare($1,$2,$3,19000) as value',[id,lease,'wrong_service']),false);
 assert.equal(await value('select cafe_grab_tracking($1) as value',[appKey]),null);
+assert.equal(await value('select cafe_grab_contact($1) as value',[row.shareKey]),null);
+await db.query("update umma_private.cafe_grab_jobs set provider_id=$2 where order_id=$1",[id,'ord_'+id]);
+await db.query("update cafe_orders set grab_delivery=grab_delivery||jsonb_build_object('stage','assigned') where id=$1",[id]);
+assert.equal(await value('select cafe_grab_contact($1) as value',[row.shareKey]),'ord_'+id);
+assert.equal(await value('select cafe_grab_contact($1) as value',[appKey]),null);
+assert.equal(await value('select has_function_privilege($1,$2,$3) as value',['anon','cafe_grab_contact(text)','EXECUTE']),false);
 await db.query("select cafe_grab_finish($1,$2,$3,$4,true,false,60)",[id,lease,'ord_'+id,{stage:'delivered',canUseManual:false,allingoUrl:'https://business.allingo.vn/track/ALG-FIXTURE-1',timeline:[{stage:'delivered',images:['https://cdn.allingo.vn/pod/fake/delivery.jpg']}]}]);
 assert.equal(await value('select status as value from cafe_orders where id=$1',[id]),'completed');
 assert.equal(await value('select count(*)::int as value from cafe_order_events where order_id=$1',[id]),1);
 const tracking=await value('select cafe_grab_tracking($1) as value',[row.shareKey]);
 assert.equal(tracking.stage,'delivered');
 assert.equal(tracking.customer_phone,undefined);
+assert.equal(await value('select cafe_grab_contact($1) as value',[row.shareKey]),null);
 assert.equal(tracking.timeline[0].images[0],'https://cdn.allingo.vn/pod/fake/delivery.jpg');
 assert.equal(tracking.allingoUrl,'https://business.allingo.vn/track/ALG-FIXTURE-1');
 
@@ -157,4 +165,41 @@ assert.equal(photo,document.querySelector('#grabTimeline img'));
 assert.equal(ui.window.ummaGrabTracking.renderDetails({...rendered,allingoUrl:'https://business.allingo.vn.invalid/track/ALG-FIXTURE-1'},'ru'),false);
 assert.equal(document.querySelector('iframe').hidden,true);
 ui.window.close();
+assert.equal(grabDriverPhone('091 234 5678'),'+84912345678');
+assert.equal(grabDriverPhone('tel:+84912345678'),null);
+const inboxJs=await readFile(new URL('../js/cafe/order-inbox.js',import.meta.url),'utf8');
+const inbox=new JSDOM('<!doctype html><html lang="ru"><body><ol id="feed"></ol></body></html>',{
+ runScripts:'outside-only',url:'https://umma.example/menu/',
+});
+inbox.window.eval(js);
+inbox.window.eval(inboxJs);
+const {window}=inbox;
+const inboxOrder={id,orderNumber:100,status:'ready',paymentStatus:'paid',orderType:'delivery',
+ grabDelivery:{shareKey:row.shareKey,stage:'picked_up',timeline:timeline.slice(0,2)}};
+window.ummaOrderInbox.photoReceipt(()=>inboxOrder);
+window.ummaOrderInbox.publish(inboxOrder);
+const feed=window.document.getElementById('feed');
+window.ummaOrderInbox.renderChatFeed(feed);
+assert.equal(feed.querySelectorAll('.umma-chat-order-card').length,1);
+assert.match(feed.textContent,/Курьер едет в кафе/);
+assert.equal(feed.querySelectorAll('.grab-gallery img').length,1);
+assert.equal(feed.querySelector('[data-courier-chat-order]'),null);
+const contact=feed.querySelector('.umma-grab-contact button');
+let resolveContact;
+window.fetch=()=>new Promise(resolve=>{resolveContact=resolve;});
+contact.click();
+window.ummaOrderInbox.renderChatFeed(feed);
+assert.equal(contact,feed.querySelector('.umma-grab-contact button'));
+resolveContact(Response.json({ok:true,phone:'+84912345678'}));
+await new Promise(resolve=>setTimeout(resolve,0));
+assert.equal(feed.querySelector('a[href^="sms:"]').getAttribute('href'),'sms:+84912345678');
+assert.equal(feed.querySelector('a[href^="tel:"]').getAttribute('href'),'tel:+84912345678');
+inboxOrder.status='completed';
+inboxOrder.grabDelivery={...inboxOrder.grabDelivery,stage:'delivered',timeline};
+window.ummaOrderInbox.publish(inboxOrder);
+window.ummaOrderInbox.renderChatFeed(feed,'100');
+assert.equal(feed.querySelectorAll('.grab-gallery img').length,2);
+assert.equal(feed.querySelector('.umma-grab-contact'),null);
+inbox.window.close();
+console.log('PASS Grab order card stages and photos, contact authorization, stable SMS and call actions and removal after delivery.');
 console.log('PASS original Allingo map, real timeline stages, pickup and drop-off photos, URL validation and stable rendering.');

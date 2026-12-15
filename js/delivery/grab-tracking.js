@@ -78,23 +78,74 @@
     time.textContent=timeFormat.format(new Date(event.at));
     row.append(time);
    }
-   const photos=(Array.isArray(event.images)?event.images:[]).map(photoLink).filter(Boolean);
-   if(photos.length){
-    const gallery=document.createElement('div');
-    gallery.className='grab-gallery';
-    for(const url of photos){
-     const link=document.createElement('a');
-     link.href=url;link.target='_blank';link.rel='noopener noreferrer';
-     const photo=document.createElement('img');
-     photo.src=url;photo.alt=name.textContent;
-     photo.loading='lazy';photo.referrerPolicy='no-referrer';
-     link.append(photo);gallery.append(link);
-    }
-    row.append(gallery);
-   }
+   const gallery=photoGallery(event,name.textContent);
+   if(gallery)row.append(gallery);
    return row;
   }));
   return Boolean(embed);
+ }
+ function photoGallery(event,label){
+  const photos=(Array.isArray(event?.images)?event.images:[]).map(photoLink).filter(Boolean);
+  if(!photos.length)return null;
+  const gallery=document.createElement('div');
+  gallery.className='grab-gallery';
+  for(const url of photos){
+   const link=document.createElement('a');
+   link.href=url;link.target='_blank';link.rel='noopener noreferrer';
+   const photo=document.createElement('img');
+   photo.src=url;photo.alt=label;
+   photo.loading='lazy';photo.referrerPolicy='no-referrer';
+   link.append(photo);gallery.append(link);
+  }
+  return gallery;
+ }
+ function contactButton(view,locale){
+  if(!['assigned','arrived','picked_up','pickup_retry','handover_retry'].includes(view.stage)||
+    typeof view.shareKey!=='string'||!/^[a-f0-9]{64}$/.test(view.shareKey))return null;
+  const root=document.createElement('div');
+  root.className='umma-grab-contact';
+  const button=document.createElement('button');
+  button.type='button';
+  button.className='umma-chat-order-action';
+  button.textContent=localize(['Связаться с курьером Grab','Contact Grab courier','Liên hệ tài xế Grab'],locale);
+  const actions=document.createElement('div');
+  actions.setAttribute('aria-live','polite');
+  root.append(button,actions);
+  button.onclick=async()=>{
+   button.disabled=true;
+   actions.textContent=localize(['Загружаем контакты…','Loading contact details…','Đang tải số liên hệ…'],locale);
+   try{
+    const response=await fetch('https://zwzojugspldexyyljwpr.supabase.co/functions/v1/cafe-grab-dispatch?contact',{
+     method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({key:view.shareKey}),
+     cache:'no-store',signal:AbortSignal.timeout(12000),
+    });
+    const data=await response.json();
+    if(!root.isConnected)return;
+    if(!response.ok||!data.ok){
+     actions.textContent=response.status===404
+      ?localize(['Связь по этому заказу уже недоступна.','Contact for this order is no longer available.','Không còn liên hệ được qua đơn này.'],locale)
+      :localize(['Не удалось получить контакты. Попробуйте ещё раз.','Could not load contact details. Try again.','Không lấy được số liên hệ. Vui lòng thử lại.'],locale);
+     return;
+    }
+    if(typeof data.phone==='string'&&/^\+[1-9][0-9]{7,14}$/.test(data.phone)){
+     actions.replaceChildren();
+     for(const [scheme,labels] of [
+      ['sms',['Написать SMS','Send SMS','Gửi SMS']],['tel',['Позвонить','Call','Gọi điện']],
+     ]){
+      const link=document.createElement('a');
+      link.className='umma-chat-order-action';
+      link.href=scheme+':'+data.phone;
+      link.textContent=localize(labels,locale);
+      actions.append(link);
+     }
+     button.hidden=true;
+     actions.querySelector('a')?.focus();
+    }else actions.textContent=localize(['Grab пока не передал номер курьера.','Grab has not provided the courier’s number yet.','Grab chưa cung cấp số của tài xế.'],locale);
+   }catch{
+    if(root.isConnected)actions.textContent=localize(['Не удалось получить контакты. Попробуйте ещё раз.','Could not load contact details. Try again.','Không lấy được số liên hệ. Vui lòng thử lại.'],locale);
+   }finally{button.disabled=false;}
+  };
+  return root;
  }
  function trackingLink(view){
   if(typeof view?.shareKey!=='string'||!/^[a-f0-9]{64}$/.test(view.shareKey))return carrierLink(view?.trackingUrl);
@@ -127,5 +178,5 @@
    status.textContent=button.dataset.grabCopy;
   }
  });
- window.ummaGrabTracking={title,trackingLink,trackLabel,carrierLink,staffCard,allingoLink,renderDetails};
+ window.ummaGrabTracking={title,trackingLink,trackLabel,carrierLink,staffCard,allingoLink,renderDetails,photoGallery,contactButton};
 })();

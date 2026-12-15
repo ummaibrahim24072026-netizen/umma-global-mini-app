@@ -88,6 +88,12 @@ function statusCode(value:unknown){
 function knownStage(code:string){
   return Object.hasOwn(stageByStatus,code)?stageByStatus[code]:null;
 }
+export function grabDriverPhone(value:unknown) {
+  if(typeof value!=='string'||value.length>35)return null;
+  const phone=value.replace(/[().\s-]/g,'');
+  if(/^0[0-9]{9,10}$/.test(phone))return '+84'+phone.slice(1);
+  return /^\+[1-9][0-9]{7,14}$/.test(phone)?phone:null;
+}
 export function grabPhotoUrl(value:unknown) {
   if(typeof value!=='string'||value.length>2048) return null;
   try{
