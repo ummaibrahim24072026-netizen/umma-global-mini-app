@@ -3,6 +3,7 @@
 'use strict';
 const $=id=>document.getElementById(id),t=(key)=>window.ummaMenuI18n.t(key);
 let cafe=null,map=null,marker=null,point=null,loading=null,opening=null,generation=0;
+const notifyPoint=()=>window.dispatchEvent(new Event('umma-menu:delivery-point-change'));
 let statusKey='Выберите точку доставки на карте.';
 const choosePoint='Выберите точку доставки на карте.';
 const mapUnavailable='Карта недоступна. Используйте геолокацию.';
@@ -33,7 +34,7 @@ $('deliveryAddress').addEventListener('input',cancelAddress);
 function fillAddress(p){
  cancelAddress();const field=$('deliveryAddress');if(field.value.trim()&&field.value!==autoAddress)return;
  const version=addressVersion,key=p.latitude.toFixed(6)+', '+p.longitude.toFixed(6);
- const write=value=>{if(version!==addressVersion||$('orderType').value!=='delivery'||$('customerFields').disabled||field.value!==autoAddress)return;autoAddress=value;field.value=value;};
+ const write=value=>{if(version!==addressVersion||$('orderType').value!=='delivery'||$('customerFields').disabled||field.value!==autoAddress)return;autoAddress=value;field.value=value;notifyPoint();};
  autoAddress=key;field.value=key;
  if(addressCache.has(key)){write(addressCache.get(key));return;}
  addressTimer=setTimeout(async()=>{
@@ -53,11 +54,12 @@ function fillAddress(p){
  },450);
 }
 function select(p,resolveAddress=true){
- if(!Number.isFinite(p.lat)||!Number.isFinite(p.lng)||Math.abs(p.lat)>90||Math.abs(p.lng)>180||(!carrierDelivery()&&!window.ummaDeliveryZone?.contains(cafe?.delivery_zone,[p.lat,p.lng]))){cancelAddress();if($('deliveryAddress').value===autoAddress){$('deliveryAddress').value='';autoAddress='';}point=null;if(marker){marker.remove();marker=null;}text('Адрес вне зоны доставки.');return;}
+ if(!Number.isFinite(p.lat)||!Number.isFinite(p.lng)||Math.abs(p.lat)>90||Math.abs(p.lng)>180||(!carrierDelivery()&&!window.ummaDeliveryZone?.contains(cafe?.delivery_zone,[p.lat,p.lng]))){cancelAddress();if($('deliveryAddress').value===autoAddress){$('deliveryAddress').value='';autoAddress='';}point=null;if(marker){marker.remove();marker=null;}text('Адрес вне зоны доставки.');notifyPoint();return;}
  point={latitude:Number(p.lat.toFixed(6)),longitude:Number(p.lng.toFixed(6))};
  if(map&&window.L){if(marker)marker.setLatLng([p.lat,p.lng]);else marker=L.marker([p.lat,p.lng]).addTo(map);}
  if(resolveAddress)fillAddress(point);
  text('Точка доставки выбрана.');
+ notifyPoint();
 }
 function leaflet(){
  if(window.L)return Promise.resolve();
@@ -166,6 +168,6 @@ window.ummaPublicDelivery={
  point:()=>point?{...point}:null,
  fields(){if($('orderType').value!=='delivery')return {};if(!point)throw Error(t('Выберите точку доставки на карте.'));return {orderType:'delivery',address:$('deliveryAddress').value.trim(),phone:phone.deliveryPhone?.() ?? phone.value.trim(),...point};},
  resetPhone,
- reset(){cancelAddress();autoAddress='';resetPhone();point=null;generation++;if(marker){marker.remove();marker=null;}mode();text('Выберите точку доставки на карте.');},
+ reset(){cancelAddress();autoAddress='';resetPhone();point=null;generation++;if(marker){marker.remove();marker=null;}mode();text('Выберите точку доставки на карте.');notifyPoint();},
 };
 })();
