@@ -11,6 +11,7 @@ const counter='00000000-0000-4000-8000-000000000004';
 const lease='00000000-0000-4000-8000-000000000005';
 const secondLease='00000000-0000-4000-8000-000000000006';
 const appKey='0'.repeat(64);
+const existingQuote='00000000-0000-4000-8000-000000000007';
 await db.exec(`
  create role anon; create role authenticated; create role service_role;
  create schema umma_private; grant usage on schema umma_private to service_role;
@@ -28,12 +29,14 @@ await db.exec(`
  create table umma_private.cafe_green_quote_requests(
    request_key uuid primary key, location_id uuid, address text, latitude double precision, longitude double precision,
    expires_at timestamptz, confirmed_at timestamptz, confirmed_by bigint, green_cost_vnd integer, used_order_id uuid,
+   markup_bps integer not null default 1500,
+   customer_fee_vnd integer generated always as (green_cost_vnd + round(green_cost_vnd::numeric * markup_bps / 10000)::integer) stored,
    constraint cafe_green_quote_requests_check check ((green_cost_vnd is null and confirmed_at is null and confirmed_by is null) or
     (green_cost_vnd is not null and confirmed_at is not null and confirmed_by is not null))
  );
  create function public.cafe_green_quote_status(p_key uuid) returns jsonb language sql as $$
   select jsonb_build_object('quoteStatus',case when confirmed_at is null then 'pending' else 'confirmed' end,
-    'deliveryFeeVnd',round(green_cost_vnd*1.15))
+    'deliveryFeeVnd',customer_fee_vnd)
   from umma_private.cafe_green_quote_requests where request_key=p_key
  $$;
  insert into locations values ('${cafe}','HALAL UMMA','Example cafe',12.2,109.1,true);
@@ -42,13 +45,25 @@ await db.exec(`
 `);
 const migration=await readFile(new URL('../supabase/migrations/20261215075939_cafe_grab_delivery.sql',import.meta.url),'utf8');
 await db.exec(migration);
+await db.query(`insert into umma_private.cafe_green_quote_requests
+ (request_key,location_id,expires_at,confirmed_at,confirmed_by,green_cost_vnd)
+ values ($1,$2,now()+interval '10 minutes',now(),1,19000)`,[existingQuote,cafe]);
+await db.exec(await readFile(new URL('../supabase/migrations/20261215081727_cafe_delivery_fee_round_up.sql',import.meta.url),'utf8'));
 const value=async(sql,args=[]) => (await db.query(sql,args)).rows[0]?.value;
 assert.equal(await value('select cafe_grab_quote_context($1) as value',[quote]),null);
 await db.query("insert into umma_private.cafe_grab_locations values ($1,now()-interval '1 minute','0901234567',2,30,25,20,30000)",[cafe]);
 const context=await value('select cafe_grab_quote_context($1) as value',[quote]);
 assert.deepEqual(context.package,{weight:2,length:30,width:25,height:20});
 const confirmed=await value('select cafe_grab_confirm_quote($1,19000,$2,$3) as value',[quote,'grab123',context.package]);
-assert.deepEqual(confirmed,{quoteStatus:'confirmed',deliveryFeeVnd:21850});
+assert.deepEqual(confirmed,{quoteStatus:'confirmed',deliveryFeeVnd:22000});
+assert.deepEqual(await value('select cafe_green_quote_status($1) as value',[existingQuote]),{quoteStatus:'confirmed',deliveryFeeVnd:21850});
+for (const [carrierCost,fee] of [[20000,23000],[20001,24000]]) {
+ const key=crypto.randomUUID();
+ await db.query(`insert into umma_private.cafe_green_quote_requests
+  (request_key,location_id,expires_at,confirmed_at,confirmed_by,green_cost_vnd)
+  values ($1,$2,now()+interval '10 minutes',now(),1,$3)`,[key,cafe,carrierCost]);
+ assert.equal((await value('select cafe_green_quote_status($1) as value',[key])).deliveryFeeVnd,fee);
+}
 assert.equal(await value('select has_function_privilege($1,$2,$3) as value',['anon','cafe_grab_claim(uuid)','EXECUTE']),false);
 
 async function seed(orderId,source){

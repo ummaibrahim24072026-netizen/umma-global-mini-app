@@ -13,7 +13,7 @@ function selectGrab(result:any){
  const matches=quotes.filter((q:any)=>q?.service_name==='Grab Express'&&q.currency==='VND'&&Number.isSafeInteger(q.price)&&q.price>0&&q.price<=1000000);
  if(matches.length!==1)return null;
  const n=matches[0].price;
- return {service:'Grab Express',currency:'VND',priceVnd:n,illustrativeFeeVnd:n+Math.floor((n*15+50)/100),completeFeesVerified:false};
+ return {service:'Grab Express',currency:'VND',priceVnd:n,illustrativeFeeVnd:Math.ceil(n*115/100000)*1000,completeFeesVerified:false};
 }
 function parcel(b:any){
  const weight=b.weight,length=b.length,width=b.width,height=b.height;

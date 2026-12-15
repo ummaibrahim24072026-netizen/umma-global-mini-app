@@ -9,6 +9,7 @@ const root=document.getElementById('counterGreenQuoteRequests');
 if(!root)return;
 const list=root.querySelector('[data-green-requests]'),status=root.querySelector('[data-green-quote-desk-status]'),reload=root.querySelector('[data-green-quote-refresh]'),count=root.querySelector('[data-green-quote-count]');
 const money=n=>Number(n).toLocaleString('ru-RU')+' ₫';
+const customerFee=n=>Math.ceil(n*115/100000)*1000;
 const rows=new Map();let credential='',busy=false,nextPoll=0;
 const auth=()=>window.ummaStaffAuth?.credential?.()||'';
 function node(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;}
@@ -50,7 +51,7 @@ function grabPreview(q){
    const data=await response.json();
    if(auth()!==token||!details.isConnected)return;
    if(!response.ok||!data.ok)throw Error(data.code||'GRAB_QUOTE_UNAVAILABLE');
-   output.textContent='Grab Express: '+money(data.quote.priceVnd)+' · С наценкой 15%: '+money(data.quote.illustrativeFeeVnd)+'. Предварительно, без подтверждения всех сборов. Проверьте итоговую стоимость и допустимость готовой еды в Allingo. Цена не отправлена клиенту.';
+   output.textContent='Grab Express: '+money(data.quote.priceVnd)+' · С наценкой 15% и округлением вверх: '+money(data.quote.illustrativeFeeVnd)+'. Предварительно, без подтверждения всех сборов. Проверьте итоговую стоимость и допустимость готовой еды в Allingo. Цена не отправлена клиенту.';
   }catch(error){if(auth()===token&&details.isConnected)output.textContent=error.message==='GRAB_EXPRESS_UNAVAILABLE'?'Grab Express не вернул доступный тариф.':error.message==='LOCATION_NOT_CONFIGURED'?'Проверьте координаты кафе.':'Не удалось получить тариф Grab. Проверьте Allingo или используйте ручной расчёт.';}
   finally{submit.disabled=false;}
  };
@@ -66,7 +67,7 @@ function makeCard(q){
  const label=node('label',undefined,'field');label.append(node('span','Фактический тариф Green (₫)'));const amount=node('input');amount.type='number';amount.inputMode='numeric';amount.min='1';amount.max='1000000';amount.step='1';amount.required=true;amount.placeholder='Введите цену из Express';label.append(amount);
  const preview=node('p','Цена клиенту: —');const save=node('button','Подтвердить тариф клиенту','primary');save.type='submit';save.disabled=true;
  function valid(){return Number.isInteger(Number(amount.value))&&Number(amount.value)>=1&&Number(amount.value)<=1000000;}
- amount.oninput=()=>{const n=Number(amount.value);save.disabled=!valid();preview.textContent=valid()?'Наценка UMMA: '+money(Math.round(n*15/100))+' · Доставка клиенту: '+money(n+Math.round(n*15/100)):'Цена клиенту: —';};
+ amount.oninput=()=>{const n=Number(amount.value);save.disabled=!valid();preview.textContent=valid()?'Доставка клиенту (+15%, округление вверх): '+money(customerFee(n)):'Цена клиенту: —';};
  form.onsubmit=async e=>{
   e.preventDefault();if(save.disabled||!valid()||!auth()||auth()!==credential)return;
   save.disabled=true;amount.disabled=true;
