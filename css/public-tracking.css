@@ -149,3 +149,17 @@ body {
   color: #155954;
   font-weight: 700;
 }
+
+.tracking-content { min-height: 0; }
+.tracking-content > .tracking-map-area { height: 100%; }
+.tracking--grab .tracking-content { overflow: auto; background: #f4faf9; }
+.tracking--grab .tracking-map-area { height: clamp(320px, 58dvh, 680px); }
+.tracking--grab .tracking-map-area:has(#grabAllingoMap[hidden]):has(#map[hidden]) { display: none; }
+#grabAllingoMap { display: block; width: 100%; height: 100%; border: 0; }
+#grabTimeline { max-width: 720px; margin: auto; padding: 16px; }
+#grabTimeline h2 { margin: 0 0 10px; font-size: 1.125rem; }
+#grabTimeline ol { list-style: none; margin: 0; padding: 0; }
+#grabTimeline li { padding: 10px 0; border-bottom: 1px solid #d5e7e3; }
+#grabTimeline time { display: block; margin-top: 3px; font-size: .8125rem; }
+.grab-gallery { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.grab-gallery img { display: block; width: 100px; height: 84px; object-fit: cover; border-radius: 6px; }

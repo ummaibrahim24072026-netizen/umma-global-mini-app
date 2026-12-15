@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {JSDOM} from 'jsdom';
 import {PGlite} from '@electric-sql/pglite';
-import {grabProgress, grabQuote} from '../supabase/functions/_shared/allingo.ts';
+import {grabProgress, grabQuote, grabTimeline} from '../supabase/functions/_shared/allingo.ts';
 
 const db=new PGlite();
 const id='00000000-0000-4000-8000-000000000001';
@@ -45,6 +46,7 @@ await db.exec(`
 `);
 const migration=await readFile(new URL('../supabase/migrations/20261215075939_cafe_grab_delivery.sql',import.meta.url),'utf8');
 await db.exec(migration);
+await db.exec(await readFile(new URL('../supabase/migrations/20261215085033_cafe_grab_tracking_timeline.sql',import.meta.url),'utf8'));
 await db.query(`insert into umma_private.cafe_green_quote_requests
  (request_key,location_id,expires_at,confirmed_at,confirmed_by,green_cost_vnd)
  values ($1,$2,now()+interval '10 minutes',now(),1,19000)`,[existingQuote,cafe]);
@@ -89,12 +91,14 @@ assert.equal(await value('select cafe_grab_prepare($1,$2,$3,20000) as value',[id
 assert.equal(await value('select cafe_grab_prepare($1,$2,$3,19000) as value',[id,lease,'grab123']),true);
 assert.equal(await value('select cafe_grab_prepare($1,$2,$3,19000) as value',[id,lease,'wrong_service']),false);
 assert.equal(await value('select cafe_grab_tracking($1) as value',[appKey]),null);
-await db.query("select cafe_grab_finish($1,$2,$3,$4,true,false,60)",[id,lease,'ord_'+id,{stage:'delivered',canUseManual:false}]);
+await db.query("select cafe_grab_finish($1,$2,$3,$4,true,false,60)",[id,lease,'ord_'+id,{stage:'delivered',canUseManual:false,allingoUrl:'https://business.allingo.vn/track/ALG-FIXTURE-1',timeline:[{stage:'delivered',images:['https://cdn.allingo.vn/pod/fake/delivery.jpg']}]}]);
 assert.equal(await value('select status as value from cafe_orders where id=$1',[id]),'completed');
 assert.equal(await value('select count(*)::int as value from cafe_order_events where order_id=$1',[id]),1);
 const tracking=await value('select cafe_grab_tracking($1) as value',[row.shareKey]);
 assert.equal(tracking.stage,'delivered');
 assert.equal(tracking.customer_phone,undefined);
+assert.equal(tracking.timeline[0].images[0],'https://cdn.allingo.vn/pod/fake/delivery.jpg');
+assert.equal(tracking.allingoUrl,'https://business.allingo.vn/track/ALG-FIXTURE-1');
 
 await seed(counter,'staff');
 await db.query("update cafe_orders set payment_status='paid' where id=$1",[counter]);
@@ -120,7 +124,37 @@ assert.deepEqual(await grabQuote({pickup:{},dropoff:{},package:context.package})
 assert.equal(requests[1][1].delivery_payment_method,'credit');
 assert.equal(requests[1][1].cod_amount,0);
 assert.deepEqual(grabProgress({delivery:{status:'picked_up',driver_location:{lat:12.24,lng:109.19},partner_track_link:'https://grab.com.invalid/order'}}),{
- stage:'picked_up',latitude:12.24,longitude:109.19,trackingId:null,trackingUrl:null,
+ stage:'picked_up',latitude:12.24,longitude:109.19,trackingId:null,trackingUrl:null,allingoUrl:null,
 });
-assert.equal(grabProgress({status:'completed',delivery:{status:'returned'}}).stage,'returning');
+assert.equal(grabProgress({status:'completed',delivery:{status:'returned'}}).stage,'returned');
 console.log('PASS Grab Express guest and counter dispatch, fee cap, retry binding, delivery completion, private tracking and Green fallback.');
+
+const timeline=grabTimeline({events:[
+ {status:'courier_to_origin',scanned_at:'2026-12-15T07:01:00Z',phone:'private'},
+ {status:'picked_up',scanned_at:'2026-12-15T07:10:00Z',images:['https://cdn.allingo.vn/pod/fake/pickup.jpg','https://evil.example/pod.jpg']},
+ {status:'completed',scanned_at:'2026-12-15T07:30:00Z',images:['https://cdn.allingo.vn/pod/fake/delivery.jpg']},
+]});
+assert.deepEqual(timeline.map(e=>e.stage),['to_pickup','picked_up','delivered']);
+assert.deepEqual(timeline[1].images,['https://cdn.allingo.vn/pod/fake/pickup.jpg']);
+assert.equal(timeline[0].phone,undefined);
+assert.deepEqual(grabTimeline({events:[]},timeline),timeline);
+assert.equal(grabProgress({delivery:{status:'courier_to_destination',driver_location:{lat:12.2,lng:109.1}}}).longitude,109.1);
+assert.equal(grabProgress({delivery:{status:'deliver_failed'}}).stage,'handover_retry');
+
+const html=await readFile(new URL('../delivery-tracking.html',import.meta.url),'utf8');
+const js=await readFile(new URL('../js/delivery/grab-tracking.js',import.meta.url),'utf8');
+const ui=new JSDOM(html,{runScripts:'outside-only',url:'https://umma.example/delivery-tracking.html'});
+ui.window.eval(js);
+const rendered={...tracking,timeline};
+const document=ui.window.document;
+assert.equal(ui.window.ummaGrabTracking.renderDetails(rendered,'ru'),true);
+assert.equal(document.querySelector('iframe').src,tracking.allingoUrl);
+assert.equal(document.querySelectorAll('#grabTimeline img').length,2);
+assert.match(document.querySelector('#grabTimeline').textContent,/Доставлено/);
+const photo=document.querySelector('#grabTimeline img');
+ui.window.ummaGrabTracking.renderDetails(rendered,'ru');
+assert.equal(photo,document.querySelector('#grabTimeline img'));
+assert.equal(ui.window.ummaGrabTracking.renderDetails({...rendered,allingoUrl:'https://business.allingo.vn.invalid/track/ALG-FIXTURE-1'},'ru'),false);
+assert.equal(document.querySelector('iframe').hidden,true);
+ui.window.close();
+console.log('PASS original Allingo map, real timeline stages, pickup and drop-off photos, URL validation and stable rendering.');

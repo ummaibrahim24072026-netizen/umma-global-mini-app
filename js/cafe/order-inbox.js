@@ -303,7 +303,7 @@ function renderChatFeed(list,openOrderId){
    tracking.className='umma-chat-order-action';
    tracking.textContent=grab?window.ummaGrabTracking.trackLabel(language):greenCopy[5];
    tracking.href=trackingUrl;
-   tracking.target='_blank';
+   if(new URL(trackingUrl,document.baseURI).origin!==location.origin)tracking.target='_blank';
    tracking.rel='noopener noreferrer';
    actions.push(tracking);
   }

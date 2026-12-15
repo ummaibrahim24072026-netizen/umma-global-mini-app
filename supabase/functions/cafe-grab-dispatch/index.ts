@@ -1,5 +1,5 @@
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.95.3';
-import {allingo, AllingoError, grabOptions, grabProgress, grabQuote} from '../_shared/allingo.ts';
+import {allingo, AllingoError, grabOptions, grabProgress, grabQuote, grabTimeline} from '../_shared/allingo.ts';
 
 const orderIdPattern=/^ord_[0-9a-f-]{36}$/i;
 type DB=ReturnType<typeof createClient>;
@@ -62,14 +62,24 @@ async function runJob(db:DB, job:Job, lease:string) {
     const rank=ranks.indexOf(progress.stage);
     if(rank>=0 && rank<ranks.indexOf(old?.stage)) progress.stage=old.stage;
     progress.trackingUrl ||= old?.trackingUrl || null;
+    progress.allingoUrl ||= old?.allingoUrl || null;
     progress.trackingId ||= old?.trackingId || null;
-    const finishedReturn=['returned','return_finished'].includes(result?.status)||['returned','return_finished'].includes(result?.delivery?.status);
     const manual=progress.stage==='cancelled';
-    const terminal=['delivered','cancelled','failed'].includes(progress.stage)||finishedReturn;
+    let timeline=old?.timeline||[];
+    // Photos can reach the timeline shortly after the courier confirms handover.
+    const proofUntil=progress.stage==='delivered'
+      ?old?.proofUntil||new Date(Date.now()+10*60*1000).toISOString():null;
+    try{
+      timeline=grabTimeline(await allingo('/orders/'+encodeURIComponent(providerId)+'/timeline'),timeline);
+    }catch{ /* A timeline outage must not block a verified delivery status. */ }
+    const hasPickupPhoto=timeline.some(event=>event.stage==='picked_up'&&event.images.length);
+    const hasDeliveryPhoto=timeline.some(event=>event.stage==='delivered'&&event.images.length);
+    const checkingPhotos=proofUntil!==null&&Date.parse(proofUntil)>Date.now()&&!(hasPickupPhoto&&hasDeliveryPhoto);
+    const terminal=(progress.stage==='delivered'&&!checkingPhotos)||['cancelled','failed','returned'].includes(progress.stage);
     const positionAt=progress.latitude===null?null:
       old?.latitude===progress.latitude&&old?.longitude===progress.longitude&&old?.positionAt
         ?old.positionAt:new Date().toISOString();
-    await save({...progress,positionAt,canUseManual:manual},terminal,manual);
+    await save({...progress,positionAt,timeline,proofUntil,checkingPhotos,canUseManual:manual},terminal,manual);
   } catch(error) {
     const code=error instanceof AllingoError?error.code:'provider_unavailable';
     // Once a POST may have succeeded, retry only its exact body with the same key.
@@ -119,6 +129,21 @@ Deno.serve(async req=>{
       const {pickup,dropoff,package:parcel}=body;
       const quote=await grabQuote({pickup,dropoff,package:parcel});
       return Response.json({ok:true,available:quote!==null,priceVnd:quote?.price??null});
+    }
+    if(body.action==='checkTimeline'){
+      if(typeof body.trackId!=='string'||!/^ALG-[A-Z0-9-]{4,40}$/i.test(body.trackId)||
+        typeof body.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(body.date)||!Number.isFinite(Date.parse(body.date))){
+        return Response.json({ok:false},{status:400});
+      }
+      const from=new Date(body.date+'T00:00:00+07:00');
+      const to=new Date(+from+86400000);
+      const query=new URLSearchParams({limit:'50',created_after:from.toISOString(),created_before:to.toISOString()});
+      const listed=await allingo('/orders?'+query);
+      const order=Array.isArray(listed?.data)?listed.data.find((entry:any)=>entry.track_id===body.trackId):null;
+      if(!orderIdPattern.test(order?.id||''))return Response.json({ok:true,found:false});
+      const timeline=grabTimeline(await allingo('/orders/'+encodeURIComponent(order.id)+'/timeline'));
+      return Response.json({ok:true,found:true,hasAllingoMap:Boolean(grabProgress(order).allingoUrl),
+        stages:timeline.map(event=>({stage:event.stage,photos:event.images.length}))});
     }
     const started=Date.now();
     let processed=0;

@@ -43,7 +43,7 @@ let liveSocket=null,liveChannel='',liveRetry=null,liveSequence=0,liveHeartbeat=n
 let map=null,marker=null,destinationMarker=null,trail=null,lastFix=null,timer=null,controller=null,previous='',data=null,stopped=false,active=false,statusKey='',connectionKey='';
 let disconnected=false,refreshQueued=false;
 let removeBasemap=null;
-const terminal=['delivered','completed','cancelled'];
+const terminal=['delivered','completed','cancelled','returned'];
 const names={pending:'Заказ отправлен',confirmed:'Заказ принят',preparing:'Готовится',ready:'Заказ готов',waiting_courier:'Ищем курьера',courier_assigned:'Курьер назначен',picked_up:'Курьер в пути',delivered:'Заказ доставлен',completed:'Заказ доставлен',cancelled:'Заказ отменён'};
 function isTerminal(d){return terminal.includes(d.state)||terminal.includes(d.orderStatus);}
 function point(d){
@@ -281,7 +281,7 @@ function hideMap(){
 function drawPosition(d){
  if(isTerminal(d)){hideMap();return;}
  const age=Date.now()-Date.parse(d.updatedAt);
- const courier=d.state==='picked_up'&&age>=-10000?point(d):null;
+ const courier=(d.state==='picked_up'||(grabTracking&&['assigned','arrived'].includes(d.state)))&&age>=-10000?point(d):null;
  const destination=point(d.destination);
  const fresh=courier&&d.positionFresh!==false&&age<60000&&!disconnected;
  if(courier&&!fresh){
@@ -351,10 +351,14 @@ function labels(){
   ?window.ummaGrabTracking.title(data.stage,I.locale()):label?t(label):'';
  const carrier=$('grabCarrierLink');
  if(carrier&&grabTracking){
-  const link=window.ummaGrabTracking.carrierLink(data?.trackingUrl);
+  const link=window.ummaGrabTracking.allingoLink(data?.allingoUrl)||window.ummaGrabTracking.carrierLink(data?.trackingUrl);
   carrier.hidden=!link;
   if(link)carrier.href=link;else carrier.removeAttribute('href');
-  carrier.textContent=window.ummaGrabTracking.trackLabel(I.locale());
+  const lang=I.locale().toLowerCase().slice(0,2);
+  carrier.textContent=window.ummaGrabTracking.allingoLink(data?.allingoUrl)
+   ?({ru:'Открыть в Allingo',vi:'Mở trong Allingo'}[lang]||'Open in Allingo')
+   :window.ummaGrabTracking.trackLabel(I.locale());
+  window.ummaGrabTracking.renderDetails(data,I.locale());
  }
  const notice=[disconnected&&t('Нет связи'),connectionKey].filter(Boolean).join(' · ');
  $('connection').textContent=notice;
@@ -392,10 +396,10 @@ async function poll(){
    Object.assign(next,{latitude:data.latitude,longitude:data.longitude,updatedAt:data.updatedAt,positionFresh:false});
   }
   data=next;
-  if(isTerminal(next)){stopped=true;stopRealtime();}
+  if(isTerminal(next)&&!(grabTracking&&next.checkingPhotos)){stopped=true;stopRealtime();}
   else if(!document.hidden)startRealtime(next.channel);
   try{
-   if(!grabTracking||point(next))drawPosition(next);
+   if(!grabTracking||(point(next)&&!window.ummaGrabTracking.allingoLink(next.allingoUrl)))drawPosition(next);
    else hideMap();
   }catch{hideMap();connectionKey=t('Не удалось загрузить карту');}
   window.ummaOrderInbox?.publish({...next,id:'delivery:'+next.number},t);labels();
@@ -407,7 +411,7 @@ async function poll(){
  }catch{
   if(!stopped){
    disconnected=true;
-   if(data&&(!grabTracking||point(data)))try{drawPosition(data);}catch{}
+   if(data&&(!grabTracking||(point(data)&&!window.ummaGrabTracking.allingoLink(data.allingoUrl))))try{drawPosition(data);}catch{}
    labels();
   }
  }finally{
@@ -419,7 +423,7 @@ async function poll(){
 window.addEventListener('offline',()=>{
  if(stopped)return;
  disconnected=true;stopRealtime();controller?.abort();
- if(data&&(!grabTracking||point(data)))try{drawPosition(data);}catch{}
+ if(data&&(!grabTracking||(point(data)&&!window.ummaGrabTracking.allingoLink(data.allingoUrl))))try{drawPosition(data);}catch{}
  labels();
 });
 window.addEventListener('online',()=>void poll());

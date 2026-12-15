@@ -70,21 +70,62 @@ export async function grabQuote(input:Record<string,unknown>) {
   return matches.length===1 ? {serviceId:matches[0].service_id as string, price:matches[0].price as number} : null;
 }
 
+const stageByStatus:Record<string,string>={
+  queued:'booked',pending_schedule:'booked',courier_assigned:'assigned',driver_assigned:'assigned',
+  assigned:'assigned',accepted:'assigned',pending_pick_up:'assigned',courier_to_origin:'to_pickup',
+  courier_at_origin:'arrived',arrived:'arrived',arrived_at_pickup:'arrived',driver_arrived:'arrived',
+  picked_up:'picked_up',courier_to_destination:'to_destination',delivering:'to_destination',
+  in_transit:'to_destination',out_for_delivery:'to_destination',pending_drop_off:'to_destination',
+  courier_arrived_destination:'at_destination',courier_waiting_at_destination:'at_destination',
+  completed:'delivered',delivered:'delivered',canceled:'cancelled',cancelled:'cancelled',
+  return_active:'returning',returning:'returning',return_in_progress:'returning',
+  returned:'returned',return_finished:'returned',pickup_failed:'pickup_retry',deliver_failed:'handover_retry',
+  failed:'failed',error:'failed',rejected:'failed',undeliverable:'failed',delivery_failed:'failed',booking_failed:'failed',
+};
+function statusCode(value:unknown){
+  return typeof value==='string'?value.toLowerCase().replaceAll('-','_'):'';
+}
+function knownStage(code:string){
+  return Object.hasOwn(stageByStatus,code)?stageByStatus[code]:null;
+}
+export function grabPhotoUrl(value:unknown) {
+  if(typeof value!=='string'||value.length>2048) return null;
+  try{
+    const url=new URL(value);
+    return url.protocol==='https:'&&!url.port&&!url.username&&!url.password&&url.pathname!=='/'&&
+      (url.hostname==='cdn.allingo.vn'||url.hostname.endsWith('.grab.com')||url.hostname.endsWith('.grabtaxi.com'))?url.href:null;
+  }catch{return null;}
+}
+type TimelineEntry={status:string;stage:string;label:string|null;at:string;images:string[]};
+export function grabTimeline(result:any,previous:TimelineEntry[]=[]){
+  const events=Array.isArray(result?.events)?result.events:[];
+  const stages=new Map(previous.map(event=>[event.status,event]));
+  for(const event of events){
+    const status=statusCode(event?.status);
+    if(!/^[a-z0-9_]{1,60}$/.test(status)||typeof event.scanned_at!=='string'||!Number.isFinite(Date.parse(event.scanned_at)))continue;
+    const existing=stages.get(status);
+    const incoming=Array.isArray(event.images)?event.images.map(grabPhotoUrl).filter((url:unknown):url is string=>typeof url==='string'):[];
+    const images=[...new Set<string>([...(existing?.images||[]),...incoming])].slice(0,8);
+    const at=new Date(event.scanned_at).toISOString();
+    stages.set(status,{status,stage:knownStage(status)||'update',
+      label:typeof event.status_name==='string'?event.status_name.trim().slice(0,100):null,
+      at:existing&&existing.at<at?existing.at:at,images});
+  }
+  return [...stages.values()].sort((a,b)=>a.at.localeCompare(b.at)).slice(-40);
+}
+
 export function grabProgress(order:any) {
   const delivery=order?.delivery;
-  const state=String(delivery?.status||'').toLowerCase().replaceAll('-','_');
-  const status=String(order?.status||'').toLowerCase();
-  const returning=['returning','returned','return_finished','return_in_progress'];
-  const failed=['failed','error','rejected','undeliverable','delivery_failed','booking_failed'];
-  const cancelled=['canceled','cancelled'];
-  let stage='booked';
-  if(returning.includes(state)||returning.includes(status)) stage='returning';
-  else if(failed.includes(state)||failed.includes(status)) stage='failed';
-  else if(cancelled.includes(state)||cancelled.includes(status)) stage='cancelled';
-  else if(['delivered','completed'].includes(state)||status==='completed') stage='delivered';
-  else if(['picked_up','delivering','in_transit','out_for_delivery','pending_drop_off'].includes(state)) stage='picked_up';
-  else if(['arrived','arrived_at_pickup','driver_arrived'].includes(state)) stage='arrived';
-  else if(delivery?.driver||['driver_assigned','assigned','accepted','pending_pick_up'].includes(state)) stage='assigned';
+  const state=statusCode(delivery?.status);
+  const status=statusCode(order?.status);
+  const orderStage=knownStage(status);
+  const deliveryStage=knownStage(state);
+  const terminal=['returning','returned','cancelled','failed','delivered'];
+  let stage=deliveryStage&&terminal.includes(deliveryStage)?deliveryStage:
+    orderStage&&terminal.includes(orderStage)?orderStage:deliveryStage||(delivery?.driver?'assigned':'booked');
+  if(['to_pickup','to_destination','at_destination'].includes(stage)){
+    stage=stage==='to_pickup'?'assigned':'picked_up';
+  }
   const trackingUrl=[delivery?.partner_track_link,delivery?.track_link].find(value=>{
     if(typeof value!=='string'||value.length>1000) return false;
     try{
@@ -94,10 +135,13 @@ export function grabProgress(order:any) {
     }catch{return false;}
   })||null;
   const trackingId=typeof order?.track_id==='string'&&/^ALG-[A-Z0-9-]{4,40}$/i.test(order.track_id)?order.track_id:null;
+  const allingoUrl=[delivery?.track_link,delivery?.partner_track_link].find(value=>
+    typeof value==='string'&&/^https:\/\/business\.allingo\.vn\/track\/ALG-[a-z0-9-]{4,40}$/i.test(value))||
+    (trackingId?'https://business.allingo.vn/track/'+trackingId:null);
   const point=delivery?.driver_location;
   const lat=point?.lat ?? point?.latitude, lng=point?.lng ?? point?.longitude;
-  const validPoint=stage==='picked_up'&&typeof lat==='number'&&typeof lng==='number'&&
+  const validPoint=['assigned','arrived','picked_up'].includes(stage)&&typeof lat==='number'&&typeof lng==='number'&&
     Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180;
-  return {stage,trackingUrl,trackingId,latitude:validPoint?lat:null,longitude:validPoint?lng:null};
+  return {stage,trackingUrl,allingoUrl,trackingId,latitude:validPoint?lat:null,longitude:validPoint?lng:null};
 
 }
