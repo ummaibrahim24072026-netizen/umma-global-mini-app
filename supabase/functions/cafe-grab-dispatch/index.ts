@@ -8,12 +8,13 @@ type Job={
   maxPrice:number;
   providerId:string|null;
   firstAttempt:string|null;
-  payload:{pickup:unknown;dropoff:unknown;package:unknown;service_id?:string;estimated_price?:number};
+  payload:{pickup:unknown;dropoff:unknown;package:unknown;service_id?:string;estimated_price?:number;cod_amount?:number};
 };
 
 async function runJob(db:DB, job:Job, lease:string) {
   let providerId=job.providerId;
   let attempted=Boolean(job.firstAttempt);
+  const codAmount=job.payload.cod_amount||0;
   const save=async (view:Record<string,unknown>|null,terminal=false,manual=false,delay=60)=>{
     const {error}=await db.rpc('cafe_grab_finish',{
       p_order:job.orderId,p_lease:lease,p_provider:providerId,p_view:view,
@@ -30,10 +31,14 @@ async function runJob(db:DB, job:Job, lease:string) {
       result=await allingo('/orders/'+encodeURIComponent(providerId));
     } else {
       const {pickup,dropoff,package:parcel}=job.payload;
-      const quote=job.payload.service_id&&job.payload.estimated_price
-        ? {serviceId:job.payload.service_id,price:job.payload.estimated_price}
-        : await grabQuote({pickup,dropoff,package:parcel});
-      if(!quote||quote.price>job.maxPrice) {
+      const savedQuote=job.payload.service_id&&job.payload.estimated_price
+        ? {serviceId:job.payload.service_id,price:job.payload.estimated_price}:null;
+      const quote=codAmount>0&&!attempted
+        ? await grabQuote({pickup,dropoff,package:parcel},codAmount)
+        : savedQuote||await grabQuote({pickup,dropoff,package:parcel});
+      const changedCodQuote=codAmount>0&&savedQuote&&quote&&
+        (quote.serviceId!==savedQuote.serviceId||quote.price!==savedQuote.price);
+      if(!quote||quote.price>job.maxPrice||changedCodQuote) {
         return await save({stage:'failed',canUseManual:true,reason:quote?'price_changed':'grab_unavailable'},true,true);
       }
       const prepared=await db.rpc('cafe_grab_prepare',{
@@ -46,7 +51,7 @@ async function runJob(db:DB, job:Job, lease:string) {
       attempted=true;
       result=await allingo('/orders',{
         ...job.payload,...grabOptions,service_id:quote.serviceId,estimated_price:quote.price,
-        deliverable_payment_method:'prepaid',
+        cod_amount:codAmount,deliverable_payment_method:codAmount>0?'cod':'prepaid',
       },'umma-grab-'+job.orderId);
       if(!orderIdPattern.test(result?.id||'')||result.test_mode===true||result.livemode===false) {
         throw new Error('grab_invalid_booking_response');
@@ -165,9 +170,15 @@ Deno.serve(async req=>{
     if(authorization.data?.authorized!==true) return new Response('Unauthorized',{status:401});
     const body=await req.json();
     if(body.action==='checkTariff'){
-      const {pickup,dropoff,package:parcel}=body;
-      const quote=await grabQuote({pickup,dropoff,package:parcel});
+      const {pickup,dropoff,package:parcel,codAmount=0}=body;
+      if(!Number.isSafeInteger(codAmount)||codAmount<0||codAmount>2147483647)return Response.json({ok:false},{status:400});
+      const quote=await grabQuote({pickup,dropoff,package:parcel},codAmount);
       return Response.json({ok:true,available:quote!==null,priceVnd:quote?.price??null});
+    }
+    if(body.action==='checkWallet'){
+      const wallet=await allingo('/wallet');
+      const creditVnd=wallet?.currency==='VND'&&Number.isSafeInteger(wallet.delivery_credit)?wallet.delivery_credit:null;
+      return Response.json({ok:creditVnd!==null,creditVnd});
     }
     if(body.action==='checkTimeline'){
       if(typeof body.trackId!=='string'||!/^ALG-[A-Z0-9-]{4,40}$/i.test(body.trackId)||

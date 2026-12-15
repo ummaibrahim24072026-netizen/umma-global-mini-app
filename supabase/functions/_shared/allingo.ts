@@ -61,8 +61,8 @@ export const grabOptions = {
   type:'on_demand', delivery_payment_method:'credit', payee:'sender', cod_amount:0, use_insurance:false,
 };
 
-export async function grabQuote(input:Record<string,unknown>) {
-  const result = await allingo('/inquiries', {...input,...grabOptions});
+export async function grabQuote(input:Record<string,unknown>,codAmount=0) {
+  const result = await allingo('/inquiries', {...input,...grabOptions,cod_amount:codAmount});
   const quotes = Array.isArray(result.quotes) ? result.quotes : [];
   const matches = quotes.filter(q => q?.service_name==='Grab Express' && q.available!==false &&
     q.currency==='VND' && typeof q.service_id==='string' && /^[a-z0-9_-]{1,96}$/i.test(q.service_id) &&

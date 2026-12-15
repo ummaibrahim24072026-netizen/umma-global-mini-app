@@ -218,7 +218,7 @@ function renderNumberTransfer(value,waiting,t,previousOrderId){
  $('transferRecipient').textContent=payment.recipient||'';
  $('transferNetworkRow').hidden=!(crypto&&payment.network);
  $('transferNetwork').textContent=payment.network||'';
- const label=crypto?'Адрес кошелька':ruble?'Телефон для перевода':'Реквизиты';
+ const label=crypto?'Адрес кошелька':'Телефон для перевода';
  $('transferNumberLabel').dataset.i18n=label;
  $('transferNumberLabel').textContent=t(label);
  $('transferNumber').textContent=account;

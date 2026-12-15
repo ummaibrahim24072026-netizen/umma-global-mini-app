@@ -24,8 +24,24 @@ await db.exec(`
    payment_status text,preorder_waiting boolean,courier_telegram_id bigint,green_sm_stage text,
    green_sm_booking_id text,green_sm_tracking_url text,location_id uuid,created_via text,
    created_at timestamptz default now(),delivery_address text,customer_name text,customer_phone text,
-   delivery_status text default 'waiting_courier',completed_at timestamptz,updated_at timestamptz
+   delivery_status text default 'waiting_courier',completed_at timestamptz,updated_at timestamptz,
+   payment_method text default 'qr',payment_timing text default 'now',requires_prepayment boolean default false,
+   total_vnd integer default 100000,paid_at timestamptz
  );
+ create table cafe_payment_receipts(order_id uuid,location_id uuid,payment_method text,amount_vnd integer,
+   receipt_status text,note text,payment_source text,collected_by_telegram_id bigint,
+   constraint cafe_receipt_source check (payment_source='staff'));
+ create function public.submit_cafe_guest_delivery_v4(uuid,text,uuid,jsonb,text,text,text,text,text,text,double precision,double precision,text)
+ returns jsonb language plpgsql as $fn$
+ declare p_location_id alias for $3; p_payment_method alias for $9;
+  v_green_quote record;
+ begin
+  if p_payment_method='cash' then raise exception 'GREEN_COD_UNAVAILABLE'; end if;
+  select 'grab'::text as grab_service_id into v_green_quote;
+  if false then raise exception 'GREEN_QUOTE_REQUIRED';end if;
+  return jsonb_build_array(case when p_payment_method='cash' then 'nearest' else 'manual' end,0,null);
+ end
+ $fn$;
  create table cafe_order_events(order_id uuid,actor_telegram_id bigint,from_status text,to_status text,note text);
  create table umma_private.cafe_green_quote_requests(
    request_key uuid primary key, location_id uuid, address text, latitude double precision, longitude double precision,
@@ -52,6 +68,7 @@ await db.query(`insert into umma_private.cafe_green_quote_requests
  values ($1,$2,now()+interval '10 minutes',now(),1,19000)`,[existingQuote,cafe]);
 await db.exec(await readFile(new URL('../supabase/migrations/20261215081727_cafe_delivery_fee_round_up.sql',import.meta.url),'utf8'));
 await db.exec(await readFile(new URL('../supabase/migrations/20261215085718_cafe_grab_contact.sql',import.meta.url),'utf8'));
+await db.exec(await readFile(new URL('../supabase/migrations/20261215091926_cafe_grab_delivery_payments.sql',import.meta.url),'utf8'));
 const value=async(sql,args=[]) => (await db.query(sql,args)).rows[0]?.value;
 assert.equal(await value('select cafe_grab_quote_context($1) as value',[quote]),null);
 await db.query("insert into umma_private.cafe_grab_locations values ($1,now()-interval '1 minute','0901234567',2,30,25,20,30000)",[cafe]);
@@ -116,6 +133,26 @@ assert.deepEqual(counterJob.payload.dropoff.location,{lat:12.24,lng:109.19});
 await db.query("select cafe_grab_finish($1,$2,null,$3,true,true,60)",[counter,secondLease,{stage:'failed',canUseManual:true}]);
 await db.query("update cafe_orders set green_sm_stage='booked' where id=$1",[counter]);
 assert.equal(await value('select grab_delivery as value from cafe_orders where id=$1',[counter]),null);
+const codOrder='00000000-0000-4000-8000-000000000010';
+const codQuote='00000000-0000-4000-8000-000000000011';
+await seed(codOrder,'customer');
+await db.query("update cafe_orders set payment_method='cash',payment_timing='on_delivery',green_sm_stage=null,status='preparing' where id=$1",[codOrder]);
+await db.query("insert into umma_private.cafe_green_quote_requests(request_key,location_id,address,latitude,longitude,expires_at) values($1,$2,'Example destination',12.24,109.19,now()+interval '10 minutes')",[codQuote,cafe]);
+await db.query('select cafe_grab_confirm_quote($1,19000,$2,$3)',[codQuote,'grab123',context.package]);
+await db.query('update umma_private.cafe_green_quote_requests set used_order_id=$1 where request_key=$2',[codOrder,codQuote]);
+await db.query("update cafe_orders set status='ready' where id=$1",[codOrder]);
+const codJob=await value('select cafe_grab_claim($1) as value',[lease]);
+assert.equal(codJob.payload.cod_amount,100000);
+const codView=await value('select grab_delivery as value from cafe_orders where id=$1',[codOrder]);
+assert.ok(await value('select cafe_grab_tracking($1) as value',[codView.shareKey]));
+await assert.rejects(db.query('update cafe_orders set total_vnd=123456 where id=$1',[codOrder]),/Grab Express/);
+await db.query("update umma_private.cafe_grab_jobs set provider_id=$2 where order_id=$1",[codOrder,'ord_'+codOrder]);
+for(let i=0;i<2;i++){
+ await db.query("select cafe_grab_finish($1,$2,$3,$4,true,false,60)",[codOrder,lease,'ord_'+codOrder,{stage:'delivered',canUseManual:false}]);
+}
+assert.equal(await value("select count(*)::integer as value from cafe_payment_receipts where order_id=$1 and payment_source='delivery_provider' and amount_vnd=100000",[codOrder]),1);
+assert.equal(await value('select payment_status as value from cafe_orders where id=$1',[codOrder]),'paid');
+assert.equal(await value('select status as value from cafe_orders where id=$1',[codOrder]),'completed');
 await db.close();
 
 globalThis.Deno={env:{get:key=>key.endsWith('SECRET')?'sk_live_test_stub':'app_live_test_stub'}};

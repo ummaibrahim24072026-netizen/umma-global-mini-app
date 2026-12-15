@@ -17,7 +17,7 @@ const tick=()=>new Promise(r=>setTimeout(r,25));
  const method='qr';
  const mapActions=[];
  const payment=paymentFor({id:'a',order_number:321,total_vnd:116450,location_id:cafe.id,payment_method:'qr',payment_status:'pending',status:'pending',currency:'VND'});
- let calls=[],greenCalls=[],greenState='pending',lost=true,gps,receipt,deliveryState='waiting_courier';
+ let calls=[],greenCalls=[],greenState='pending',grabCod=false,lost=true,gps,receipt,deliveryState='waiting_courier';
  const dom=new JSDOM(html,{url:'https://example.com/umma-global-mini-app/menu/',runScripts:'dangerously',pretendToBeVisual:true,beforeParse(w){
   w.localStorage.setItem('umma-menu-language','ru');w.AbortSignal=AbortSignal;
   w.HTMLDialogElement.prototype.show=w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;};
@@ -26,7 +26,7 @@ const tick=()=>new Promise(r=>setTimeout(r,25));
   w.L={map:()=>({setView(center,zoom,options){mapActions.push({center:[...center],zoom,options});return this;},fitBounds(){},on(){},invalidateSize(options){mapActions.push({invalidate:true,options});}}),polygon:()=>({addTo(){}}),marker:()=>({addTo(){return this;},setLatLng(){},remove(){}})};w.UmmaMaps={basemap(map,element,callback,options){assert.equal(options.blueWater,true);callback('Включена запасная карта.');}};
   Object.defineProperty(w.navigator,'geolocation',{value:{getCurrentPosition(fn){gps=fn;}}});
   w.fetch=async(url,o)=>{
-   if(url.includes('paymentOptions'))return new Response(JSON.stringify({ok:true,sber:true,kaspi:true,usdtRate:null}));
+   if(url.includes('paymentOptions'))return new Response(JSON.stringify({ok:true,sber:true,kaspi:true,usdtRate:null,grabCod}));
    if(url.includes('paymentQuote=sber'))return new Response(JSON.stringify({ok:true,currency:'RUB',vndPerUnit:300}));
    if(url.endsWith('umma-guest-delivery'))return new Response(JSON.stringify({ok:true,state:deliveryState}));
    if(url.endsWith('cafe-green-quote')){const b=JSON.parse(o.body);greenCalls.push(b);return new Response(JSON.stringify({ok:true,quoteStatus:greenState,deliveryFeeVnd:greenState==='confirmed'?26450:null,expiresAt:new Date(Date.now()+600000).toISOString()}));}
@@ -83,15 +83,11 @@ const tick=()=>new Promise(r=>setTimeout(r,25));
  assert.equal(d.querySelector('[name=paymentMethod][value=qr]').checked,true,'QR selected instead of cash for delivery');
  for(const method of ['usd','eur','usdt'])assert.equal(d.querySelector('[name=paymentMethod][value='+method+']').closest('label').hidden,true);
  assert.equal(d.getElementById('submit').textContent,'Рассчитать доставку');
- const cashAmount=d.getElementById('deliveryCashAmount');
- const cashChange=d.getElementById('checkoutCashChange');
- assert.equal(cashChange.hidden,true);
- assert.equal(cashAmount.disabled,true);
+ assert.deepEqual([...d.querySelectorAll('[name=paymentMethod]')].filter(i=>!i.closest('label').hidden).map(i=>i.value),['qr','cash','sber','kaspi']);
+ assert.equal(d.getElementById('deliveryCashAmount'),null,'the Grab fare does not promise change');
  assert.equal(d.getElementById('checkoutSubtotalRow').hidden,false);
  assert.equal(d.getElementById('checkoutDeliveryHint'),null);
  d.querySelector('[name=paymentMethod][value=sber]').click();
- assert.equal(cashChange.hidden,true);
- assert.equal(cashAmount.disabled,true);
  await tick();
  assert.equal(d.getElementById('checkoutFxRow').hidden,true,'no foreign payment amount before quote');
  const vnd=text=>Number(text.replace(/[^0-9]/g,''));
@@ -193,7 +189,6 @@ d.getElementById('deliveryAddress').value+=' · apartment 123';d.getElementById(
  profilePhone.form.requestSubmit();
  assert.equal(w.localStorage.getItem(profileStorageKey),'');
  assert.equal(deliveryPhone.value,'','removing the profile number clears an untouched prefill');
- assert.equal(cashAmount.value,'','a new order starts with a blank cash amount');
  d.querySelector('[data-change="1"]').click();
  d.getElementById('openCart').click();
  d.getElementById('continueCheckout').click();
@@ -208,6 +203,26 @@ d.getElementById('deliveryAddress').value+=' · apartment 123';d.getElementById(
  submit();await tick(); // pay only after quote confirmation
  assert.equal(calls.filter(b=>b.action==='create').at(-1).requestedCashVnd,undefined);
  assert.equal(d.getElementById('success').hidden,false);
+ d.getElementById('newOrder').click();
+ grabCod=true;
+ d.querySelector('[data-change="1"]').click();
+ d.getElementById('openCart').click();
+ d.getElementById('continueCheckout').click();
+ d.querySelector('[name=checkoutOrderMode][value=delivery]').click();
+ await tick();
+ const cash=d.querySelector('[name=paymentMethod][value=cash]');
+ assert.equal(cash.disabled,false,'Grab COD is available when the cafe enables dispatch');
+ assert.equal(d.querySelector('[name=paymentMethod][value=qr]').checked,true);
+ cash.click();
+ d.getElementById('deliveryLocate').click();
+ gps({coords:{latitude:12.28,longitude:109.20}});
+ d.getElementById('deliveryAddress').value='Scenia Bay apartment 123';
+ setPhone(deliveryPhone,'0901234567');
+ submit();await tick();
+ submit();await tick();
+ const cashOrder=calls.filter(b=>b.action==='create').at(-1);
+ assert.equal(cashOrder.paymentMethod,'cash');
+ assert.equal(cashOrder.requestedCashVnd,undefined);
  w.close();
 }
 console.log('PASS checkout UI: dine-in, return to cart, ruble conversion with delivery, QR prepayment, manual Green quote and 15% marked-up fee, no payment before quote, address invalidation, recipient phone, explicit GPS, zone guard, missing point, lost response, stable retry, saved pending request, order receipt links to live courier map and reset.');
@@ -224,6 +239,12 @@ response=await req({...payload,paymentMethod:'cash',requestedCashVnd:500000});as
 const cashRpc=rpcCalls.find(call=>call.name==='submit_cafe_guest_delivery_cash');
 assert.equal(cashRpc.args.p_requested_cash_vnd,500000);
 assert.equal(cashRpc.args.p_payment_method,undefined);
+for(const paymentMethod of ['usd','eur','usdt']){
+ const previous=rpcCalls.length;
+ response=await req({...payload,paymentMethod});
+ assert.equal(response.status,422);
+ assert.equal(rpcCalls.length,previous);
+}
 response=await req({...payload,latitude:undefined});assert.equal(response.status,400);response=await req({...payload,orderType:'bogus'});assert.equal(response.status,400);
 console.log('PASS delivery Edge handler: atomic RPC, stable HMAC token and hash, server QR total, invalid mode/point rejected.');
 // Page remains useful on mobile browsers with no Notification API.
