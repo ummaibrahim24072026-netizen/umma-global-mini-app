@@ -8,6 +8,8 @@ const choosePoint='Выберите точку доставки на карте.
 const mapUnavailable='Карта недоступна. Используйте геолокацию.';
 const locateFailed='Не удалось определить местоположение. Выберите точку на карте.';
 const isDelivery=()=>$('orderType').value==='delivery';
+// HALAL UMMA uses live carrier availability instead of a fixed delivery polygon.
+const carrierDelivery=()=>cafe?.name==='HALAL UMMA';
 const phone=$('deliveryPhone');
 let autoPhone='',phoneEdited=false;
 phone.addEventListener('input',()=>{phoneEdited=true;});
@@ -51,7 +53,7 @@ function fillAddress(p){
  },450);
 }
 function select(p,resolveAddress=true){
- if(!Number.isFinite(p.lat)||!Number.isFinite(p.lng)||!window.ummaDeliveryZone?.contains(cafe?.delivery_zone,[p.lat,p.lng])){cancelAddress();if($('deliveryAddress').value===autoAddress){$('deliveryAddress').value='';autoAddress='';}point=null;if(marker){marker.remove();marker=null;}text('Адрес вне зоны доставки.');return;}
+ if(!Number.isFinite(p.lat)||!Number.isFinite(p.lng)||Math.abs(p.lat)>90||Math.abs(p.lng)>180||(!carrierDelivery()&&!window.ummaDeliveryZone?.contains(cafe?.delivery_zone,[p.lat,p.lng]))){cancelAddress();if($('deliveryAddress').value===autoAddress){$('deliveryAddress').value='';autoAddress='';}point=null;if(marker){marker.remove();marker=null;}text('Адрес вне зоны доставки.');return;}
  point={latitude:Number(p.lat.toFixed(6)),longitude:Number(p.lng.toFixed(6))};
  if(map&&window.L){if(marker)marker.setLatLng([p.lat,p.lng]);else marker=L.marker([p.lat,p.lng]).addTo(map);}
  if(resolveAddress)fillAddress(point);
@@ -85,7 +87,7 @@ function openMap(){
  const canvas=$('deliveryMap'),button=$('deliveryMapOpen');
  if(map){canvas.hidden=false;map.invalidateSize();return;}
  if(opening)return opening;
- if(!cafe?.delivery_zone){button.hidden=false;if(statusKey===choosePoint)text(mapUnavailable);return;}
+ if(!cafe||(!carrierDelivery()&&!cafe.delivery_zone)){button.hidden=false;if(statusKey===choosePoint)text(mapUnavailable);return;}
  button.hidden=true;
  opening=(async()=>{
   try{
@@ -95,7 +97,7 @@ function openMap(){
    map=L.map(canvas,{scrollWheelZoom:false}).setView([Number(cafe.latitude),Number(cafe.longitude)],15);
    map.attributionControl?.setPrefix(false);
    window.UmmaMaps.basemap(map,canvas,key=>{if(key==='Карта загружается с ошибками. Попробуйте позже.'&&statusKey===choosePoint)text(mapUnavailable);},{blueWater:true});
-   L.polygon(cafe.delivery_zone,{color:'#087b80',weight:2,fill:false,interactive:false}).addTo(map);
+   if(!carrierDelivery()&&cafe.delivery_zone)L.polygon(cafe.delivery_zone,{color:'#087b80',weight:2,fill:false,interactive:false}).addTo(map);
    map.on('click',e=>{generation++;select(e.latlng);});
    if(point){select({lat:point.latitude,lng:point.longitude},false);if(point)map.setView([point.latitude,point.longitude],17);}
    else if(statusKey===mapUnavailable)text(choosePoint);
@@ -131,7 +133,7 @@ $('deliveryLocate').onclick=()=>{
  openMap();
  navigator.geolocation.getCurrentPosition(p=>{
   if(version!==generation||!isDelivery()||$('customerFields').disabled)return;
-  if(!cafe?.delivery_zone){text(locateFailed);return;}
+  if(!cafe||(!carrierDelivery()&&!cafe.delivery_zone)){text(locateFailed);return;}
   select({lat:p.coords.latitude,lng:p.coords.longitude});
   if(!point)return;
   const reveal=()=>{
