@@ -1626,8 +1626,21 @@ async function pollGreenQuote(){
  catch{greenQuoteNextPoll=Date.now()+10000;}
  finally{greenQuoteBusy=false;renderCheckoutAmounts();}
 }
+// Request the live fare automatically after the customer selects a stable destination.
+let autoGreenSignature='',autoGreenSince=0;
+function autoGreenQuote(){
+ if(document.hidden||!$('checkout').open||$('checkout').dataset.stage!=='checkout'||$('orderType').value!=='delivery'||pending||busy||specialResume()||(!specialCheckout&&!cart.size)){
+  autoGreenSignature='';return;
+ }
+ const dest=greenDestination(),sig=greenSignature(dest);
+ if(!sig||!locationId){autoGreenSignature='';renderCheckoutAmounts();return;}
+ if(sig!==autoGreenSignature){autoGreenSignature=sig;autoGreenSince=Date.now();renderCheckoutAmounts();return;}
+ if(greenQuoteBusy||matchedGreenQuote()||Date.now()-autoGreenSince<650)return;
+ void requestGreenQuote();
+}
+setInterval(autoGreenQuote,750);
 setInterval(()=>void pollGreenQuote(),3000);
-$('deliveryAddress').addEventListener('input',()=>renderCheckoutAmounts());
+$('deliveryAddress').addEventListener('input',()=>{renderCheckoutAmounts();autoGreenQuote();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void pollGreenQuote();});
 function renderCheckoutAmounts(subtotal=specialCheckout?.offer_amount_vnd??total()){
  syncPaymentAvailability();
