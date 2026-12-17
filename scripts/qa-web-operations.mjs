@@ -20,6 +20,7 @@ for(const [method,service] of [['cash','dine_in'],['qr','pickup'],['qr','deliver
  let out={ok:true};if(url.endsWith('cafe-menu'))out={ok:true,products:[
   {id:'bread',name_ru:'Лепёшка',name_vi:'Bánh mì',price_vnd:25000,sku:'UMMA-CAFE-FLATBREAD'},
   {id:'pilaf',name_ru:'Плов',price_vnd:120000,sku:'UMMA-CAFE-PLOV'},
+  {id:'half-shurpa',name_ru:'Шурпа с мясом ягнёнка (½ порции)',price_vnd:45000,sku:'UMMA-CAFE-SHURPA-HALF'},
   {id:'half-pilaf',name_ru:'Плов (½ порции)',price_vnd:60000,sku:'UMMA-CAFE-PLOV-HALF'},
   {id:'ayran500',name_ru:'Айран с зеленью',price_vnd:40000,sku:'UMMA-CAFE-AYRAN-HERBS-500',weight_value:500,weight_unit:'ml'},
   {id:'damlama',name_ru:'Дамлама с мясом',price_vnd:150000,sku:'UMMA-CAFE-DAMLAMA-MEAT'},
@@ -101,7 +102,12 @@ for(const [method,service] of [['cash','dine_in'],['qr','pickup'],['qr','deliver
   const groups=()=>[...d.querySelectorAll('.counter-catalog-group h2')].map(heading=>heading.textContent);
   const items=()=>[...d.querySelectorAll('[data-pos-product]')].map(card=>card.dataset.posProduct);
   assert.deepEqual(groups(),['Супы','Горячее','Выпечка','Напитки']);
-  assert.deepEqual(items(),['ugro','damlama','pilaf','half-pilaf','bread','ayran300','ayran500']);
+  assert.deepEqual(items(),['ugro','half-shurpa','damlama','pilaf','half-pilaf','bread','ayran300','ayran500']);
+  const halfShurpa=d.querySelector('[data-pos-product="half-shurpa"]');
+  assert.match(halfShurpa.textContent,/45\s*000/);
+  halfShurpa.querySelector('[data-pos-add]').click();
+  assert.equal(halfShurpa.querySelector('[data-pos-count]').textContent,'1');
+  d.querySelector('[data-pos-remove="half-shurpa"]').click();
   d.querySelector('[data-pos-add="half-pilaf"]').click();
   assert.equal(d.querySelector('[data-pos-product="half-pilaf"] [data-pos-count]').textContent,'1');
   d.querySelector('[data-pos-remove="half-pilaf"]').click();

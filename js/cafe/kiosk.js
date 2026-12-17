@@ -2,7 +2,7 @@
 (() => {
  'use strict';
  const endpoint='https://zwzojugspldexyyljwpr.supabase.co/functions/v1/cafe-kiosk',menuEndpoint='https://zwzojugspldexyyljwpr.supabase.co/functions/v1/cafe-menu';
- const hiddenCustomerSkus=new Set(['UMMA-CAFE-BREAKFAST-SYRNIKI','UMMA-CAFE-PLOV-HALF']);
+ const hiddenCustomerSkus=new Set(['UMMA-CAFE-BREAKFAST-SYRNIKI','UMMA-CAFE-PLOV-HALF','UMMA-CAFE-SHURPA-HALF']);
  const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  let lang='ru',token='',config=null,products=[],inventory=[],stockControl=false,cart=new Map(),stage='welcome',category='all',payment='cash',busy=false,error='',order=null,lastTouch=Date.now(),warningAt=0,statusBusy=false;
  const tr=(ru,en,vi)=>lang==='vi'?vi:lang==='en'?en:ru;

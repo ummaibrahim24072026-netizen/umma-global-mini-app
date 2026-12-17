@@ -9,6 +9,7 @@ const mixedCatalog=[
  ['plov','PLOV'], ['ugro','UGRO-NOODLE-SOUP'], ['wings','GRILLED-CHICKEN-WINGS'],
  ['other','BREAKFAST-MENEMEN']
 ].map(([id,sku])=>({id,sku:'UMMA-CAFE-'+sku,name_ru:id,price_vnd:50000}));
+mixedCatalog.push({id:'3ff41d23-5245-44e7-89e0-6b728b1302fe',name_ru:'Шурпа с мясом ягнёнка (½ порции)',price_vnd:45000});
 let networkCalls=0;
 const dom=new JSDOM(html,{url:'https://example.com/menu/?point=partner-01',runScripts:'dangerously',beforeParse(w){w.localStorage.setItem('umma-menu-language','ru');w.eval(languageScript);w.eval(readFileSync(new URL('../js/cafe/product-photo.js',import.meta.url),'utf8'));w.eval(readFileSync(new URL('../js/cafe/public-menu-extras.js',import.meta.url),'utf8'));w.AbortSignal=AbortSignal;w.HTMLElement.prototype.scrollIntoView=function(){};w.HTMLDialogElement.prototype.show=w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;};w.fetch=async url=>{networkCalls++;return {ok:true,json:async()=>({ok:true,products:[...mixedCatalog,...products.toReversed()],locations:[{id:'e22788bd-4734-4b3a-911e-ba103d52617a',name:'HALAL UMMA',address:'15 Nguyễn Biểu, Nha Trang'}]})};};}});
 const w=dom.window,d=w.document;await new Promise(r=>setTimeout(r,10));

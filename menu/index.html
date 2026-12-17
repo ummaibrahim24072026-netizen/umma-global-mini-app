@@ -1229,7 +1229,9 @@ try{
  }
 }catch{}
 const locationId='e22788bd-4734-4b3a-911e-ba103d52617a';
-const hiddenCustomerSkus=new Set(['UMMA-CAFE-BREAKFAST-SYRNIKI','UMMA-CAFE-PLOV-HALF']);
+const hiddenCustomerSkus=new Set(['UMMA-CAFE-BREAKFAST-SYRNIKI','UMMA-CAFE-PLOV-HALF','UMMA-CAFE-SHURPA-HALF']);
+// The availability feed can omit SKUs when the menu metadata is unavailable.
+const hiddenCustomerProductIds=new Set(['3ff41d23-5245-44e7-89e0-6b728b1302fe']);
 const storefrontSections=[
  ['combo','Комбо'],
  ['breakfast','Завтраки'],
@@ -1742,7 +1744,10 @@ function catalogStockRows(catalog){
  }));
 }
 function expandBatches(rows,metadata=new Map()){
- const hiddenIds=new Set([...metadata.values(),...rows].filter(p=>hiddenCustomerSkus.has(p.sku)).map(p=>p.id));
+ const hiddenIds=new Set(hiddenCustomerProductIds);
+ for(const product of [...metadata.values(),...rows]){
+  if(hiddenCustomerSkus.has(product.sku))hiddenIds.add(product.id);
+ }
  const cartSize=cart.size;
  for(const id of cart.keys()){
   if(hiddenIds.has(id.split('~')[0]))cart.delete(id);
