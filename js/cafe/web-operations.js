@@ -645,23 +645,38 @@ function paymentFields(){
   : '<p>Добавьте блюда в разделе «Продажа» или выберите заказ в разделе «Заказы».</p>';
 }
 let proofLoading=null;
+const archiveProofLoads=new Set();
+const mayReadPaidProof=order=>order?.canAcceptPayments===true&&order.payment_status==='paid'&&electronicPayment(order.payment_method);
+async function openArchivedProof(order,button){
+ if(!mayReadPaidProof(order)||archiveProofLoads.has(order.id))return;
+ archiveProofLoads.add(order.id);button.disabled=true;
+ try{
+  const {proofs}=await api('list',{orderId:order.id},'cafe-transfer-proof');
+  if(currentTab!=='pos'||counterView!=='orders'||locationId()!==order.location_id)return;
+  window.ummaKitchen.showPaymentProofs(proofs||[],order.order_number);
+ }catch(error){if(currentTab==='pos')counterStatus(error.message||'Не удалось открыть подтверждение оплаты.');}
+ finally{archiveProofLoads.delete(order.id);button.disabled=false;}
+}
 function updateProofAction(order){
- const visible=Boolean(order&&order.paymentStatus==='pending'&&!closedOrder(order)&&electronicPayment(order.paymentMethod));
+ const visible=Boolean(order&&electronicPayment(order.paymentMethod)&&((order.paymentStatus==='pending'&&!closedOrder(order))||order.paymentStatus==='paid'));
  const button=$('counterOpenProof'),loading=Boolean(order&&proofLoading===order);
  $('counterProofActions').hidden=!visible;
  button.disabled=loading;
  if(order?.requiresGuestProof)$('posConfirmQr').disabled=busy||!confirmationReady();
- button.textContent=loading?'Загружаем чек…':order?.hasPendingPaymentProof?'Открыть чек клиента':'Проверить чек клиента';
+ button.textContent=loading?'Загружаем чек…':order?.paymentStatus==='paid'?'Открыть подтверждение оплаты':order?.hasPendingPaymentProof?'Открыть чек клиента':'Проверить чек клиента';
 }
 $('counterOpenProof').onclick=async()=>{
  const order=payOrder;
  if(!order||proofLoading===order||$('counterProofActions').hidden)return;
  proofLoading=order;
  updateProofAction(order);
- const current=()=>currentTab==='pos'&&counterView==='payment'&&payOrder===order&&order.paymentStatus==='pending';
+ const current=()=>currentTab==='pos'&&counterView==='payment'&&payOrder===order&&['pending','paid'].includes(order.paymentStatus);
  try{
   const {proofs}=await api('list',{orderId:order.id},'cafe-transfer-proof');
   if(!current())return;
+  if(order.paymentStatus==='paid'){
+   result('');window.ummaKitchen.showPaymentProofs(proofs||[],order.orderNumber);return;
+  }
   const pending=(proofs||[]).filter(proof=>proof.status==='pending');
   if(pending.length){
    order.hasPendingPaymentProof=true;
@@ -894,6 +909,7 @@ function counterOrderMarkup(order){
  const edit=canEditCounterOrder(order)?counterOrderButton(order,'edit','Изменить заказ',false):'';
  const paymentNote=payOrder?.id===order.id&&order.payment_status==='paid'&&!closedOrder(order)?payOrder.counterPaymentNote:'';
  const paymentClass=order.payment_status==='paid'?'is-paid':order.payment_status==='pending'&&!closedOrder(order)?'is-due':'';
+ const archiveProof=mayReadPaidProof(order)?counterOrderButton(order,'payment-proof','Открыть подтверждение оплаты',false):'';
  const createdAt=Date.parse(order.created_at);
  const source=order.created_via==='staff'?'У стойки':'Из приложения';
  const items=order.cafe_order_items||[];
@@ -914,7 +930,7 @@ function counterOrderMarkup(order){
   (order.customer_note?'<p class="counter-order-note"><strong>Комментарий</strong> '+esc(order.customer_note)+'</p>':'')+
   actor+(start?issue:'')+
   '</div></details>'+
-  (action||edit||green||grab||transfer?'<div class="counter-order-actions">'+action+edit+grab+green+transfer+'</div>':'')+'</article>';
+  (action||edit||green||grab||transfer||archiveProof?'<div class="counter-order-actions">'+archiveProof+action+edit+grab+green+transfer+'</div>':'')+'</article>';
 }
 function setCounterBadge(id,label,count,description){
  const badge=$(id);
@@ -1166,6 +1182,7 @@ function counterOrderAction(event){
  const order=counterOrders.find(order=>order.id===button.dataset.orderId);
  if(!order)return;
  const action=button.dataset.counterAction;
+ if(action==='payment-proof'){void openArchivedProof(order,button);return;}
  if(action==='edit'){void openCounterEdit(order);return;}
  if(action==='issue-preorder'){
   if(!canIssuePreorder(order))return;
