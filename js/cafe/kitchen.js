@@ -61,7 +61,7 @@
   function showPaymentProofs(proofs,orderNumber) {
     const dialog=document.createElement('dialog');dialog.className='cafe-payment-sheet';const heading=orderNumber==null?'Чеки оплаты':'Чек клиента · №'+orderNumber;dialog.setAttribute('aria-label',heading);
     const header=document.createElement('header'),title=document.createElement('h2'),close=document.createElement('button');title.textContent=heading;close.type='button';close.className='cafe-payment-close';close.textContent='×';close.setAttribute('aria-label','Закрыть чеки');close.onclick=()=>dialog.close();header.append(title,close);dialog.append(header);
-    const notice=document.createElement('p');notice.className='cafe-payment-notice';notice.textContent='Проверьте фактическое поступление и сумму в банке. Затем подтвердите оплату в заказе.';dialog.append(notice);
+    const notice=document.createElement('p');notice.className='cafe-payment-notice';notice.textContent=!proofs.length?'Фото или PDF чека не прикреплены. Оплата могла быть подтверждена по поступлению в банке.':proofs.some(proof=>proof.status==='pending')?'Проверьте фактическое поступление и сумму в банке. Затем подтвердите оплату в заказе.':'Сохранённые подтверждения оплаты. Просмотр не изменяет статус заказа.';dialog.append(notice);
     for(const proof of proofs){
       const text=document.createElement('p');text.textContent=({pending:'На проверке',confirmed:'Проверен',rejected:'Отклонён'}[proof.status]||'Чек')+' · '+formatDate(proof.createdAt);dialog.append(text);
       try{
