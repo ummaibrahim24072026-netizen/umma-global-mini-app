@@ -305,11 +305,12 @@ function renderThread(){
   li.dataset.createdAt=m.created_at||'';
   const voice=publicChat&&m.media_kind==='voice'&&m.direction!=='campaign';
   const textBubble=publicChat&&m.body&&!m.media_kind;
-  const bubble=textBubble||voice;
+  const photo=publicChat&&m.media_kind==='photo';
+  const bubble=textBubble||voice||photo;
   const author=outgoing?t(18):m.title||t(19);
   if(bubble)li.classList.add('connect-chat-bubble');
   if(voice)li.classList.add('connect-chat-voice');
-  if(textBubble)li.append(textAuthor(author,outgoing));
+  if(textBubble||photo)li.append(textAuthor(author,outgoing));
   else if(!publicChat||(!outgoing&&!voice))li.append(el('strong',author));
   if(m.direction!=='campaign'&&m.body==='◉ Видеосообщение')li.classList.add('connect-video-note');
   else if(m.body&&(m.media_kind||outgoing))li.append(el('div',m.body));

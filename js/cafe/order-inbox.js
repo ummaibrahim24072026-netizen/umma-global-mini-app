@@ -49,6 +49,39 @@ const chatCopy={
   cancelled:'Đơn đã hủy',paid:'Đã xác nhận thanh toán',awaiting_payment:'Chờ thanh toán',refunded:'Đã hoàn tiền'}
 };
 const deliveryMilestones=['waiting_courier','courier_assigned','picked_up','delivered'];
+const pickupPhotoCopy={
+ ru:['Фото заказа при заборе','Фото не загрузилось. Нажмите, чтобы повторить.'],
+ en:['Order photo at pickup','Photo could not load. Tap to retry.'],
+ vi:['Ảnh đơn hàng khi lấy hàng','Không tải được ảnh. Nhấn để thử lại.'],
+};
+function grabPickupMessage(grab,messages,id,copy,clock,language){
+ const tracking=window.ummaGrabTracking;
+ const pickups=(Array.isArray(grab.timeline)?grab.timeline:[]).filter(event=>event?.stage==='picked_up');
+ const milestone=messages.find(message=>message.value==='picked_up');
+ const at=pickups.map(event=>Date.parse(event.at)).find(Number.isFinite)??milestone?.at;
+ if(!Number.isFinite(at))return null;
+ const urls=new Set(pickups.flatMap(event=>Array.isArray(event.images)?event.images:[])
+  .map(url=>tracking?.photoLink(url)).filter(Boolean));
+ const row=document.createElement('li');
+ row.className='connect-chat-bubble umma-grab-pickup-message';
+ row.dataset.direction='staff';
+ row.dataset.timelineAt=String(at);
+ const text=document.createElement('strong');
+ text.textContent=copy.order+' №'+id+' · '+copy.picked_up;
+ row.append(text);
+ const [label,error]=pickupPhotoCopy[language]||pickupPhotoCopy.en;
+ for(const url of urls){
+  const attachment=window.ummaConnectMedia?.inlineAttachment('photo',label,()=>url,error);
+  if(attachment)row.append(attachment);
+ }
+ const meta=document.createElement('div');
+ meta.className='connect-message-meta';
+ const time=document.createElement('small');
+ time.textContent=clock.format(at);
+ meta.append(time);
+ row.append(meta);
+ return {row,at};
+}
 function orderProgress(messages,state,receipt,copy,greenCopy,language){
  const events=new Map(messages.map(message=>[eventValue(message.value),message.at]));
  const cancelled=state.status==='cancelled'||events.has('cancelled');
@@ -275,7 +308,7 @@ function renderChatFeed(list,openOrderId){
   preferences=new Map();
   stagePreferences.set(list,preferences);
  }
- for(const row of list.querySelectorAll(':scope > :is(.umma-chat-order-card,.umma-chat-day)'))row.remove();
+ for(const row of list.querySelectorAll(':scope > :is(.umma-chat-order-card,.umma-chat-day,.umma-grab-pickup-message)'))row.remove();
  let targetCard;
  const language=document.documentElement.lang.split('-')[0];
  const copy=chatCopy[language]||chatCopy.en;
@@ -294,6 +327,7 @@ function renderChatFeed(list,openOrderId){
  for(const id of deliveryReceipts.keys())if(!groups.has(id))groups.set(id,[]);
  for(const id of preferences.keys())if(!groups.has(id))preferences.delete(id);
  const chatMessages=[...list.children].map(row=>({row,at:Date.parse(row.dataset.createdAt)}));
+ const pickupMessages=[];
  const orders=[...groups].map(([id,messages])=>{
   const receipt=deliveryReceipts.get(id)||findPhotoReceipt?.(id);
   const receiptTime=Date.parse(receipt?.createdAt||receipt?.created_at);
@@ -304,6 +338,10 @@ function renderChatFeed(list,openOrderId){
  for(const {id,messages,receipt,placedAt,at} of orders){
   const state={status:receipt?.status,delivery:receipt?.deliveryStatus,payment:receipt?.paymentStatus,...data.states[id]};
   const grab=state.grabDelivery||receipt?.grabDelivery;
+  if(grab){
+   const pickup=grabPickupMessage(grab,messages,id,copy,clock,language);
+   if(pickup)pickupMessages.push(pickup);
+  }
   const {timeline,status,finished,cancelled}=orderTimeline(messages,state,receipt,copy,greenCopy,grab?grabClock:clock,id,language);
   const card=document.createElement('li');
   card.className='umma-chat-order-card';
@@ -376,6 +414,13 @@ function renderChatFeed(list,openOrderId){
   const nextMessage=chatMessages.find(message=>message.at>at);
   list.insertBefore(card,nextMessage?.row??null);
   if(!grab&&!timeline.hidden)showStagePhotos(timeline,receipt,language);
+ }
+ const chronological=[...list.children].map(row=>({
+  row,at:row.dataset.timelineAt===undefined?Date.parse(row.dataset.createdAt):Number(row.dataset.timelineAt),
+ }));
+ for(const {row,at} of pickupMessages.sort((a,b)=>a.at-b.at)){
+  const next=chronological.find(entry=>entry.at>at);
+  list.insertBefore(row,next?.row??null);
  }
  grabContactControls.set(list,currentContacts);
  if(previousFocus?.isConnected&&previousFocus.closest('.umma-grab-contact'))previousFocus.focus({preventScroll:true});

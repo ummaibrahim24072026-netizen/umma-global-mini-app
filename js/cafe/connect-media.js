@@ -235,7 +235,7 @@
   const overlay=document.createElement('dialog');
   overlay.className='connect-photo-lightbox';
   overlay.setAttribute('aria-label',label);
-  const image=document.createElement('img');image.alt=label;image.hidden=true;
+  const image=document.createElement('img');image.alt=label;image.hidden=true;image.referrerPolicy='no-referrer';
   const status=document.createElement('div');status.setAttribute('role','status');
   const retry=document.createElement('button');retry.type='button';retry.textContent=label;retry.hidden=true;
   const close=document.createElement('button');close.type='button';close.textContent='×';
@@ -288,7 +288,7 @@
   open.className='connect-photo-open';open.setAttribute('aria-label',label);
   const caption=document.createElement('span');caption.textContent=label;
   const media=document.createElement('img');media.className='connect-media';media.alt='';media.hidden=true;
-  media.decoding='async';
+  media.decoding='async';media.referrerPolicy='no-referrer';
   const status=document.createElement('small');status.setAttribute('role','status');
   open.append(media,caption);wrapper.append(open,status);
   let url='',pending=null,previewRetried=false;

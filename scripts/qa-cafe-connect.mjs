@@ -359,7 +359,8 @@ w.document.querySelector('textarea').value='<img src=x onerror=alert(1)>';w.docu
  const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
  const messages=[
   {id:'question',direction:'customer',body:'Есть плов?',created_at:'2026-11-07T11:59:00Z'},
-  {id:'reply',direction:'staff',body:'Hello',created_at:'2026-11-07T12:00:00Z',read_at:'2026-11-07T12:01:00Z'}
+  {id:'reply',direction:'staff',body:'Hello',created_at:'2026-11-07T12:00:00Z',read_at:'2026-11-07T12:01:00Z'},
+  {id:'photo-reply',direction:'staff',body:'',media_kind:'photo',created_at:'2026-11-07T12:02:00Z'}
  ];
  let offline=false,translationUnavailable=true,translations=0,localTranslations=0;
  w.localStorage.setItem('umma:connect:token:v1','a'.repeat(64));
@@ -379,6 +380,7 @@ w.document.querySelector('textarea').value='<img src=x onerror=alert(1)>';w.docu
    assert.ok(signal instanceof AbortSignal);
    throw new Error('Optional endpoint unavailable');
   }
+  if(payload.action==='mediaGet')return Response.json({ok:true,url:'https://qa.invalid/photo.jpg'});
   if(offline)throw new TypeError('Failed to fetch');
   return new Response(JSON.stringify({ok:true,client:{name:'Ibrahim'},messages}));
  };
@@ -411,6 +413,10 @@ w.document.querySelector('textarea').value='<img src=x onerror=alert(1)>';w.docu
  assert.equal(w.sessionStorage.getItem('umma:chat:open'),'1');
  assert.match(row.textContent,/Hello/);
  assert.ok(row.classList.contains('connect-chat-bubble'));
+ const photoRow=dialog.querySelector('[data-connect-message="photo-reply"]');
+ assert.ok(photoRow.classList.contains('connect-chat-bubble'));
+ assert.ok(photoRow.querySelector('.connect-text-author + .connect-inline-photo'));
+ assert.ok(photoRow.querySelector('.connect-message-meta .connect-message-actions'));
  assert.equal(translations,0);
  const draft=dialog.querySelector('textarea');
  draft.value='Черновик';

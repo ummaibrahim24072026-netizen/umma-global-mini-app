@@ -247,16 +247,34 @@ const inbox=new JSDOM('<!doctype html><html lang="ru"><body><ol id="feed"></ol><
  runScripts:'outside-only',url:'https://umma.example/menu/',
 });
 inbox.window.eval(js);
+inbox.window.eval(await readFile(new URL('../js/cafe/connect-media.js',import.meta.url),'utf8'));
 inbox.window.eval(inboxJs);
 const {window}=inbox;
 const inboxOrder={id,orderNumber:100,status:'ready',paymentStatus:'paid',orderType:'delivery',
- grabDelivery:{shareKey:row.shareKey,stage:'picked_up',timeline:timeline.slice(0,2)}};
+ deliveryStatus:'picked_up',
+ grabDelivery:{shareKey:row.shareKey,stage:'picked_up',timeline:timeline.slice(0,2).map(event=>({...event,images:[]}))}};
 window.ummaOrderInbox.photoReceipt(()=>inboxOrder);
 window.ummaOrderInbox.publish(inboxOrder);
 const feed=window.document.getElementById('feed');
 window.ummaOrderInbox.renderChatFeed(feed);
 assert.equal(feed.querySelectorAll('.umma-chat-order-card').length,1);
 assert.match(feed.textContent,/Курьер едет в кафе/);
+const pickupSelector='.umma-grab-pickup-message';
+assert.equal(feed.querySelectorAll(pickupSelector).length,1);
+assert.match(feed.querySelector(pickupSelector).textContent,/Заказ №100 · Курьер забрал заказ/);
+assert.equal(feed.querySelector(pickupSelector+' img'),null);
+const laterChat=window.document.createElement('li');
+laterChat.dataset.createdAt='2026-12-15T07:20:00Z';
+feed.append(laterChat);
+inboxOrder.grabDelivery={...inboxOrder.grabDelivery,timeline:timeline.slice(0,2)};
+window.ummaOrderInbox.publish(inboxOrder);
+window.ummaOrderInbox.renderChatFeed(feed);
+window.ummaOrderInbox.renderChatFeed(feed);
+await new Promise(resolve=>setTimeout(resolve,0));
+const pickup=feed.querySelector(pickupSelector);
+assert.equal(feed.querySelectorAll(pickupSelector).length,1);
+assert.equal(pickup.querySelector('img').src,timeline[1].images[0]);
+assert.equal(pickup.nextElementSibling,laterChat);
 assert.equal(feed.querySelectorAll('.grab-gallery img').length,1);
 assert.equal(feed.querySelector('[data-courier-chat-order]'),null);
 const contact=feed.querySelector('.umma-grab-contact button');
@@ -288,6 +306,8 @@ inboxOrder.grabDelivery={...inboxOrder.grabDelivery,stage:'delivered',timeline};
 window.ummaOrderInbox.publish(inboxOrder);
 window.ummaOrderInbox.renderChatFeed(feed,'100');
 assert.equal(feed.querySelectorAll('.grab-gallery img').length,2);
+assert.equal(feed.querySelectorAll(pickupSelector).length,1);
+assert.equal(feed.querySelectorAll(pickupSelector+' img').length,1);
 assert.equal(feed.querySelector('.umma-grab-contact'),null);
 inbox.window.close();
 console.log('PASS Grab order card stages and photos, contact authorization, stable Zalo, WhatsApp, SMS and call actions and removal after delivery.');

@@ -12,7 +12,7 @@
   returned:['Заказ возвращён в кафе','Returned to the cafe','Đã hoàn về quán'],
   update:['Обновление доставки','Delivery update','Cập nhật giao hàng'],
   arrived:['Курьер у кафе','Courier at the cafe','Tài xế đã đến quán'],
-  picked_up:['Курьер в пути','Out for delivery','Đang giao hàng'],
+  picked_up:['Курьер забрал заказ','Courier picked up the order','Tài xế đã lấy hàng'],
   delivered:['Доставлено','Delivered','Đã giao hàng'],
   returning:['Заказ возвращается в кафе','Returning to the cafe','Đang hoàn về quán'],
   cancelled:['Вызов отменён','Booking cancelled','Đã hủy đặt tài xế'],
@@ -216,5 +216,5 @@
    status.textContent=button.dataset.grabCopy;
   }
  });
- window.ummaGrabTracking={title,trackingLink,trackLabel,carrierLink,staffCard,allingoLink,renderDetails,photoGallery,contactButton};
+ window.ummaGrabTracking={title,trackingLink,trackLabel,carrierLink,staffCard,allingoLink,renderDetails,photoGallery,photoLink,contactButton};
 })();
