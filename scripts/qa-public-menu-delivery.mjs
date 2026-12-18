@@ -80,16 +80,15 @@ const tick=()=>new Promise(r=>setTimeout(r,25));
  d.getElementById('deliveryAddress').value='Scenia Bay apartment 123';setPhone(deliveryPhone,'0901234567');
  assert.equal(d.getElementById('cashPaymentChoice').hidden,false,'future COD stays visible');
  assert.equal(d.querySelector('[name=paymentMethod][value=cash]').disabled,true,'COD unavailable until corporate service enabled');
- assert.equal(d.querySelector('[name=paymentMethod][value=qr]').checked,true,'QR selected instead of cash for delivery');
+ assert.equal(d.querySelector('[name=paymentMethod]:checked'),null,'delivery requires an explicit payment choice');
  for(const method of ['usd','eur','usdt'])assert.equal(d.querySelector('[name=paymentMethod][value='+method+']').closest('label').hidden,true);
- assert.equal(d.getElementById('submit').textContent,'Укажите место доставки');
+ assert.equal(d.getElementById('checkoutNext').disabled,true);
  assert.equal(d.getElementById('submit').disabled,true,'payment is disabled before a delivery point is selected');
  assert.deepEqual([...d.querySelectorAll('[name=paymentMethod]')].filter(i=>!i.closest('label').hidden).map(i=>i.value),['qr','cash','sber','kaspi']);
  assert.equal(d.getElementById('deliveryCashAmount'),null,'the Grab fare does not promise change');
  assert.equal(d.getElementById('checkoutSubtotalRow').hidden,false);
  assert.equal(d.getElementById('checkoutDeliveryHint'),null);
- d.querySelector('[name=paymentMethod][value=sber]').click();
- await tick();
+ assert.equal(d.getElementById('checkoutPayment').hidden,true);
  assert.equal(d.getElementById('checkoutFxRow').hidden,true,'no foreign payment amount before quote');
  const vnd=text=>Number(text.replace(/[^0-9]/g,''));
  assert.equal(vnd(d.getElementById('checkoutSubtotal').textContent),90000);
@@ -134,12 +133,15 @@ d.getElementById('deliveryAddress').value+=' · apartment 123';d.getElementById(
  greenState='confirmed';
  // Advance only the page clock past its poll deadline; wait for its normal timer.
  const originalNow=w.Date.now.bind(w.Date);w.Date.now=()=>originalNow()+5000;
- for(let i=0;i<40&&d.getElementById('submit').disabled;i++)await new Promise(r=>setTimeout(r,100));
+ for(let i=0;i<40&&d.getElementById('checkoutNext').disabled;i++)await new Promise(r=>setTimeout(r,100));
  w.Date.now=originalNow;
  assert.ok(greenCalls.some(b=>b.action==='status'),'customer automatically polls the quote');
  assert.equal(vnd(d.getElementById('checkoutDeliveryFee').textContent),26450);
  assert.equal(vnd(d.getElementById('checkoutTotal').textContent),116450);
- assert.equal(d.getElementById('submit').textContent,'Перейти к оплате');
+ assert.equal(d.getElementById('checkoutNext').disabled,false);
+ d.getElementById('checkoutNext').click();
+ assert.equal(d.getElementById('checkoutPayment').hidden,false);
+ assert.equal(d.getElementById('submit').disabled,true);
  d.querySelector('[name=paymentMethod][value=sber]').click();await tick();
  assert.match(d.getElementById('checkoutFxAmount').textContent,/388,17/);
  d.querySelector('[name=paymentMethod][value=qr]').click();
@@ -147,6 +149,8 @@ d.getElementById('deliveryAddress').value+=' · apartment 123';d.getElementById(
  d.getElementById('deliveryAddress').value=oldAddress+' · changed';d.getElementById('deliveryAddress').dispatchEvent(new w.Event('input'));
  assert.equal(d.getElementById('checkoutTotal').textContent,'—','changed address invalidates quote');
  d.getElementById('deliveryAddress').value=oldAddress;d.getElementById('deliveryAddress').dispatchEvent(new w.Event('input'));
+ d.getElementById('checkoutNext').click();
+ d.querySelector('[name=paymentMethod][value=qr]').click();
  submit();await tick();assert.equal(calls.length,1);assert.equal(d.getElementById('customerFields').disabled,true);
  const saved=JSON.parse(w.sessionStorage.getItem('umma-menu-pending'));assert.equal(saved.requestKey,calls[0].requestKey);assert.equal(saved.requestKey,greenCalls[0].requestKey);
  submit();await tick();const created=calls.filter(b=>b.action==='create');assert.equal(created.length,2);assert.equal(created[0].requestKey,created[1].requestKey);assert.equal(created[1].orderType,'delivery');assert.equal(created[1].paymentMethod,method);assert.equal(created[1].requestedCashVnd,undefined);assert.equal(created[1].latitude,12.28);assert.equal(created[1].name,undefined);assert.equal(created[1].phone,'+84901234567');
@@ -195,6 +199,7 @@ d.getElementById('deliveryAddress').value+=' · apartment 123';d.getElementById(
  d.querySelector('[data-change="1"]').click();
  d.getElementById('openCart').click();
  d.getElementById('continueCheckout').click();
+ d.querySelector('[name=checkoutOrderMode][value=delivery]').click();
  d.getElementById('deliveryLocate').click();
  gps({coords:{latitude:12.28,longitude:109.20}});
  assert.equal(d.querySelector('[name=paymentMethod][value=cash]').disabled,true);
@@ -202,7 +207,9 @@ d.getElementById('deliveryAddress').value+=' · apartment 123';d.getElementById(
  submit();await tick();
  assert.equal(calls.filter(b=>b.action==='create').length,countBeforeMissingPhone,'delivery needs a valid contact phone');
  setPhone(deliveryPhone,'0901234567');
- submit();await tick(); // request a fresh quote
+ for(let i=0;i<50&&d.getElementById('checkoutNext').disabled;i++)await new Promise(r=>setTimeout(r,50));
+ d.getElementById('checkoutNext').click();
+ d.querySelector('[name=paymentMethod][value=qr]').click();
  submit();await tick(); // pay only after quote confirmation
  assert.equal(calls.filter(b=>b.action==='create').at(-1).requestedCashVnd,undefined);
  assert.equal(d.getElementById('success').hidden,false);
@@ -215,13 +222,14 @@ d.getElementById('deliveryAddress').value+=' · apartment 123';d.getElementById(
  await tick();
  const cash=d.querySelector('[name=paymentMethod][value=cash]');
  assert.equal(cash.disabled,false,'Grab COD is available when the cafe enables dispatch');
- assert.equal(d.querySelector('[name=paymentMethod][value=qr]').checked,true);
- cash.click();
+ assert.equal(d.querySelector('[name=paymentMethod]:checked'),null);
  d.getElementById('deliveryLocate').click();
  gps({coords:{latitude:12.28,longitude:109.20}});
  d.getElementById('deliveryAddress').value='Scenia Bay apartment 123';
  setPhone(deliveryPhone,'0901234567');
- submit();await tick();
+ for(let i=0;i<50&&d.getElementById('checkoutNext').disabled;i++)await new Promise(r=>setTimeout(r,50));
+ d.getElementById('checkoutNext').click();
+ cash.click();
  submit();await tick();
  const cashOrder=calls.filter(b=>b.action==='create').at(-1);
  assert.equal(cashOrder.paymentMethod,'cash');

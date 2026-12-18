@@ -260,6 +260,10 @@ Object.assign(copy,{
 Object.assign(copy,{
  "С собой":{"en":"Takeaway","vi":"Mang đi","ko":"포장","zh":"打包","de":"Zum Mitnehmen","fr":"À emporter","th":"ซื้อกลับ","ms":"Bungkus","id":"Bawa pulang","ar":"سفري","pt":"Para levar"},
  "В кафе":{"en":"Dine in","vi":"Ăn tại quán","ko":"매장 식사","zh":"堂食","de":"Im Café","fr":"Sur place","th":"ทานที่ร้าน","ms":"Makan di kafe","id":"Makan di kafe","ar":"في المقهى","pt":"No café"},
+ "Получение":{"en":"Get order","vi":"Nhận món","ko":"수령","zh":"取餐方式","de":"Erhalt","fr":"Réception","th":"รับอาหาร","ms":"Penerimaan","id":"Penerimaan","ar":"الاستلام","pt":"Recebimento"},
+ "Оплата":{"en":"Payment","vi":"Thanh toán","ko":"결제","zh":"支付","de":"Zahlung","fr":"Paiement","th":"ชำระเงิน","ms":"Bayaran","id":"Pembayaran","ar":"الدفع","pt":"Pagamento"},
+ "Далее":{"en":"Continue","vi":"Tiếp tục","ko":"계속","zh":"继续","de":"Weiter","fr":"Continuer","th":"ถัดไป","ms":"Seterusnya","id":"Lanjut","ar":"متابعة","pt":"Continuar"},
+ "Назад":{"en":"Back","vi":"Quay lại","ko":"뒤로","zh":"返回","de":"Zurück","fr":"Retour","th":"ย้อนกลับ","ms":"Kembali","id":"Kembali","ar":"رجوع","pt":"Voltar"},
  "Вернуться в корзину":{"en":"Back to cart","vi":"Quay lại giỏ hàng","ko":"장바구니로 돌아가기","zh":"返回购物车","de":"Zurück zum Warenkorb","fr":"Retour au panier","th":"กลับไปที่ตะกร้า","ms":"Kembali ke troli","id":"Kembali ke keranjang","ar":"العودة إلى السلة","pt":"Voltar ao carrinho"},
  "К оплате":{"en":"Amount due","vi":"Số tiền cần trả","ko":"결제 금액","zh":"应付金额","de":"Zu zahlen","fr":"À payer","th":"ยอดที่ต้องชำระ","ms":"Jumlah perlu dibayar","id":"Jumlah yang harus dibayar","ar":"المبلغ المستحق","pt":"A pagar"},
  "Наличные курьеру":{"en":"Cash on delivery","vi":"Tiền mặt khi giao hàng","ko":"배달 시 현금 결제","zh":"货到付现金","de":"Bar bei Lieferung","fr":"Espèces à la livraison","th":"เงินสดเมื่อรับสินค้า","ms":"Tunai semasa penghantaran","id":"Tunai saat pengantaran","ar":"نقدًا عند التوصيل","pt":"Dinheiro na entrega"},

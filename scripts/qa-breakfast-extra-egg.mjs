@@ -60,6 +60,9 @@ try{
   assert.equal(find(`#cartItems [data-id="${dishId}~egg:4"][data-change="1"]`).disabled,true);
   find('#openCart').click();
   find('#continueCheckout').click();
+  find('[name=checkoutOrderMode][value=pickup]').click();
+  find('#checkoutNext').click();
+  find('[name=paymentMethod][value=cash]').click();
   find('#form').dispatchEvent(new window.Event('submit',{cancelable:true}));
   await new Promise(resolve=>setTimeout(resolve,25));
   assert.deepEqual(calls.find(call=>call.action==='create')?.items,[

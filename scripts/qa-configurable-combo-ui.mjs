@@ -172,6 +172,10 @@ try {
  assert.equal(d.querySelector('#comboConfigurator [data-combo-extra="different-dish"]'),null);
  click('#comboConfigurator [data-combo-submit]');
  assert.equal(d.querySelectorAll('#cartItems .cart-row').length,2);
+ if(d.querySelector('#checkout').dataset.stage==='cart')click('#continueCheckout');
+ click('[name=checkoutOrderMode][value=pickup]');
+ click('#checkoutNext');
+ click('[name=paymentMethod][value=cash]');
  d.querySelector('#form').dispatchEvent(new window.Event('submit',{cancelable:true}));
  await tick();
  const checkout=calls.find(call=>call.action==='create');
