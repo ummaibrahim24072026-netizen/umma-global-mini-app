@@ -230,15 +230,99 @@
   }
   return wrapper;
  }
+ // Native dialogs appear above the chat even when the chat is itself modal.
+ function photoViewer(label,errorText,resolve,trigger){
+  const overlay=document.createElement('dialog');
+  overlay.className='connect-photo-lightbox';
+  overlay.setAttribute('aria-label',label);
+  const image=document.createElement('img');image.alt=label;image.hidden=true;
+  const status=document.createElement('div');status.setAttribute('role','status');
+  const retry=document.createElement('button');retry.type='button';retry.textContent=label;retry.hidden=true;
+  const close=document.createElement('button');close.type='button';close.textContent='×';
+  const locale=document.documentElement.lang.split('-')[0];
+  close.setAttribute('aria-label',({ru:'Закрыть',vi:'Đóng'})[locale]||'Close');
+  let refreshed=false,request=0;
+  function fail(){
+   image.hidden=true;status.textContent=errorText;retry.hidden=false;
+  }
+  async function open(fresh=false){
+   const current=++request;
+   image.hidden=true;retry.hidden=true;status.textContent=label+'…';
+   try{
+    const url=await resolve(fresh);
+    if(current!==request||!overlay.open)return;
+    image.src=url;
+   }catch{if(current===request&&overlay.open)fail();}
+  }
+  image.onload=()=>{if(!overlay.open)return;image.hidden=false;status.textContent='';retry.hidden=true;};
+  image.onerror=()=>{
+   if(!overlay.open)return;
+   if(!refreshed){refreshed=true;void open(true);}
+   else fail();
+  };
+  retry.onclick=()=>{refreshed=false;void open(true);};
+  close.onclick=()=>overlay.close();
+  overlay.addEventListener('close',()=>{
+   request++;image.removeAttribute('src');overlay.remove();
+   if(trigger.isConnected)trigger.focus({preventScroll:true});
+  },{once:true});
+  overlay.append(image,status,retry,close);
+  document.body.append(overlay);overlay.showModal();close.focus();
+  void open();
+ }
+ function inlinePhoto(label,load,errorText,{defer=false}={}){
+  const wrapper=document.createElement('div');
+  wrapper.className='connect-inline-attachment connect-inline-photo';
+  const open=document.createElement('button');open.type='button';
+  open.className='connect-photo-open';open.setAttribute('aria-label',label);
+  const caption=document.createElement('span');caption.textContent=label;
+  const media=document.createElement('img');media.className='connect-media';media.alt='';media.hidden=true;
+  media.decoding='async';
+  const status=document.createElement('small');status.setAttribute('role','status');
+  open.append(media,caption);wrapper.append(open,status);
+  let url='',pending=null;
+  async function prepare(fresh=false){
+   if(pending)return pending;
+   if(url&&!fresh)return url;
+   pending=(async()=>{
+    try{
+     const next=await Promise.resolve().then(load);
+     if(typeof next!=='string'||!next)throw Error('Photo unavailable');
+     url=next;
+     if(wrapper.isConnected){
+      if(media.getAttribute('src')!==next||media.hidden)media.src=next;
+      status.textContent='';
+     }
+     return next;
+    }catch(error){url='';status.textContent=errorText;throw error;}
+    finally{pending=null;}
+   })();
+   return pending;
+  }
+  media.onload=()=>{media.hidden=false;caption.hidden=true;status.textContent='';};
+  media.onerror=()=>{url='';media.hidden=true;caption.hidden=false;status.textContent=errorText;};
+  open.onclick=()=>photoViewer(label,errorText,prepare,open);
+  // On staff mobiles the first tap opens the viewer, without preloading.
+  if(!defer){
+   if('IntersectionObserver'in window){
+    const observer=new IntersectionObserver(entries=>{
+     if(!entries.some(entry=>entry.isIntersecting))return;
+     observer.disconnect();void prepare().catch(()=>{});
+    },{rootMargin:'240px'});
+    observer.observe(wrapper);
+   }else queueMicrotask(()=>{if(wrapper.isConnected)void prepare().catch(()=>{});});
+  }
+  return wrapper;
+ }
  function inlineAttachment(kind,label,load,errorText,{defer=false}={}){
+  if(kind==='photo')return inlinePhoto(label,load,errorText,{defer});
   if(kind==='voice')return voiceBubble(load,errorText);
-  if(kind!=='photo'&&kind!=='video')return attachment(kind,label,load,errorText);
+  if(kind!=='video')return attachment(kind,label,load,errorText);
   const wrapper=document.createElement('div');
   wrapper.className='connect-inline-attachment connect-inline-'+kind;
   const media=player(kind,'',label);
   media.removeAttribute('src');
-  if(kind==='video'){media.preload='metadata';media.controls=true;media.playsInline=true;}
-  else {media.loading='lazy';media.decoding='async';media.tabIndex=0;media.setAttribute('role','button');}
+  media.preload='metadata';media.controls=true;media.playsInline=true;
   const status=document.createElement('small');
   status.setAttribute('role','status');
   const retry=document.createElement('button');
@@ -272,24 +356,6 @@
   }
   retry.onclick=()=>{loaded=false;void prepare();};
   media.addEventListener('error',()=>{loaded=false;status.textContent=errorText;retry.hidden=false;if(defer)media.hidden=true;});
-  if(kind==='photo'){
-   const enlarge=()=>{
-    if(!media.src)return;
-    const overlay=document.createElement('div');
-    overlay.className='connect-photo-lightbox';
-    overlay.setAttribute('role','dialog');
-    overlay.setAttribute('aria-label',label);
-    const image=document.createElement('img');
-    image.src=media.src;image.alt=label;
-    const close=document.createElement('button');
-    close.type='button';close.textContent='×';close.setAttribute('aria-label','Закрыть');
-    const dismiss=()=>overlay.remove();
-    close.onclick=dismiss;overlay.onclick=e=>{if(e.target===overlay)dismiss();};
-    overlay.append(image,close);document.body.append(overlay);close.focus();
-   };
-   media.addEventListener('click',enlarge);
-   media.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();enlarge();}});
-  }
   if(defer)return wrapper;
   if('IntersectionObserver'in window){
    const observer=new IntersectionObserver(entries=>{

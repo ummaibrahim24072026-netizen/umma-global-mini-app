@@ -840,6 +840,7 @@ w.document.querySelector('textarea').value='<img src=x onerror=alert(1)>';w.docu
  const avatar='data:image/png;base64,iVBORw0KGgo=';
  let currentAvatar=avatar;
  const mobileRequests=[];
+ let photoRequests=0;
  staff.fetch=async(url,init)=>{
   const request=JSON.parse(init.body);
   assert.equal(request.initData,'web:test');
@@ -847,7 +848,8 @@ w.document.querySelector('textarea').value='<img src=x onerror=alert(1)>';w.docu
   const client={id:ca,name:'Клиент',unread:0,last_message:'Ответ'};
   if(request.action==='staffMediaGet'){
    assert.equal(request.clientId,ca);
-   assert.ok(['staff-view-question','staff-view-video'].includes(request.messageId));
+   assert.ok(['staff-view-question','staff-view-video','staff-view-photo'].includes(request.messageId));
+   if(request.messageId==='staff-view-photo')return Response.json({ok:true,url:'https://qa.invalid/photo-'+(++photoRequests)});
    return new Response(JSON.stringify({ok:true,url:'https://qa.invalid/signed'}));
   }
   if(request.action==='staffVoice')return Response.json({ok:true,status:'ready',text:'Bản dịch từ máy chủ'});
@@ -971,7 +973,8 @@ w.document.querySelector('textarea').value='<img src=x onerror=alert(1)>';w.docu
  };
  messages.push(
   {id:'staff-view-text',direction:'customer',body:'Mobile translation fixture',created_at:'2026-11-07T12:03:00Z',read_at:'2026-11-07T12:04:00Z'},
-  {id:'staff-view-video',direction:'customer',body:'◉ Видеосообщение',media_kind:'video',created_at:'2026-11-07T12:04:00Z',read_at:'2026-11-07T12:05:00Z'}
+  {id:'staff-view-video',direction:'customer',body:'◉ Видеосообщение',media_kind:'video',created_at:'2026-11-07T12:04:00Z',read_at:'2026-11-07T12:05:00Z'},
+  {id:'staff-view-photo',direction:'customer',body:'',media_kind:'photo',created_at:'2026-11-07T12:05:00Z'}
  );
  mobileRequests.length=0;
  staff.document.querySelector('[data-client-thread]').click();
@@ -995,6 +998,24 @@ w.document.querySelector('textarea').value='<img src=x onerror=alert(1)>';w.docu
  assert.equal(localCalls,0);
  assert.match(threadPanel.textContent,/Bản dịch từ máy chủ/);
  assert.match(threadPanel.textContent,/Перевод текста/);
+ // First tap opens the photo above the chat; expired signed URLs are refreshed.
+ assert.equal(photoRequests,0);
+ const photoButton=threadPanel.querySelector('[data-message-id="staff-view-photo"] .connect-photo-open');
+ photoButton.click();
+ const viewer=staff.document.querySelector('dialog.connect-photo-lightbox[open]');
+ assert.ok(viewer);
+ await tick();
+ const fullPhoto=viewer.querySelector('img');
+ assert.equal(fullPhoto.getAttribute('src'),'https://qa.invalid/photo-1');
+ fullPhoto.dispatchEvent(new staff.Event('error'));
+ await tick();
+ assert.equal(photoRequests,2);
+ assert.equal(fullPhoto.getAttribute('src'),'https://qa.invalid/photo-2');
+ fullPhoto.dispatchEvent(new staff.Event('load'));
+ assert.equal(fullPhoto.hidden,false);
+ viewer.querySelector('button[aria-label]').click();
+ assert.equal(viewer.isConnected,false);
+ assert.equal(staff.document.activeElement,photoButton);
  header.querySelector('.work-chat-back').click();
  assert.equal(circle.querySelector('video').hasAttribute('src'),false);
  staff.close();

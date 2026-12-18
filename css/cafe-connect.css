@@ -1307,3 +1307,32 @@ body.public-cafe-menu #customerChatDialog .connect-thread[data-follow-bottom="1"
   padding: 5px 10px;
   font-size: .85rem;
 }
+
+/* One-tap chat photo preview and native fullscreen viewer (also above nested dialogs). */
+.connect-inline-photo .connect-photo-open{
+ display:grid;place-items:center;max-width:100%;min-width:0;min-height:44px;
+ padding:6px;border:1px solid #99cecc;border-radius:12px;background:#edf8f6;
+ color:#135d60;cursor:zoom-in;
+}
+.connect-inline-photo .connect-photo-open img{max-width:100%;height:auto;margin:0;object-fit:contain}
+.connect-inline-photo [hidden],.connect-photo-lightbox [hidden]{display:none!important}
+.connect-photo-lightbox{
+ position:fixed;inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;
+ box-sizing:border-box;margin:0;border:0;border-radius:0;overflow:hidden;
+ padding:max(60px,calc(env(safe-area-inset-top) + 50px)) max(12px,env(safe-area-inset-right))
+ max(16px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+ background:#102a2c;color:white;
+}
+.connect-photo-lightbox[open]{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+.connect-photo-lightbox::backdrop{background:#102a2c}
+.connect-photo-lightbox img{display:block;max-width:100%;max-height:100%;min-height:0;object-fit:contain}
+.connect-photo-lightbox [role=status]{text-align:center;font:15px/1.4 system-ui}
+.connect-photo-lightbox [role=status]:empty{display:none}
+.connect-photo-lightbox button{
+ min-width:44px;min-height:44px;padding:8px 14px;border:1px solid #b5e5e0;border-radius:12px;
+ background:#00B8C8;color:#103b3d;font:700 15px system-ui;cursor:pointer;
+}
+.connect-photo-lightbox button:last-child{
+ position:absolute;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));
+ font:700 28px/1 system-ui;padding:4px;
+}
