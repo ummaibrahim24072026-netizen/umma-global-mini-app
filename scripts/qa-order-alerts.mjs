@@ -108,11 +108,13 @@ reload.close();w.close();
   }
   await request('menu/?order=12', 'navigate', 'document');
   assert.equal(lastCacheMode, 'no-store');
+  await request('order.html?point=qa', 'navigate', 'document');
+  assert.equal(lastCacheMode, 'no-store');
   await request('css/customer-cafe.css', 'no-cors', 'style');
   assert.equal(lastCacheMode, 'no-cache');
   clientPath = 'staff.html';
   await request('css/customer-cafe.css', 'no-cors', 'style');
-  assert.equal(lastCacheMode, undefined);
+  assert.equal(lastCacheMode, 'no-cache');
   assert.equal(request('https://cdn.invalid/app.js', 'no-cors', 'script'), undefined);
   offline = true;
   const fallback = await request('menu/index.html', 'navigate', 'document');

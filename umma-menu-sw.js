@@ -1,6 +1,6 @@
 // Keep live documents and transaction data out of Cache Storage.
 const base = new URL(self.registration.scope);
-const menuPaths = new Set(['menu', 'menu/', 'menu/index.html'].map(path => new URL(path, base).pathname));
+const menuPaths = new Set(['menu', 'menu/', 'menu/index.html', 'order.html'].map(path => new URL(path, base).pathname));
 const shellPaths = new Set([...menuPaths, ...['staff.html', 'delivery-tracking.html'].map(path => new URL(path, base).pathname)]);
 self.addEventListener('install', event => event.waitUntil(self.skipWaiting()));
 self.addEventListener('activate', event => {

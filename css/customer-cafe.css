@@ -99,25 +99,28 @@
   background: var(--umma-brand-white);
   box-shadow: 0 4px 14px #123b3b25;
 }
-.cafe-intro {
-  --spotlight-height: clamp(184px, 44vw, 236px);
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  align-items: center;
+/* The old installed menu can still render this carousel. */
+#cafeSpotlight {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   margin: 0 0 12px;
-  min-height: var(--spotlight-height);
   border-radius: 22px;
   overflow: hidden;
   background: var(--cafe-header);
   color: var(--umma-brand-on-primary);
 }
+#cafeSpotlight[hidden],
+#cafeSpotlight [hidden],
+#cafeSpotlight > .cafe-intro-copy {
+  display: none !important;
+}
 .cafe-spotlight-slide {
+  box-sizing: border-box;
   display: grid;
   align-items: center;
-  width: 100%;
-  min-height: var(--spotlight-height);
-  padding: 14px clamp(16px, 4vw, 34px) 46px;
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: 16px clamp(12px, 4vw, 28px);
   border: 0;
   border-radius: inherit;
   background: transparent;
@@ -126,8 +129,8 @@
   touch-action: pan-y pinch-zoom;
 }
 .cafe-spotlight-slide.has-photo {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 43%);
-  gap: clamp(10px, 4vw, 34px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(36%, 9rem));
+  gap: clamp(8px, 3vw, 18px);
 }
 .cafe-spotlight-slide:focus-visible {
   outline: 3px solid var(--umma-brand-on-primary);
@@ -146,18 +149,10 @@
 }
 .cafe-spotlight-eyebrow:empty { display: none; }
 .cafe-spotlight-copy strong {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
   font-size: clamp(1.125rem, 5vw, 2.125rem);
   line-height: 1.15;
 }
 .cafe-spotlight-detail {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
   font-size: .875rem;
   font-weight: 650;
 }
@@ -172,7 +167,8 @@
 }
 .cafe-spotlight-slide img {
   justify-self: end;
-  width: min(100%, calc(var(--spotlight-height) - 60px));
+  inline-size: 100%;
+  min-inline-size: 0;
   height: auto;
   aspect-ratio: 1;
   border-radius: 50%;
@@ -180,14 +176,10 @@
   filter: drop-shadow(0 8px 13px rgb(var(--umma-brand-on-primary-rgb) / .4));
 }
 .cafe-spotlight-controls {
-  position: absolute;
-  inset-inline: 0;
-  inset-block-end: 0;
-  display: flex;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
   align-items: center;
-  justify-content: center;
-  padding-inline: 4px 48px;
-  pointer-events: none;
+  padding-inline: 4px;
 }
 .cafe-spotlight-controls button {
   display: grid;
@@ -197,14 +189,18 @@
   border: 0;
   background: transparent;
   color: var(--umma-brand-on-primary);
-  pointer-events: auto;
 }
 .cafe-spotlight-controls button:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: -4px;
   border-radius: 999px;
 }
-.cafe-spotlight-dots { display: flex; margin-inline-start: 44px; }
+.cafe-spotlight-dots {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
 .cafe-spotlight-dots button { min-width: 26px; }
 .cafe-spotlight-dots button::before {
   content: '';
@@ -217,10 +213,14 @@
   width: 16px;
   background: var(--cafe-button-gold);
 }
-.cafe-spotlight-pause { position: absolute; inset-inline-end: 4px; width: 44px; }
+.cafe-spotlight-pause { grid-column: 3; inline-size: 44px; }
 .cafe-spotlight-pause svg { width: 16px; height: 16px; fill: currentColor; }
 .cafe-spotlight-pause:not([data-paused="true"]) path + path,
 .cafe-spotlight-pause[data-paused="true"] path:first-child { display: none; }
+@container umma-shell (max-width: 18rem) {
+  .cafe-spotlight-slide.has-photo { grid-template-columns: minmax(0, 1fr); }
+  .cafe-spotlight-slide img { inline-size: min(100%, 7rem); justify-self: start; }
+}
 .public-cafe-menu .cafe-menu-news article {
   scroll-margin-block-start: calc(var(--menu-topbar-height) + 12px);
 }

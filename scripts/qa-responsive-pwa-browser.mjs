@@ -164,6 +164,34 @@ try {
   await page.goto(base + 'order.html?point=responsive-fixture');
   await page.locator('[data-card]').first().waitFor();
   assert.equal(await page.locator('html').getAttribute('lang'), 'de', 'device language');
+  // A restored menu can still contain the retired carousel and its older intro copy.
+  await page.locator('.menu-sticky').evaluate(heading => heading.insertAdjacentHTML('beforebegin', `
+    <section id="cafeSpotlight" class="cafe-intro">
+      <div class="cafe-intro-copy">Халяльная кухня <strong>UMMA CAFE</strong>Нячанг</div>
+      <button type="button" class="cafe-spotlight-slide has-photo">
+        <span class="cafe-spotlight-copy">
+          <strong>Плов с мясом молодого ягнёнка и свежими овощами</strong>
+          <span class="cafe-spotlight-price">120 000 ₫</span>
+          <span class="cafe-spotlight-cta">Открыть блюдо</span>
+        </span>
+        <img width="240" height="240" src="logo/assets/menu/plov-white-v2.webp" alt="">
+      </button>
+      <div class="cafe-spotlight-controls">
+        <div class="cafe-spotlight-dots"><button aria-current="true"></button><button></button><button></button></div>
+        <button class="cafe-spotlight-pause" aria-label="Пауза"></button>
+      </div>
+    </section>`));
+  for (const [width, fontSize] of [[320,16], [390,16], [412,32]]) {
+    await page.setViewportSize({width,height:844});
+    await page.locator('html').evaluate((node, size) => node.style.fontSize = size + 'px', fontSize);
+    await fits(page, 'Restored carousel', ['#cafeSpotlight','.cafe-spotlight-slide','.cafe-spotlight-copy','.cafe-spotlight-cta','.cafe-spotlight-controls']);
+    assert.equal(await page.locator('#cafeSpotlight > .cafe-intro-copy').isVisible(), false);
+    assert.ok(await page.locator('.cafe-spotlight-copy strong').evaluate(title => title.scrollHeight <= title.clientHeight + 1));
+    assert.ok(await page.locator('.cafe-spotlight-controls').evaluate(controls =>
+      controls.previousElementSibling.getBoundingClientRect().bottom <= controls.getBoundingClientRect().top));
+  }
+  await page.locator('#cafeSpotlight').evaluate(node => node.remove());
+  await page.locator('html').evaluate(node => node.style.removeProperty('font-size'));
   await page.setViewportSize({width:320,height:568});
   await page.locator('#openProfile').click();
   await fits(page, 'Delivery contact in profile', ['#profilePhoneForm', '#profileDeliveryPhone', '#saveProfilePhone']);
