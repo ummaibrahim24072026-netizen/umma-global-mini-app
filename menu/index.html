@@ -1261,9 +1261,13 @@ try{
  }
 }catch{}
 const locationId='e22788bd-4734-4b3a-911e-ba103d52617a';
-const hiddenCustomerSkus=new Set(['UMMA-CAFE-BREAKFAST-SYRNIKI','UMMA-CAFE-PLOV-HALF','UMMA-CAFE-SHURPA-HALF']);
+const hiddenCustomerSkus=new Set(['UMMA-CAFE-BREAKFAST-SYRNIKI','UMMA-CAFE-BREAKFAST-OATMEAL','UMMA-CAFE-BREAKFAST-PANCAKES','UMMA-CAFE-PLOV-HALF','UMMA-CAFE-SHURPA-HALF']);
 // The availability feed can omit SKUs when the menu metadata is unavailable.
-const hiddenCustomerProductIds=new Set(['3ff41d23-5245-44e7-89e0-6b728b1302fe']);
+const hiddenCustomerProductIds=new Set([
+ '3ff41d23-5245-44e7-89e0-6b728b1302fe',
+ '8410b92d-7cb5-42c8-97ac-05ce22f3ea2a', // Oatmeal
+ '369dd1db-6897-42b1-b527-e5a942002572', // Pancakes
+]);
 // Re-enable these customer menu tiles when their services are ready.
 const showCafeSpecialBanner=false;
 const showCafeHomeKitchen=false;
