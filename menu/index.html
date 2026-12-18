@@ -1261,12 +1261,19 @@ try{
  }
 }catch{}
 const locationId='e22788bd-4734-4b3a-911e-ba103d52617a';
-const hiddenCustomerSkus=new Set(['UMMA-CAFE-BREAKFAST-SYRNIKI','UMMA-CAFE-BREAKFAST-OATMEAL','UMMA-CAFE-BREAKFAST-PANCAKES','UMMA-CAFE-PLOV-HALF','UMMA-CAFE-SHURPA-HALF']);
+const hiddenCustomerSkus=new Set([
+ 'UMMA-CAFE-BREAKFAST-SYRNIKI','UMMA-CAFE-BREAKFAST-OATMEAL','UMMA-CAFE-BREAKFAST-PANCAKES',
+ 'UMMA-CAFE-PLOV-HALF','UMMA-CAFE-SHURPA-HALF',
+ 'UMMA-CAFE-VINAIGRETTE','UMMA-CAFE-GARLIC-SAUCE','UMMA-CAFE-DESSERT-AFRICA',
+]);
 // The availability feed can omit SKUs when the menu metadata is unavailable.
 const hiddenCustomerProductIds=new Set([
  '3ff41d23-5245-44e7-89e0-6b728b1302fe',
  '8410b92d-7cb5-42c8-97ac-05ce22f3ea2a', // Oatmeal
  '369dd1db-6897-42b1-b527-e5a942002572', // Pancakes
+ '05ee743b-8ae7-4260-800a-b192011a7597', // Vinaigrette
+ '44b0cf42-5fe1-4cad-b7f5-6ce95687a9db', // Garlic sauce
+ 'e54f7740-ecdf-4a69-b757-bef97d277042', // Africa cake
 ]);
 // Re-enable these customer menu tiles when their services are ready.
 const showCafeSpecialBanner=false;
@@ -1852,8 +1859,10 @@ function expandBatches(rows,metadata=new Map()){
  }
  if(cart.size!==cartSize)persistCart();
  const expanded=rows.filter(p=>!hiddenIds.has(p.id)).flatMap(p=>{let base={...metadata.get(p.id),...p};if(base.comboConfiguration&&configurable){
- const standard=configurable.quote(base.comboConfiguration,configurable.defaults(base.comboConfiguration));
- base={...base,...standard,price_vnd:standard?.price_vnd??p.price_vnd,available:standard?.available??0};
+ const config=base.comboConfiguration;
+ const comboConfiguration={...config,extras:config.extras.filter(extra=>!hiddenIds.has(extra.productId))};
+ const standard=configurable.quote(comboConfiguration,configurable.defaults(comboConfiguration));
+ base={...base,comboConfiguration,...standard,price_vnd:standard?.price_vnd??p.price_vnd,available:standard?.available??0};
  }return [base,...(p.planRevision&&p.plannedQuantity>0&&Number.isFinite(Date.parse(p.plannedReadyAt))?[{...base,id:p.id+'~'+p.planRevision,productId:p.id,isPreorder:true,stockManaged:true,available:p.plannedAvailable}]:[])];});for(const id of cart.keys()){
  if(expanded.some(p=>p.id===id))continue;
  const [eggBase,extras]=id.split('~egg:');
