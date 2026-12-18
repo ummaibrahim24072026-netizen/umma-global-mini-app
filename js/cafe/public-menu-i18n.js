@@ -404,8 +404,7 @@ for(const [key,values] of Object.entries(storefrontCopy)){
 }
 Object.assign(copy,{
  'Салат Ачичук (нарезанные овощи)':{en:'Achichuk salad (chopped vegetables)',vi:'Salad Achichuk (rau củ cắt miếng)'},
- '{count} шт. по {weight} г':{en:'{count} pcs, {weight} g each',vi:'{count} cái, {weight} g mỗi cái'},
- 'Классический айран':{en:'Classic ayran',vi:'Ayran truyền thống'}
+ '{count} шт. по {weight} г':{en:'{count} pcs, {weight} g each',vi:'{count} cái, {weight} g mỗi cái'}
 });
 function t(key,params={}){return String(language==='ru'?key:copy[key]?.[language]||copy[key]?.en||key).replace(/\{(\w+)\}/g,(_,k)=>String(params[k]??''));}
 function field(p,key){const specific=p[key+'_'+language];if(specific)return specific;if(language==='ru')return p[key+'_ru']||p[key+'_en']||p[key+'_vi']||'';if(language==='en'||language==='vi')return p[key+'_'+language]||p[key+'_en']||p[key+'_ru']||'';const source=p[key+'_ru'];return copy[source]?.[language]||p[key+'_en']||source||'';}

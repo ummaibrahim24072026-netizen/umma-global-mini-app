@@ -107,7 +107,7 @@ try {
  assert.equal(card.querySelector('details').open,true);
  assert.equal(card.querySelectorAll('.storefront-combo-contents li').length,5);
  const classicPreview=card.querySelector('.storefront-combo-preview');
- assert.match(classicPreview.textContent,/Классический айран · 500 мл/);
+ assert.match(classicPreview.textContent,/Айран турецкий классический · 500 мл/);
  assert.match(classicPreview.textContent,/Манты с говядиной · 2 шт\. по 100 г/);
  assert.match(card.querySelector('.storefront-combo-saving').textContent,/Выгода 10\s*000/);
  assert.doesNotMatch(card.textContent,/90\s*000|%|По отдельности/);
@@ -172,7 +172,7 @@ try {
  click(inline+' [data-combo-choice="drink"][value="large"]');
  const updatedClassicPreview=d.querySelector(inline+' .storefront-combo-preview');
  assert.match(updatedClassicPreview.textContent,/Айран с зеленью · 500 мл/);
- assert.doesNotMatch(updatedClassicPreview.textContent,/Классический айран/);
+ assert.doesNotMatch(updatedClassicPreview.textContent,/Айран турецкий классический/);
  const extra=d.querySelector('[data-combo-extra="sauce"]');
  const stepper=extra.closest('.storefront-combo-stepper');
  for(let quantity=0;quantity<3;quantity++)stepper.querySelector('[data-combo-step="1"]').click();
