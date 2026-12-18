@@ -91,7 +91,8 @@
   }
 
   function label(option, view) {
-    return view.name(option) + " · " + view.number(option.amount) + " " + view.t(unitLabels[option.unit]) +
+    const approximate = option.approximateWeight === true && option.unit === "g" ? "≈ " : "";
+    return view.name(option) + " · " + approximate + view.number(option.amount) + " " + view.t(unitLabels[option.unit]) +
       (option.pieceCount && option.unit !== "pcs" ? " (" + view.number(option.pieceCount) + " " + view.t("шт.") + ")" : "");
   }
 

@@ -48,7 +48,7 @@ const secondCombo = {...combo,id:secondComboId,sku:'UMMA-COMBO-'+secondComboId,
   ],
   groups:[
    {id:'samsa',kind:'filling',defaultId:'beef',options:[
-    {...option('beef',dishId,'Самса с говядиной',120,'g',70000),photoUrl:'assets/samsa.webp'}
+    {...option('beef',dishId,'Самса с говядиной',150,'g',70000),approximateWeight:true,photoUrl:'assets/samsa.webp'}
    ]},
    {id:'manti',kind:'filling',defaultId:'beef',options:[
     {...option('beef',beefMantiId,'Манты с говядиной (на пару, по 100 г)',200,'g',80000),pieceCount:2,photoUrl:'assets/separate-beef-manti.webp'},
@@ -139,7 +139,7 @@ try {
  assert.equal(second.open,false);
  assert.deepEqual([...preview.querySelectorAll('li')].map(row=>row.textContent),[
   'Плов с ягнёнком (150 г риса и 25 г мяса) + Манты с говядиной · 2 шт. по 100 г',
-  'Салат Ачичук (нарезанные овощи) · 200 г','Самса с говядиной · 120 г','Чёрный чай с лимоном · 900 мл'
+  'Салат Ачичук (нарезанные овощи) · 200 г','Самса с говядиной · ≈ 150 г','Чёрный чай с лимоном · 900 мл'
  ]);
  assert.equal(preview.querySelectorAll('img').length,4);
  assert.ok(preview.querySelector('li:first-child img').src.endsWith('/eastern-feast-plov-two-manti.webp'));
