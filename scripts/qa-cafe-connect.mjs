@@ -1006,6 +1006,12 @@ w.document.querySelector('textarea').value='<img src=x onerror=alert(1)>';w.docu
  // First tap opens the photo above the chat; expired signed URLs are refreshed.
  assert.equal(photoRequests,1);
  const photoButton=threadPanel.querySelector('[data-message-id="staff-view-photo"] .connect-photo-open');
+ // CSS regression: a photo is a real inline button, not an absolute overlay clipped to zero height.
+ for(const cssFile of ['css/cafe-connect.css','css/connect-video-circles.css']){
+  const style=staff.document.createElement('style');style.textContent=source(cssFile);staff.document.head.append(style);
+ }
+ assert.equal(staff.getComputedStyle(photoButton).position,'static');
+ assert.notEqual(staff.getComputedStyle(photoButton).display,'none');
  photoButton.click();
  const viewer=staff.document.querySelector('dialog.connect-photo-lightbox[open]');
  assert.ok(viewer);

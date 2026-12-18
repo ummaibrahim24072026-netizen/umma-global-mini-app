@@ -1310,7 +1310,7 @@ body.public-cafe-menu #customerChatDialog .connect-thread[data-follow-bottom="1"
 
 /* One-tap chat photo preview and native fullscreen viewer (also above nested dialogs). */
 .connect-inline-photo .connect-photo-open{
- display:grid;place-items:center;max-width:100%;min-width:0;min-height:44px;
+ position:static!important;display:grid;place-items:center;max-width:100%;min-width:0;min-height:44px;
  padding:6px;border:1px solid #99cecc;border-radius:12px;background:#edf8f6;
  color:#135d60;cursor:zoom-in;
 }
@@ -1338,5 +1338,6 @@ body.public-cafe-menu #customerChatDialog .connect-thread[data-follow-bottom="1"
 }
 
 .connect-photo-lightbox.connect-photo-fallback{z-index:2147483647}
+.connect-inline-photo{min-height:44px}
 .connect-inline-photo .connect-photo-open{width:max-content;max-width:100%}
 .connect-inline-photo .connect-photo-open img{max-height:min(42dvh,420px);width:auto;object-fit:contain}
