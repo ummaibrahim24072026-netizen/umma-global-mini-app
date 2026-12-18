@@ -6,6 +6,8 @@ const $=id=>document.getElementById(id);
 const banks=[['vcb','Vietcombank'],['mb','MB Bank'],['bidv','BIDV'],['acb','ACB ONE'],['ocb','OCB OMNI'],['icb','VietinBank']];
 let order=null,context=null,inFlight=false,lastQr='',lastPoll=0;
 let guestProofState=null;
+let switchBusy=false,switchRevision=0,switchOpenId=null;
+const methodOf=value=>({RUB:'sber',KZT:'kaspi',USDT:'usdt',USD:'usd',EUR:'eur'}[value.payment?.currency]||value.paymentMethod);
 const receiptConfirmations=new Set();
 const proofFormats={pdf:'application/pdf',jpeg:'image/jpeg',jpg:'image/jpeg',png:'image/png',webp:'image/webp'};
 const proofHint='Чек в PDF, JPG, PNG или WEBP · до 5 МБ';
@@ -87,7 +89,8 @@ function renderGuestProof(required,value,{API,t}){
   if(guestProofState!==state||order?.id!==value.id||section.hidden)return;
   receipt.toggleAttribute('data-proof-sent',state.sent);
   button.hidden=state.sent;
-  button.disabled=state.sending;
+  button.disabled=state.sending||switchBusy;
+  const switchHost=$('guestPaymentSwitch');if(switchHost&&(state.sent||state.sending))switchHost.hidden=true;
   status.textContent=t(state.sent?'Чек отправлен':state.sending?'Отправляем чек…':state.message);
  };
  const request=async(action,file={})=>{
@@ -112,7 +115,7 @@ function renderGuestProof(required,value,{API,t}){
  input.onchange=async()=>{
   const file=input.files?.[0];
   input.value='';
-  if(!file||state.sending||state.sent)return;
+  if(!file||state.sending||state.sent||switchBusy)return;
   const mimeType=file.type||proofFormats[file.name.split('.').at(-1)?.toLowerCase()];
   const maxBytes=mimeType==='application/pdf'?proofMaxBytes:20*1024*1024;
   if(!Object.values(proofFormats).includes(mimeType)||file.size>maxBytes||!file.size){
@@ -343,6 +346,65 @@ function renderDeliveryConfirmation(value,ctx){
   }
  };
 }
+function renderPaymentSwitch(value,ctx){
+ const host=$('guestPaymentSwitch');if(!host)return;
+ const {t,API}=ctx;
+ const lang=(document.documentElement.lang||'ru').split('-')[0];
+ const tr=(ru,en,vi)=>lang==='ru'?ru:lang==='vi'?vi:en;
+ const labels={cash:t('Наличные'),qr:t('QR-код'),usd:t('Наличные USD'),eur:t('Наличные EUR'),sber:t('Перевод на Сбербанк'),kaspi:t('Перевод на Kaspi'),usdt:'USDT'};
+ const method=methodOf(value);
+ const proofLocked=guestProofState?.id===value.id&&(guestProofState.sent||guestProofState.sending);
+ const allowed=Boolean(value.requestKey&&value.status==='pending'&&value.paymentStatus==='pending'&&!value.grabDelivery&&!value.greenSmStage&&
+  !(value.orderType==='delivery'&&method==='cash')&&labels[method]&&!proofLocked);
+ host.hidden=!allowed;
+ if(!allowed){switchOpenId=null;return;}
+ const toggle=$('guestPaymentSwitchToggle'),panel=$('guestPaymentSwitchPanel'),select=$('guestPaymentSwitchChoice'),apply=$('guestPaymentSwitchApply'),msg=$('guestPaymentSwitchStatus');
+ toggle.textContent=tr('Изменить форму оплаты','Change payment method','Đổi phương thức thanh toán');
+ apply.textContent=tr('Сохранить','Save','Lưu');
+ $('guestPaymentSwitchWarning').textContent=tr('Меняйте способ только если ещё не переводили деньги.','Change only if you have not transferred any money.','Chỉ đổi nếu bạn chưa chuyển tiền.');
+ panel.hidden=switchOpenId!==value.id;
+ toggle.disabled=switchBusy;
+ toggle.setAttribute('aria-expanded',String(!panel.hidden));
+ toggle.onclick=async()=>{
+  if(switchBusy)return;
+  if(!panel.hidden){switchOpenId=null;panel.hidden=true;toggle.setAttribute('aria-expanded','false');return;}
+  switchOpenId=value.id;panel.hidden=false;toggle.setAttribute('aria-expanded','true');select.replaceChildren();apply.disabled=true;
+  msg.textContent=tr('Загружаем способы оплаты…','Loading payment methods…','Đang tải phương thức thanh toán…');
+  try{
+   const res=await fetch(API+'cafe-guest-order?paymentOptions=1',{cache:'no-store',signal:AbortSignal.timeout(12000)});
+   const options=await res.json();if(!res.ok||!options.ok)throw Error();
+   if(order?.id!==value.id||switchOpenId!==value.id)return;
+   const choices=value.orderType==='delivery'?['qr','sber','kaspi']:['qr','cash','usd','eur','sber','kaspi','usdt'];
+   for(const key of choices){
+    if(key===method||(['sber','kaspi','usdt'].includes(key)&&!options[key==='usdt'?'usdtRate':key]))continue;
+    const item=document.createElement('option');item.value=key;item.textContent=labels[key];select.append(item);
+   }
+   apply.disabled=!select.options.length;
+   msg.textContent=select.options.length?'':tr('Другие способы недоступны.','No other methods available.','Không có phương thức khác.');
+  }catch{msg.textContent=tr('Не удалось загрузить способы оплаты.','Could not load payment methods.','Không thể tải phương thức thanh toán.');}
+ };
+ apply.onclick=async()=>{
+  if(switchBusy||!select.value||order?.id!==value.id||guestProofState?.id===value.id&&(guestProofState.sending||guestProofState.sent))return;
+  switchBusy=true;switchRevision++;apply.disabled=true;toggle.disabled=true;select.disabled=true;
+  const proofButton=$('attachGuestTransferProof');if(proofButton)proofButton.disabled=true;
+  msg.textContent=tr('Меняем способ оплаты…','Changing payment method…','Đang đổi phương thức…');
+  try{
+   const res=await fetch(API+'cafe-guest-order',{method:'POST',headers:{'content-type':'application/json'},cache:'no-store',
+    signal:AbortSignal.timeout(30000),body:JSON.stringify({action:'switchPayment',orderId:value.id,requestKey:value.requestKey,method:select.value,expectedMethod:method})});
+   const result=await res.json();if(!res.ok||!result.ok||result.order?.id!==value.id)throw Error(result.code||'PAYMENT_SWITCH_FAILED');
+   if(order?.id!==value.id)return;
+   Object.assign(value,result.order,{payment:result.payment});switchOpenId=null;guestProofState=null;ctx.updated(value);
+   msg.textContent=tr('Способ оплаты изменён.','Payment method updated.','Đã đổi phương thức thanh toán.');
+  }catch(e){
+   msg.textContent=e.message==='PAYMENT_SWITCH_PROOF'?tr('Чек уже отправлен. Обратитесь на стойку.','Receipt already sent. Contact staff.','Đã gửi biên lai. Vui lòng liên hệ nhân viên.'):
+    tr('Не удалось изменить способ. Проверьте заказ перед оплатой.','Could not change method. Check order before paying.','Không thể đổi. Kiểm tra đơn trước khi thanh toán.');
+  }finally{
+   switchBusy=false;select.disabled=false;toggle.disabled=false;apply.disabled=false;
+   if(proofButton)proofButton.disabled=Boolean(guestProofState?.sending);
+   void poll();
+  }
+ };
+}
 function receipt(value,ctx){const previousOrderId=order?.id;order=value;context=ctx;const {t}=ctx;
 receiptDetails(value,ctx);
 renderDeliveryConfirmation(value,ctx);
@@ -353,6 +415,7 @@ const courierCash=value.orderType==='delivery'&&value.paymentMethod==='cash'&&!v
 const waitingPayment=!courierCash&&value.paymentStatus==='pending'&&!['cancelled','completed'].includes(value.status);
 renderForeignPayment(value,waitingPayment);
 renderGuestProof(waitingPayment&&['qr','bank_transfer'].includes(value.paymentMethod),value,ctx);
+renderPaymentSwitch(value,ctx);
 $('orderState').removeAttribute('data-i18n');
 $('orderState').textContent=waitingPayment?t('Ожидаем подтверждение оплаты')
  :value.preorderWaiting&&!['cancelled','completed'].includes(value.status)?t('Предзаказ · готовится к {time}',{time:new Intl.DateTimeFormat(window.ummaMenuI18n?.locale()||'ru',{timeZone:'Asia/Ho_Chi_Minh',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date(value.preorderExpectedAt))})+' · '+t('Время Нячанга')
@@ -380,7 +443,8 @@ if(Date.now()-lastPoll>2500)void poll();
 }
 const grabPhotoRefreshAt=new WeakMap();
 async function poll(){
- if(inFlight||!context)return;
+ if(inFlight||!context||switchBusy)return;
+ const revision=switchRevision;
  const ctx=context;
  const refreshable=ctx.receiptsToRefresh||ctx.activeReceipts;
  const now=Date.now();
@@ -400,7 +464,7 @@ async function poll(){
     // A generic receipt status response must not erase a delivery milestone already confirmed by tracking.
     if(!update.deliveryStatus&&current.deliveryStatus)update.deliveryStatus=current.deliveryStatus;
     const currentReceipts=context?.receiptsToRefresh||context?.activeReceipts;
-    if(!currentReceipts?.().includes(current))return;
+    if(!currentReceipts?.().includes(current)||revision!==switchRevision||switchBusy)return;
     Object.assign(current,update);
     ctx.updated(current);
    }catch{

@@ -82,6 +82,22 @@ Deno.serve(async req=>{
  try{
   const raw=await req.text();if(raw.length>12000)return reply({ok:false,error:'Request too large'},413);
   const b=JSON.parse(raw);
+  if(b.action==='switchPayment'){
+   const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+   const methods=['cash','qr','usd','eur','sber','kaspi','usdt'];
+   if(typeof b.requestKey!=='string'||typeof b.orderId!=='string'||!uuid.test(b.requestKey)||!uuid.test(b.orderId)||
+    !methods.includes(b.method)||!methods.includes(b.expectedMethod))return reply({ok:false,code:'PAYMENT_SWITCH_ACCESS'},400);
+   const auth=await db.rpc('cafe_guest_order_status',{p_request_key:b.requestKey,p_order_id:b.orderId});
+   if(auth.error||auth.data?.order?.id!==b.orderId)return reply({ok:false,code:'PAYMENT_SWITCH_ACCESS'},403);
+   const quote=['usd','eur','sber','kaspi'].includes(b.method)?await paymentQuote(b.method):null;
+   const switched=await db.rpc('cafe_guest_switch_payment',{p_order_id:b.orderId,p_request_key:b.requestKey,p_method:b.method,
+    p_expected:b.expectedMethod,p_rate:quote?.vndPerUnit??null,p_quoted_at:quote?.quotedAt??null});
+   if(switched.error){
+    const code=String(switched.error.message);
+    return reply({ok:false,code:['PAYMENT_SWITCH_CLOSED','PAYMENT_SWITCH_PROOF','PAYMENT_SWITCH_CHANGED','PAYMENT_METHOD_UNAVAILABLE','PAYMENT_RATE_UNAVAILABLE','PAYMENT_SWITCH_ACCESS'].includes(code)?code:'PAYMENT_SWITCH_FAILED'},409);
+   }
+   b.action='status';
+  }
   if(b.action==='status'){
    if(!/^[0-9a-f-]{36}$/i.test(b.requestKey||'')||!/^[0-9a-f-]{36}$/i.test(b.orderId||''))return reply({ok:false,error:'Invalid request'},400);
    const {data,error}=await db.rpc('cafe_guest_order_status',{p_request_key:b.requestKey,p_order_id:b.orderId});
