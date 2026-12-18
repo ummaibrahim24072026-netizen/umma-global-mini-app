@@ -351,11 +351,10 @@ function renderPaymentSwitch(value,ctx){
  const {t,API}=ctx;
  const lang=(document.documentElement.lang||'ru').split('-')[0];
  const tr=(ru,en,vi)=>lang==='ru'?ru:lang==='vi'?vi:en;
- const labels={cash:t('Наличные'),qr:t('QR-код'),usd:t('Наличные USD'),eur:t('Наличные EUR'),sber:t('Перевод на Сбербанк'),kaspi:t('Перевод на Kaspi'),usdt:'USDT'};
+ const labels={cash:value.orderType==='delivery'?tr('Наличные курьеру','Cash to courier','Tiền mặt cho tài xế'):t('Наличные'),qr:t('QR-код'),usd:t('Наличные USD'),eur:t('Наличные EUR'),sber:t('Перевод на Сбербанк'),kaspi:t('Перевод на Kaspi'),usdt:'USDT'};
  const method=methodOf(value);
  const proofLocked=guestProofState?.id===value.id&&(guestProofState.sent||guestProofState.sending);
- const allowed=Boolean(value.requestKey&&value.status==='pending'&&value.paymentStatus==='pending'&&!value.grabDelivery&&!value.greenSmStage&&
-  !(value.orderType==='delivery'&&method==='cash')&&labels[method]&&!proofLocked);
+ const allowed=Boolean(value.requestKey&&value.status==='pending'&&value.paymentStatus==='pending'&&!value.grabDelivery&&(!value.greenSmStage||value.greenSmStage==='awaiting')&&labels[method]&&!proofLocked);
  host.hidden=!allowed;
  if(!allowed){switchOpenId=null;return;}
  const toggle=$('guestPaymentSwitchToggle'),panel=$('guestPaymentSwitchPanel'),select=$('guestPaymentSwitchChoice'),apply=$('guestPaymentSwitchApply'),msg=$('guestPaymentSwitchStatus');
@@ -374,9 +373,9 @@ function renderPaymentSwitch(value,ctx){
    const res=await fetch(API+'cafe-guest-order?paymentOptions=1',{cache:'no-store',signal:AbortSignal.timeout(12000)});
    const options=await res.json();if(!res.ok||!options.ok)throw Error();
    if(order?.id!==value.id||switchOpenId!==value.id)return;
-   const choices=value.orderType==='delivery'?['qr','sber','kaspi']:['qr','cash','usd','eur','sber','kaspi','usdt'];
+   const choices=value.orderType==='delivery'?['qr','sber','kaspi','cash']:['qr','cash','usd','eur','sber','kaspi','usdt'];
    for(const key of choices){
-    if(key===method||(['sber','kaspi','usdt'].includes(key)&&!options[key==='usdt'?'usdtRate':key]))continue;
+    if(key===method||(value.orderType==='delivery'&&key==='cash'&&!options.grabCod)||(['sber','kaspi','usdt'].includes(key)&&!options[key==='usdt'?'usdtRate':key]))continue;
     const item=document.createElement('option');item.value=key;item.textContent=labels[key];select.append(item);
    }
    apply.disabled=!select.options.length;
@@ -396,7 +395,7 @@ function renderPaymentSwitch(value,ctx){
    Object.assign(value,result.order,{payment:result.payment});switchOpenId=null;guestProofState=null;ctx.updated(value);
    msg.textContent=tr('Способ оплаты изменён.','Payment method updated.','Đã đổi phương thức thanh toán.');
   }catch(e){
-   msg.textContent=e.message==='PAYMENT_SWITCH_PROOF'?tr('Чек уже отправлен. Обратитесь на стойку.','Receipt already sent. Contact staff.','Đã gửi biên lai. Vui lòng liên hệ nhân viên.'):
+   msg.textContent=e.message==='PAYMENT_METHOD_UNAVAILABLE'?tr('Этот способ сейчас недоступен для данного заказа.','This payment method is unavailable for this order.','Phương thức này không khả dụng cho đơn hàng này.'):e.message==='PAYMENT_SWITCH_PROOF'?tr('Чек уже отправлен. Обратитесь на стойку.','Receipt already sent. Contact staff.','Đã gửi biên lai. Vui lòng liên hệ nhân viên.'):
     tr('Не удалось изменить способ. Проверьте заказ перед оплатой.','Could not change method. Check order before paying.','Không thể đổi. Kiểm tra đơn trước khi thanh toán.');
   }finally{
    switchBusy=false;select.disabled=false;toggle.disabled=false;apply.disabled=false;

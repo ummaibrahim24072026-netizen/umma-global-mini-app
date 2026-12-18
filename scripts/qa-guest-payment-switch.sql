@@ -28,4 +28,8 @@ BEGIN
  BEGIN PERFORM public.cafe_guest_switch_payment(oid,k,'cash','qr',NULL,NULL); EXCEPTION WHEN others THEN rejected:=true; END;
  IF NOT rejected THEN RAISE EXCEPTION 'Attached receipt did not block switching'; END IF;
 END $test$;
+-- Delivery transitions must also be tested against an actual fixture with a confirmed Grab quote:
+-- QR -> cash sets on_delivery / not requires_prepayment / no booking;
+-- cash -> QR sets now / requires_prepayment / awaiting;
+-- quote without Grab service, already booked, accepted or paid: reject.
 ROLLBACK;
