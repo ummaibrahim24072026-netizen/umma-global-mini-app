@@ -359,6 +359,8 @@ function showMessages(data,forceBottom=false){
  const target=translationLanguage;
  const defer=limitedChat();
  const playback={defer};
+ // Download the three most recent photos immediately; earlier photos load in view.
+ const recentPhotos=new Set(entries.filter(message=>message.media_kind==='photo').slice(-3).map(message=>message.id));
  const labels={album:'Открыть фото и видео',photo:'Открыть фото',video:'Открыть видео',voice:'Прослушать голосовое',error:'Не удалось открыть вложение. Попробуйте ещё раз.'};
  window.ummaConnectMedia.render(messages,entries,m=>{
   if(m.order){
