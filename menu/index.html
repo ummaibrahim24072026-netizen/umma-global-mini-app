@@ -883,12 +883,12 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 </div>
 </section>
 <div id="cafeSections" class="storefront-sections" role="group" aria-label="Разделы меню" data-i18n-label="Разделы меню" hidden></div>
-<div id="cafeInquiryTiles" class="storefront-sections" role="group" aria-label="Индивидуальные заказы" data-i18n-label="Индивидуальные заказы">
+<div id="cafeInquiryTiles" hidden class="storefront-sections" role="group" aria-label="Индивидуальные заказы" data-i18n-label="Индивидуальные заказы">
   <button type="button" id="cafeFamilyInquiry" hidden class="cafe-category storefront-tile storefront-inquiry-art" data-cafe-section="family" aria-controls="products" aria-pressed="false">
     <span><strong data-i18n="Для семьи">Для семьи</strong><small data-i18n="Подобрать блюда">Подобрать блюда</small></span>
     <img src="assets/menu-category-art/family.webp" alt="" decoding="async">
   </button>
-  <button type="button" class="cafe-category storefront-tile storefront-home-kitchen" data-cafe-section="custom" aria-controls="products" aria-pressed="false">
+  <button type="button" id="cafeHomeKitchenInquiry" hidden class="cafe-category storefront-tile storefront-home-kitchen" data-cafe-section="custom" aria-controls="products" aria-pressed="false">
     <img src="assets/menu-category-art/home-kitchen.webp" alt="" decoding="async">
     <span class="storefront-home-copy">
       <strong data-i18n="Домашняя кухня">Домашняя кухня</strong>
@@ -1264,6 +1264,9 @@ const locationId='e22788bd-4734-4b3a-911e-ba103d52617a';
 const hiddenCustomerSkus=new Set(['UMMA-CAFE-BREAKFAST-SYRNIKI','UMMA-CAFE-PLOV-HALF','UMMA-CAFE-SHURPA-HALF']);
 // The availability feed can omit SKUs when the menu metadata is unavailable.
 const hiddenCustomerProductIds=new Set(['3ff41d23-5245-44e7-89e0-6b728b1302fe']);
+// Re-enable these customer menu tiles when their services are ready.
+const showCafeSpecialBanner=false;
+const showCafeHomeKitchen=false;
 const storefrontSections=[
  ['combo','Комбо'],
  ['breakfast','Завтраки'],
@@ -1481,7 +1484,7 @@ function renderCafeSections(){
  const dishes=menuDishes();
  const combos=publishedCombos();
  const active=storefrontSections.filter(([id])=>id==='combo'?combos.length:
-   (id==='special'||sectionVisibility[id])&&dishes.some(row=>sectionIncludes(id,row)));
+   (id==='special'?showCafeSpecialBanner:sectionVisibility[id])&&dishes.some(row=>sectionIncludes(id,row)));
  if(!['all','custom'].includes(cafeSection)&&!active.some(([id])=>id===cafeSection)){
   cafeSection='all';
   category='all';
@@ -1490,8 +1493,10 @@ function renderCafeSections(){
  const inCollection=insideCafe&&cafeSection!=='all';
  $('cafePage').classList.toggle('is-cafe-collection',inCollection);
  $('leaveCafeSection').hidden=!inCollection;
- $('cafeInquiryTiles').hidden=!insideCafe||inCollection;
- $('cafeFamilyInquiry').hidden=!active.some(([id])=>id==='family');
+ const showFamilyInquiry=active.some(([id])=>id==='family');
+  $('cafeInquiryTiles').hidden=!insideCafe||inCollection||!(showFamilyInquiry||showCafeHomeKitchen);
+  $('cafeFamilyInquiry').hidden=!showFamilyInquiry;
+  $('cafeHomeKitchenInquiry').hidden=!showCafeHomeKitchen;
 
  if(insideCafe){
   const heading={family:'Для семьи',custom:'Домашняя кухня'}[cafeSection]||active.find(([id])=>id===cafeSection)?.[1]||'Меню';
