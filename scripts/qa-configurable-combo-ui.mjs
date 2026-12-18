@@ -11,6 +11,8 @@ const drinkId = '55555555-5555-4555-8555-555555555555';
 const thirdId = '66666666-6666-4666-8666-666666666666';
 const sauceId = '99999999-9999-4999-8999-999999999999';
 const breadId = '88888888-8888-4888-8888-888888888888';
+const beefMantiId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const pumpkinMantiId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const option = (id,productId,name,amount,unit,priceVnd,surchargeVnd=0,availablePortions=10) =>
  ({id,productId,name_ru:name,name_en:name,name_vi:name,amount,unit,priceVnd,surchargeVnd,portions:1,availablePortions});
 const dish = {id:dishId,sku:'UMMA-CAFE-PLOV',name_ru:'Плов',name_en:'Plov',name_vi:'Cơm plov',price_vnd:60000,stockManaged:true,available:10};
@@ -39,10 +41,17 @@ const combo = {id,sku:'UMMA-COMBO-'+id,name_ru:'COMBO №1',name_en:'COMBO №1'
 const secondCombo = {...combo,id:secondComboId,sku:'UMMA-COMBO-'+secondComboId,
  name_ru:'Восточное застолье',name_en:'Eastern Feast',name_vi:'Tiệc Phương Đông',
  comboConfiguration:{...combo.comboConfiguration,
-  fixed:[{...option('salad',breadId,'Салат Ачичук',200,'g',50000),photoUrl:'assets/salad.webp'}],
+  fixed:[
+   {...option('plov',dishId,'Плов с ягнёнком (150 г риса и 25 г мяса)',175,'g',60000),photoUrl:'assets/old-plov-and-salad.webp'},
+   {...option('salad',breadId,'Салат Ачичук',200,'g',50000),photoUrl:'assets/salad.webp'},
+  ],
   groups:[
    {id:'samsa',kind:'filling',defaultId:'beef',options:[
     {...option('beef',dishId,'Самса с говядиной',120,'g',70000),photoUrl:'assets/samsa.webp'}
+   ]},
+   {id:'manti',kind:'filling',defaultId:'beef',options:[
+    {...option('beef',beefMantiId,'Манты с говядиной (на пару, по 100 г)',200,'g',80000),pieceCount:2,photoUrl:'assets/separate-beef-manti.webp'},
+    {...option('pumpkin',pumpkinMantiId,'Манты с тыквой (на пару, по 100 г)',200,'g',80000),pieceCount:2,photoUrl:'assets/separate-pumpkin-manti.webp'},
    ]},
    {...combo.comboConfiguration.groups[0],options:[
     {...option('regular',drinkId,'Чёрный чай с лимоном',900,'ml',50000),photoUrl:'assets/black-tea.webp'},
@@ -125,12 +134,22 @@ try {
  const preview=second.closest('article').querySelector('.storefront-combo-preview');
  assert.equal(second.open,false);
  assert.deepEqual([...preview.querySelectorAll('li')].map(row=>row.textContent),[
+  'Плов с ягнёнком (150 г риса и 25 г мяса) + Манты с говядиной · 2 шт.',
   'Салат Ачичук · 200 г','Самса с говядиной · 120 г','Чёрный чай с лимоном · 900 мл'
  ]);
- assert.equal(preview.querySelectorAll('img').length,3);
+ assert.equal(preview.querySelectorAll('img').length,4);
+ assert.ok(preview.querySelector('li:first-child img').src.endsWith('/eastern-feast-plov-two-manti.webp'));
+ assert.equal(preview.querySelector('img[src*="old-plov-and-salad"], img[src*="separate-beef-manti"]'),null);
  second.open=true;
  await tick();
  assert.equal(card.querySelector('details').open,false);
+ assert.equal(second.querySelector('[data-combo-choice="manti"]').closest('label').querySelector('img'),null);
+ click('[data-inline-combo="'+secondComboId+'"] [data-combo-choice="manti"][value="pumpkin"]');
+ assert.match(preview.querySelector('li:first-child').textContent,/Манты с тыквой · 2 шт\./);
+ assert.equal(preview.querySelectorAll('li').length,4);
+ const quote=window.ummaCafeCombo.quote(secondCombo.comboConfiguration,{choices:{samsa:'beef',manti:'pumpkin',drink:'regular'},extras:{}});
+ assert.ok(quote.comboComponents.some(line=>line.id==='plov'&&line.amount===175));
+ assert.ok(quote.comboComponents.some(line=>line.productId===pumpkinMantiId&&line.pieceCount===2));
  click('[data-inline-combo="'+secondComboId+'"] [data-combo-choice="drink"][value="large"]');
  assert.match(preview.textContent,/Зелёный чай · 900 мл/);
  assert.ok(preview.querySelector('li:last-child img').src.endsWith('/assets/green-tea.webp'));

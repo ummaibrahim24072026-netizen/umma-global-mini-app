@@ -118,7 +118,7 @@
     return '<div class="storefront-combo-included">' +
       (view.customer ? '<h3>' + view.escape(view.t("В составе комбо")) + '</h3>' : '') +
       '<ul class="storefront-combo-contents">' + options.map(option =>
-        '<li>' + optionPhoto(option, view) + '<span>' + view.escape(label(option, view)) + '</span></li>').join('') +
+        '<li>' + optionPhoto(option, view) + '<span>' + view.escape(option.caption ?? label(option, view)) + '</span></li>').join('') +
       '</ul></div>';
   }
 
