@@ -963,7 +963,7 @@ w.document.querySelector('textarea').value='<img src=x onerror=alert(1)>';w.docu
  assert.equal(voicePhoto().getAttribute('src'),currentAvatar);
  assert.equal(textPhoto().getAttribute('src'),currentAvatar);
 
- // Opening a chat on a phone must not initialize browser models or preload attachments.
+ // Opening a chat on a phone preloads recent photos but not voice, video or translation models.
  header.querySelector('.work-chat-back').click();
  staff.matchMedia=()=>({matches:true});
  let localCalls=0;
@@ -985,7 +985,12 @@ w.document.querySelector('textarea').value='<img src=x onerror=alert(1)>';w.docu
  assert.equal(mobileVoice.preload,'none');
  assert.equal(mobileVoice.hasAttribute('src'),false);
  assert.equal(circle.querySelector('video').hasAttribute('src'),false);
- assert.equal(mobileRequests.includes('staffMediaGet'),false);
+ assert.equal(photoRequests,1);
+ assert.equal(mobileRequests.filter(action=>action==='staffMediaGet').length,1);
+ const autoPhoto=threadPanel.querySelector('[data-message-id="staff-view-photo"] .connect-photo-open img');
+ assert.equal(autoPhoto.getAttribute('src'),'https://qa.invalid/photo-1');
+ autoPhoto.dispatchEvent(new staff.Event('load'));
+ assert.equal(autoPhoto.hidden,false);
  assert.equal(mobileRequests.includes('staffVoice'),false);
  assert.equal(mobileRequests.includes(undefined),false);
  assert.equal(localCalls,0);
@@ -999,7 +1004,7 @@ w.document.querySelector('textarea').value='<img src=x onerror=alert(1)>';w.docu
  assert.match(threadPanel.textContent,/Bản dịch từ máy chủ/);
  assert.match(threadPanel.textContent,/Перевод текста/);
  // First tap opens the photo above the chat; expired signed URLs are refreshed.
- assert.equal(photoRequests,0);
+ assert.equal(photoRequests,1);
  const photoButton=threadPanel.querySelector('[data-message-id="staff-view-photo"] .connect-photo-open');
  photoButton.click();
  const viewer=staff.document.querySelector('dialog.connect-photo-lightbox[open]');

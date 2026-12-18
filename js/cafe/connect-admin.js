@@ -396,7 +396,8 @@ function showMessages(data,forceBottom=false){
    if(voice)voicePlayer=window.ummaConnectMedia.publicVoice(load,labels.error,{lang:'ru',defer});
    li.append(voicePlayer||(videoNote?window.ummaConnectMedia.videoCircle(load,labels.error,playback)
     :m.media_kind==='album'?window.ummaConnectMedia.inlineAlbum(labels,load,playback)
-    :window.ummaConnectMedia.inlineAttachment(m.media_kind,labels[m.media_kind],load,labels.error,playback)));
+    :window.ummaConnectMedia.inlineAttachment(m.media_kind,labels[m.media_kind],load,labels.error,
+      m.media_kind==='photo'?{defer:false,eager:recentPhotos.has(m.id)}:playback)));
   }
   if(m.direction==='customer'&&m.media_kind==='voice'&&typeof data.voiceTranslation==='boolean'){
    const voiceTranslation=defer?()=>api('staffVoice',{clientId:data.client.id,messageId:m.id,language:target}):

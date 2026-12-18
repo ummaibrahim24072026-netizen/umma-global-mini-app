@@ -16,9 +16,9 @@ self.addEventListener('fetch', event => {
   if (request.mode !== 'navigate') {
     if (!event.clientId || !['script', 'style', 'image'].includes(request.destination)) return;
     event.respondWith(self.clients.get(event.clientId).then(client => {
-      // Validate the menu's resources even when Pages serves unchanged asset URLs.
-      const isMenu = client && menuPaths.has(new URL(client.url).pathname);
-      return isMenu ? fetch(request, { cache: 'no-cache' }) : fetch(request);
+      // Validate public and staff resources even when Pages serves unchanged asset URLs.
+      const isApp = client && shellPaths.has(new URL(client.url).pathname);
+      return isApp ? fetch(request, { cache: 'no-cache' }) : fetch(request);
     }));
     return;
   }

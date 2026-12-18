@@ -1336,3 +1336,7 @@ body.public-cafe-menu #customerChatDialog .connect-thread[data-follow-bottom="1"
  position:absolute;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));
  font:700 28px/1 system-ui;padding:4px;
 }
+
+.connect-photo-lightbox.connect-photo-fallback{z-index:2147483647}
+.connect-inline-photo .connect-photo-open{width:max-content;max-width:100%}
+.connect-inline-photo .connect-photo-open img{max-height:min(42dvh,420px);width:auto;object-fit:contain}

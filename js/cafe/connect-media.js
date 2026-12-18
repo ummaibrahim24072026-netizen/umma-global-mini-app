@@ -261,16 +261,27 @@
    else fail();
   };
   retry.onclick=()=>{refreshed=false;void open(true);};
-  close.onclick=()=>overlay.close();
-  overlay.addEventListener('close',()=>{
+  const cleanup=()=>{
    request++;image.removeAttribute('src');overlay.remove();
    if(trigger.isConnected)trigger.focus({preventScroll:true});
-  },{once:true});
+  };
+  close.onclick=()=>{
+   if(overlay.classList.contains('connect-photo-fallback')){
+    overlay.removeAttribute('open');cleanup();
+   }else overlay.close();
+  };
+  overlay.addEventListener('close',cleanup,{once:true});
   overlay.append(image,status,retry,close);
-  document.body.append(overlay);overlay.showModal();close.focus();
-  void open();
+  document.body.append(overlay);
+  try{overlay.showModal();}
+  catch{
+   // WebViews may reject a new modal; keep the inline image usable and show a fixed viewer.
+   const parent=trigger.closest('dialog[open]')||document.body;
+   parent.append(overlay);overlay.setAttribute('open','');overlay.classList.add('connect-photo-fallback');
+  }
+  close.focus();void open();
  }
- function inlinePhoto(label,load,errorText,{defer=false}={}){
+ function inlinePhoto(label,load,errorText,{defer=false,eager=false}={}){
   const wrapper=document.createElement('div');
   wrapper.className='connect-inline-attachment connect-inline-photo';
   const open=document.createElement('button');open.type='button';
@@ -280,7 +291,7 @@
   media.decoding='async';
   const status=document.createElement('small');status.setAttribute('role','status');
   open.append(media,caption);wrapper.append(open,status);
-  let url='',pending=null;
+  let url='',pending=null,previewRetried=false;
   async function prepare(fresh=false){
    if(pending)return pending;
    if(url&&!fresh)return url;
@@ -299,11 +310,21 @@
    })();
    return pending;
   }
-  media.onload=()=>{media.hidden=false;caption.hidden=true;status.textContent='';};
-  media.onerror=()=>{url='';media.hidden=true;caption.hidden=false;status.textContent=errorText;};
-  open.onclick=()=>photoViewer(label,errorText,prepare,open);
-  // On staff mobiles the first tap opens the viewer, without preloading.
-  if(!defer){
+  media.onload=()=>{media.hidden=false;caption.hidden=true;status.textContent='';previewRetried=false;};
+  media.onerror=()=>{
+   url='';media.hidden=true;caption.hidden=false;status.textContent=errorText;
+   if(!previewRetried&&wrapper.isConnected){
+    previewRetried=true;void prepare(true).catch(()=>{});
+   }
+  };
+  open.onclick=()=>{
+   // Start fetching before opening the viewer, so a modal error cannot prevent a preview.
+   void prepare().catch(()=>{});
+   photoViewer(label,errorText,prepare,open);
+  };
+  // Load recent staff photo previews immediately, including in installed mobile apps.
+  if(eager)queueMicrotask(()=>{if(wrapper.isConnected)void prepare().catch(()=>{});});
+  else if(!defer){
    if('IntersectionObserver'in window){
     const observer=new IntersectionObserver(entries=>{
      if(!entries.some(entry=>entry.isIntersecting))return;
@@ -314,8 +335,8 @@
   }
   return wrapper;
  }
- function inlineAttachment(kind,label,load,errorText,{defer=false}={}){
-  if(kind==='photo')return inlinePhoto(label,load,errorText,{defer});
+ function inlineAttachment(kind,label,load,errorText,{defer=false,eager=false}={}){
+  if(kind==='photo')return inlinePhoto(label,load,errorText,{defer,eager});
   if(kind==='voice')return voiceBubble(load,errorText);
   if(kind!=='video')return attachment(kind,label,load,errorText);
   const wrapper=document.createElement('div');
