@@ -606,7 +606,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   background: var(--umma-brand-primary);
   color: #fff;
 }
-</style><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/public-storefront.css?v=combo-photo-scale-1"><link rel="stylesheet" href="css/cafe-extras.css?v=combo-included-1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"><style id="umma-special-banner-v3">
+</style><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/public-storefront.css?v=collection-heading-1"><link rel="stylesheet" href="css/cafe-extras.css?v=combo-included-1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"><style id="umma-special-banner-v3">
 .public-cafe-menu #cafePage #cafeSections > .storefront-special-banner {
   grid-column: 1 / -1;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
@@ -868,7 +868,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   <h2 id="cafeFreshBatchTitle" data-i18n="Только что приготовили">Только что приготовили</h2>
   <div id="cafeFreshBatchCards" class="cafe-fresh-batch-cards"></div>
 </section>
-<section class="menu-sticky" aria-label="Категории меню" data-i18n-label="Категории меню"><div class="menu-tools"><div class="storefront-menu-heading"><button type="button" class="plain-btn" id="leaveCafeSection" aria-label="Вернуться в меню" data-i18n-label="Вернуться в меню" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><h1 id="menuHeading" tabindex="-1" data-i18n="Меню">Меню</h1></div><div class="menu-actions"><span id="voiceOrderHost"></span><button id="searchToggle" class="plain-btn menu-search-button" type="button" aria-expanded="false" aria-controls="searchPanel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.3 15.3 4.2 4.2"/></svg><span data-i18n="Поиск">Поиск</span></button></div></div>
+<section class="menu-sticky" aria-label="Категории меню" data-i18n-label="Категории меню"><div class="menu-tools"><div class="storefront-menu-heading"><button type="button" class="plain-btn" id="leaveCafeSection" aria-label="Вернуться в меню" data-i18n-label="Вернуться в меню" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m11 5-7 7 7 7M4 12h16"/></svg></button><h1 id="menuHeading" tabindex="-1" data-i18n="Меню">Меню</h1></div><div class="menu-actions"><span id="voiceOrderHost"></span><button id="searchToggle" class="plain-btn menu-search-button" type="button" aria-expanded="false" aria-controls="searchPanel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.3 15.3 4.2 4.2"/></svg><span data-i18n="Поиск">Поиск</span></button></div></div>
 <div id="searchPanel" class="menu-search-panel" role="search" hidden>
   <div class="menu-search-field">
     <input id="search" type="search" placeholder="Название или ингредиент" data-i18n-placeholder="Название или ингредиент" aria-label="Найти блюдо" data-i18n-label="Найти блюдо" autocomplete="off">
@@ -1523,9 +1523,8 @@ function renderCafeSections(){
  const host=$('cafeSections');
  const mealSections=['breakfast','lunch','dinner'];
  const visible=active.filter(([id])=>{
-  if(['family','custom','special'].includes(cafeSection))return false;
+  if(['combo','breakfast','family','custom','special'].includes(cafeSection))return false;
   if(id==='special')return !inCollection;
-  if(cafeSection==='combo')return id==='combo';
   if(inCollection&&mealSections.includes(cafeSection))return mealSections.includes(id);
   return id!=='family';
  });
