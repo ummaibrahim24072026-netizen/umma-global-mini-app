@@ -7,7 +7,7 @@
 <link rel="manifest" href="umma-menu.webmanifest"><link rel="icon" href="logo/assets/umma-logo.png">
 <link rel="apple-touch-icon" sizes="180x180" href="logo/assets/umma-apple-touch-icon.png">
 <script src="js/cafe/menu-install.js?v=2"></script>
-<script src="js/cafe/public-menu-i18n.js?v=checkout-steps-1"></script>
+<script src="js/cafe/public-menu-i18n.js?v=combo-portion-copy-1"></script>
 <link rel="stylesheet" href="css/voice-order.css?v=palette-1"><link rel="stylesheet" href="css/brand.css?v=palette-2"><link rel="stylesheet" href="css/cafe-cards.css?v=2">
 <style>
 :root{font-family:Inter,system-ui,-apple-system,sans-serif;--gold:#c4a356;--umma-surface:linear-gradient(155deg,#fff 40%,var(--umma-brand-pale));--umma-shadow-card:0 8px 28px #163d3e0b;--umma-action:var(--umma-brand-primary);color:var(--umma-brand-ink);background:var(--umma-brand-canvas)}
@@ -1428,6 +1428,8 @@ let inlineComboId;
 const configurable=window.ummaCafeCombo;
 const isCombo=p=>Boolean(p.comboConfiguration||p.comboComponents?.length);
 const easternFeastId='fcfba633-4e86-43ce-b6a4-1e885a809152';
+const ummaClassicId='cda90c06-54ac-4eaf-9fc3-833f85404d66';
+const showComboContents=p=>[ummaClassicId,easternFeastId].includes(p.productId||p.id);
 function comboPhoto(option){
  if(option.photoUrl)return safeImage({image_url:option.photoUrl});
  if(option.portions!==1 || option.hidePhoto)return '';
@@ -1981,7 +1983,7 @@ function showDish(p, focusSelector, replacedProductId=null, currentSelection=nul
     (custom?'':'<div class="dish-detail-facts"><strong'+(extraEgg?' id="eggServingPrice" aria-live="polite"':hasTopping?' id="breakfastServingPrice" aria-live="polite"':'')+'>'+dishPrice(p)+'</strong>'+
       (portion?'<span>'+esc(portion)+'</span>':'')+'</div>')+
     (copy?'<p class="dish-detail-description">'+esc(copy)+'</p>':'')+
-    (custom?((p.productId||p.id)===easternFeastId?'<div id="comboDishPreview" class="storefront-combo-preview"></div>':'')+
+    (custom?(showComboContents(p)?'<div id="comboDishPreview" class="storefront-combo-preview"></div>':'')+
       '<div id="comboConfigurator" class="storefront-combo-configurator"></div>':p.comboComponents?comboDetails(p):'')+
     (hasTopping?'<div id="breakfastConfigurator" class="storefront-combo-configurator breakfast-topping"></div>'+
       '<div class="dish-detail-order">'+stockSummary(p)+'<button class="dish-detail-submit" type="button" id="addBreakfastServing">'+
@@ -2224,19 +2226,37 @@ function renderFamilySets(){
 function comboSaving(p){
  return p.savingVnd>0?'<p class="storefront-combo-saving">'+esc(t('Выгода {amount}',{amount:money(p.savingVnd)}))+'</p>':'';
 }
+function comboMantiCaption(line){
+ const mantiName=name(line).replace(/\s*\([^()]*\)$/u,'');
+ return mantiName+' · '+t('{count} шт. по {weight} г',{
+  count:num(line.pieceCount),weight:num(line.amount/line.pieceCount)
+ });
+}
 function comboDisplayLines(p,lines){
- if((p.productId||p.id)!==easternFeastId)return lines;
+ const comboId=p.productId||p.id;
+ if(comboId===ummaClassicId){
+  return lines.map(line=>{
+   if(line.extra)return line;
+   if(line.id==='manti'&&line.pieceCount&&line.unit==='g')return {...line,caption:comboMantiCaption(line)};
+   if(line.id==='ayran-500')return {...line,caption:t('Классический айран')+' · '+num(line.amount)+' '+t('мл')};
+   return line;
+  });
+ }
+ if(comboId!==easternFeastId)return lines;
  const plov=lines.find(line=>line.id==='plov'&&!line.extra);
  const mantiOptions=p.comboConfiguration?.groups.find(group=>group.id==='manti')?.options||[];
  const manti=lines.find(line=>!line.extra&&mantiOptions.some(option=>option.id===line.id&&option.productId===line.productId));
- if(!plov||!manti?.pieceCount)return lines;
- const mantiName=name(manti).replace(/\s*\([^()]*\)$/u,'');
- const plate={
-  ...plov,
-  caption:name(plov)+' + '+mantiName+' · '+num(manti.pieceCount)+' '+t('шт.'),
-  photoUrl:'logo/assets/menu/eastern-feast-plov-two-manti.webp'
- };
- return lines.filter(line=>line!==manti).map(line=>line===plov?plate:line);
+ const combined=plov&&manti?.pieceCount&&manti.unit==='g';
+ return lines.filter(line=>!combined||line!==manti).map(line=>{
+  if(line===plov&&combined)return {
+   ...plov,caption:name(plov)+' + '+comboMantiCaption(manti),
+   photoUrl:'logo/assets/menu/eastern-feast-plov-two-manti.webp'
+  };
+  if(line.id==='fresh-salad'&&!line.extra)return {
+   ...line,caption:t('Салат Ачичук (нарезанные овощи)')+' · '+num(line.amount)+' '+t('г')
+  };
+  return line;
+ });
 }
 function comboContents(p){
  const lines=comboDisplayLines(p,p.comboComponents||[]).map(line=>{
@@ -2256,7 +2276,7 @@ function comboCard(p){
   (image?'<img class="storefront-combo-photo" src="'+esc(image)+'" alt="" loading="lazy" decoding="async">':'');
  const price='<div class="storefront-combo-price"><strong>'+dishPrice(p)+'</strong>'+comboSaving(p)+'</div>';
  if(p.comboConfiguration&&configurable){
-  const showContents=p.id===easternFeastId;
+  const showContents=showComboContents(p);
   const contents=showContents?'<h3>'+esc(title)+'</h3><div class="storefront-combo-preview">'+
     comboIncluded(p,configurable.restoreSelection(p.comboConfiguration,inlineComboSelections.get(p.id)))+'</div>':'';
   return header+contents+'<details class="storefront-combo-inline" name="storefront-combos" data-inline-combo="'+id+'"'+

@@ -402,6 +402,11 @@ const storefrontCopy={
 for(const [key,values] of Object.entries(storefrontCopy)){
  copy[key]={...copy[key],...Object.fromEntries(storefrontLocales.map((locale,index)=>[locale,values[index]]))};
 }
+Object.assign(copy,{
+ 'Салат Ачичук (нарезанные овощи)':{en:'Achichuk salad (chopped vegetables)',vi:'Salad Achichuk (rau củ cắt miếng)'},
+ '{count} шт. по {weight} г':{en:'{count} pcs, {weight} g each',vi:'{count} cái, {weight} g mỗi cái'},
+ 'Классический айран':{en:'Classic ayran',vi:'Ayran truyền thống'}
+});
 function t(key,params={}){return String(language==='ru'?key:copy[key]?.[language]||copy[key]?.en||key).replace(/\{(\w+)\}/g,(_,k)=>String(params[k]??''));}
 function field(p,key){const specific=p[key+'_'+language];if(specific)return specific;if(language==='ru')return p[key+'_ru']||p[key+'_en']||p[key+'_vi']||'';if(language==='en'||language==='vi')return p[key+'_'+language]||p[key+'_en']||p[key+'_ru']||'';const source=p[key+'_ru'];return copy[source]?.[language]||p[key+'_en']||source||'';}
 function staticText(){document.documentElement.setAttribute('translate','no');document.documentElement.classList.add('notranslate');document.documentElement.lang=language;document.documentElement.dir=language==='ar'?'rtl':'ltr';document.title=t('Меню кафе')+' · UMMA Cafe';document.querySelector('meta[name=description]')?.setAttribute('content',t('Наше меню')+' · HALAL UMMA · Nha Trang');for(const node of document.querySelectorAll('[data-i18n]'))node.textContent=t(node.dataset.i18n);for(const node of document.querySelectorAll('[data-i18n-placeholder]'))node.placeholder=t(node.dataset.i18nPlaceholder);for(const node of document.querySelectorAll('[data-i18n-label]'))node.setAttribute('aria-label',t(node.dataset.i18nLabel));for(const node of document.querySelectorAll('[data-i18n-alt]'))node.alt=t(node.dataset.i18nAlt);const select=document.getElementById('menuLanguage');if(select)select.value=language;}

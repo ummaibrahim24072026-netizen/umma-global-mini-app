@@ -4,7 +4,7 @@ import {JSDOM} from 'jsdom';
 
 const read = path => readFileSync(path,'utf8');
 const tick = () => new Promise(resolve=>setTimeout(resolve,30));
-const id = '33333333-3333-4333-8333-333333333333';
+const id = 'cda90c06-54ac-4eaf-9fc3-833f85404d66';
 const secondComboId = 'fcfba633-4e86-43ce-b6a4-1e885a809152';
 const dishId = '44444444-4444-4444-8444-444444444444';
 const drinkId = '55555555-5555-4555-8555-555555555555';
@@ -24,11 +24,12 @@ const combo = {id,sku:'UMMA-COMBO-'+id,name_ru:'COMBO №1',name_en:'COMBO №1'
  comboConfiguration:{mode:'fixed',basePriceVnd:80000,recommendations:[dishId],
   fixed:[
    {...option('plov',dishId,'Плов',150,'g',45000),hidePhoto:true},
+   {...option('manti',beefMantiId,'Манты с говядиной',200,'g',0),pieceCount:2},
    option('base-sauce',sauceId,'Соус',1,'pcs',0),
    option('base-kulcha',breadId,'Кульча',100,'g',15000)
   ],
-  groups:[{id:'drink',kind:'drink',defaultId:'regular',options:[
-   option('regular',drinkId,'Айран',300,'ml',30000),option('large',thirdId,'Айран',500,'ml',40000,10000),
+  groups:[{id:'drink',kind:'drink',defaultId:'ayran-500',options:[
+   option('ayran-500',drinkId,'Айран турецкий классический',500,'ml',30000),option('large',thirdId,'Айран с зеленью',500,'ml',40000,10000),
    option('sold-out','77777777-7777-4777-8777-777777777777','Компот',500,'ml',40000,10000,0),
   ]}],
   extras:[
@@ -43,7 +44,7 @@ const secondCombo = {...combo,id:secondComboId,sku:'UMMA-COMBO-'+secondComboId,
  comboConfiguration:{...combo.comboConfiguration,
   fixed:[
    {...option('plov',dishId,'Плов с ягнёнком (150 г риса и 25 г мяса)',175,'g',60000),photoUrl:'assets/old-plov-and-salad.webp'},
-   {...option('salad',breadId,'Салат Ачичук',200,'g',50000),photoUrl:'assets/salad.webp'},
+   {...option('fresh-salad',breadId,'Салат Ачичук (тонко нарезанные свежие овощи)',200,'g',50000),photoUrl:'assets/salad.webp'},
   ],
   groups:[
    {id:'samsa',kind:'filling',defaultId:'beef',options:[
@@ -53,7 +54,7 @@ const secondCombo = {...combo,id:secondComboId,sku:'UMMA-COMBO-'+secondComboId,
     {...option('beef',beefMantiId,'Манты с говядиной (на пару, по 100 г)',200,'g',80000),pieceCount:2,photoUrl:'assets/separate-beef-manti.webp'},
     {...option('pumpkin',pumpkinMantiId,'Манты с тыквой (на пару, по 100 г)',200,'g',80000),pieceCount:2,photoUrl:'assets/separate-pumpkin-manti.webp'},
    ]},
-   {...combo.comboConfiguration.groups[0],options:[
+   {...combo.comboConfiguration.groups[0],defaultId:'regular',options:[
     {...option('regular',drinkId,'Чёрный чай с лимоном',900,'ml',50000),photoUrl:'assets/black-tea.webp'},
     {...option('large',thirdId,'Зелёный чай',900,'ml',50000),photoUrl:'assets/green-tea.webp'}
    ]}
@@ -104,13 +105,16 @@ try {
  const inline='[data-card="'+id+'"]';
  const button=inline+' [data-combo-submit]';
  assert.equal(card.querySelector('details').open,true);
- assert.equal(card.querySelectorAll('.storefront-combo-contents li').length,3);
+ assert.equal(card.querySelectorAll('.storefront-combo-contents li').length,5);
+ const classicPreview=card.querySelector('.storefront-combo-preview');
+ assert.match(classicPreview.textContent,/Классический айран · 500 мл/);
+ assert.match(classicPreview.textContent,/Манты с говядиной · 2 шт\. по 100 г/);
  assert.match(card.querySelector('.storefront-combo-saving').textContent,/Выгода 10\s*000/);
  assert.doesNotMatch(card.textContent,/90\s*000|%|По отдельности/);
  assert.equal(card.querySelector('s'),null);
  assert.ok(card.querySelector('.storefront-combo-photo').src.endsWith('/assets/combo.webp'));
- assert.equal(card.querySelector('.storefront-combo-included img'),null);
- assert.equal(card.querySelector('[data-combo-choice="drink"]:checked').value,'regular');
+ assert.equal(card.querySelector('.storefront-combo-included li:first-child img'),null);
+ assert.equal(card.querySelector('[data-combo-choice="drink"]:checked').value,'ayran-500');
  assert.equal(card.querySelector('[data-combo-choice="drink"][value="sold-out"]').disabled,true);
  assert.ok(card.querySelector('[data-combo-choice="drink"][value="large"]').closest('label').querySelector('img').src.endsWith('/assets/large.webp'));
  assert.equal(card.querySelector('[data-combo-extra="different-dish"]'),null);
@@ -134,8 +138,8 @@ try {
  const preview=second.closest('article').querySelector('.storefront-combo-preview');
  assert.equal(second.open,false);
  assert.deepEqual([...preview.querySelectorAll('li')].map(row=>row.textContent),[
-  'Плов с ягнёнком (150 г риса и 25 г мяса) + Манты с говядиной · 2 шт.',
-  'Салат Ачичук · 200 г','Самса с говядиной · 120 г','Чёрный чай с лимоном · 900 мл'
+  'Плов с ягнёнком (150 г риса и 25 г мяса) + Манты с говядиной · 2 шт. по 100 г',
+  'Салат Ачичук (нарезанные овощи) · 200 г','Самса с говядиной · 120 г','Чёрный чай с лимоном · 900 мл'
  ]);
  assert.equal(preview.querySelectorAll('img').length,4);
  assert.ok(preview.querySelector('li:first-child img').src.endsWith('/eastern-feast-plov-two-manti.webp'));
@@ -145,7 +149,7 @@ try {
  assert.equal(card.querySelector('details').open,false);
  assert.equal(second.querySelector('[data-combo-choice="manti"]').closest('label').querySelector('img'),null);
  click('[data-inline-combo="'+secondComboId+'"] [data-combo-choice="manti"][value="pumpkin"]');
- assert.match(preview.querySelector('li:first-child').textContent,/Манты с тыквой · 2 шт\./);
+ assert.match(preview.querySelector('li:first-child').textContent,/Манты с тыквой · 2 шт\. по 100 г/);
  assert.equal(preview.querySelectorAll('li').length,4);
  const quote=window.ummaCafeCombo.quote(secondCombo.comboConfiguration,{choices:{samsa:'beef',manti:'pumpkin',drink:'regular'},extras:{}});
  assert.ok(quote.comboComponents.some(line=>line.id==='plov'&&line.amount===175));
@@ -154,7 +158,7 @@ try {
  assert.match(preview.textContent,/Зелёный чай · 900 мл/);
  assert.ok(preview.querySelector('li:last-child img').src.endsWith('/assets/green-tea.webp'));
  assert.equal(second.querySelector('.storefront-combo-included'),null);
- assert.equal(card.querySelector('[data-combo-choice="drink"]:checked').value,'regular');
+ assert.equal(card.querySelector('[data-combo-choice="drink"]:checked').value,'ayran-500');
  card.querySelector('details').open=true;
  await tick();
  assert.equal(second.open,false);
@@ -166,6 +170,9 @@ try {
  assert.equal(d.querySelector('#checkout').dataset.stage,'checkout');
  click('#closeCart');
  click(inline+' [data-combo-choice="drink"][value="large"]');
+ const updatedClassicPreview=d.querySelector(inline+' .storefront-combo-preview');
+ assert.match(updatedClassicPreview.textContent,/Айран с зеленью · 500 мл/);
+ assert.doesNotMatch(updatedClassicPreview.textContent,/Классический айран/);
  const extra=d.querySelector('[data-combo-extra="sauce"]');
  const stepper=extra.closest('.storefront-combo-stepper');
  for(let quantity=0;quantity<3;quantity++)stepper.querySelector('[data-combo-step="1"]').click();
@@ -187,7 +194,7 @@ try {
  assert.match(d.querySelector('#cartItems').textContent,/500 мл/);
  assert.match(d.querySelector('#cartItems').textContent,/Соус/);
  click('#cartItems .cart-row:first-child [data-dish]');
- assert.equal(d.querySelector('#comboConfigurator [data-combo-choice="drink"]:checked').value,'regular');
+ assert.equal(d.querySelector('#comboConfigurator [data-combo-choice="drink"]:checked').value,'ayran-500');
  assert.equal(d.querySelector('#comboConfigurator [data-combo-extra="different-dish"]'),null);
  click('#comboConfigurator [data-combo-submit]');
  assert.equal(d.querySelectorAll('#cartItems .cart-row').length,2);
