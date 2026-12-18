@@ -4,7 +4,7 @@
 const $=id=>document.getElementById(id),I=window.ummaMenuI18n,t=I.t;
 const query=new URLSearchParams(location.search), fragment=new URLSearchParams(location.hash.slice(1));
 const token=fragment.get('token')||query.get('token')||'';
-const grabKey=fragment.get('grab')||'';
+const grabKey=fragment.get('grab')||query.get('grab')||'';
 const grabTracking=Boolean(grabKey);
 let requestKey=fragment.get('requestKey')||query.get('requestKey')||'';
 let orderId=fragment.get('orderId')||query.get('orderId')||'';
@@ -29,9 +29,9 @@ if(!grabTracking&&(!requestKey||!orderId)){
  }catch(error){console.warn('Receipt recovery unavailable',error);}
 }
 // Keep credentials out of future document requests while preserving reload and old links.
-if(query.has('token')||query.has('requestKey')||query.has('orderId')){
+if(['token','requestKey','orderId','grab'].some(name=>query.has(name))){
  const url=new URL(location.href);
- for(const name of ['token','requestKey','orderId']){
+ for(const name of ['token','requestKey','orderId','grab']){
   if(!fragment.has(name)&&query.has(name))fragment.set(name,query.get(name));
   url.searchParams.delete(name);
  }
@@ -43,6 +43,27 @@ let liveSocket=null,liveChannel='',liveRetry=null,liveSequence=0,liveHeartbeat=n
 let map=null,marker=null,destinationMarker=null,trail=null,lastFix=null,timer=null,controller=null,previous='',data=null,stopped=false,active=false,statusKey='',connectionKey='';
 let disconnected=false,refreshQueued=false;
 let removeBasemap=null;
+// Never use history.back() here: a provider iframe can add its own history entries.
+// Use only known UMMA destinations; the return URL must never contain a tracking key.
+const staffReturn=query.get('from')==='staff';
+function orderReturnUrl(number){
+ const url=new URL(staffReturn?'staff.html':'menu/',document.baseURI);
+ if(!staffReturn){
+  const value=String(number??'');
+  url.hash=/^\d{1,15}$/.test(value)?'orders='+value:'orders';
+ }
+ return url.href;
+}
+function closeTracking(){
+ stopped=true;clearTimeout(timer);controller?.abort();stopRealtime();
+ // A staff tracking link normally opens a separate tab; leave the original staff screen intact.
+ if(staffReturn)window.close();
+ location.replace(orderReturnUrl(data?.number));
+}
+$('back').href=orderReturnUrl();
+$('back').addEventListener('click',event=>{
+ event.preventDefault();closeTracking();
+});
 const terminal=['delivered','completed','cancelled','returned'];
 const names={pending:'Заказ отправлен',confirmed:'Заказ принят',preparing:'Готовится',ready:'Заказ готов',waiting_courier:'Ищем курьера',courier_assigned:'Курьер назначен',picked_up:'Курьер в пути',delivered:'Заказ доставлен',completed:'Заказ доставлен',cancelled:'Заказ отменён'};
 function isTerminal(d){return terminal.includes(d.state)||terminal.includes(d.orderStatus);}
@@ -363,7 +384,10 @@ function labels(){
  const notice=[disconnected&&t('Нет связи'),connectionKey].filter(Boolean).join(' · ');
  $('connection').textContent=notice;
  $('connection').hidden=!notice;
- $('back').setAttribute('aria-label',t('Вернуться к меню'));
+ const backLabel=({ru:'К заказу',vi:'Về đơn hàng'}[I.locale().toLowerCase().slice(0,2)]||'Back to order');
+ $('back').setAttribute('aria-label',backLabel);
+ $('back').title=backLabel;
+ $('back').href=orderReturnUrl(number);
 }
 window.addEventListener('umma-menu:languagechange',labels);
 async function poll(){
@@ -384,10 +408,8 @@ async function poll(){
   const next=await response.json();
   if(stopped)return;
   if([403,404].includes(response.status)&&['TRACKING_CREDENTIAL_INVALID','TRACKING_UNAVAILABLE'].includes(next.code)){
-   stopped=true;data=null;disconnected=false;stopRealtime();hideMap();
-   statusKey='Доступ к отслеживанию не подтверждён';
-   connectionKey=t('Откройте доставку через «Мои заказы» на устройстве оформления.');
-   labels();return;
+   // Do not show a dead tracking screen when the authorization has expired.
+   closeTracking();return;
   }
   if(!response.ok||!next.ok)throw Error('Tracking API unavailable');
   disconnected=false;statusKey='';connectionKey='';
@@ -433,9 +455,9 @@ document.addEventListener('visibilitychange',()=>{
 });
 window.addEventListener('pagehide',()=>{stopped=true;clearTimeout(timer);controller?.abort();stopRealtime();hideMap();});
 window.addEventListener('pageshow',event=>{if(event.persisted){stopped=false;void poll();}});
-if(hex.test(grabKey)||hex.test(token)||(uuid.test(orderId)&&uuid.test(requestKey))){
+if(grabTracking?hex.test(grabKey):hex.test(token)||(uuid.test(orderId)&&uuid.test(requestKey))){
  statusKey='Подключаем карту доставки…';labels();void poll();
 }else{
- stopped=true;statusKey='Ссылка отслеживания недействительна или истекла.';labels();
+ closeTracking();
 }
 })();

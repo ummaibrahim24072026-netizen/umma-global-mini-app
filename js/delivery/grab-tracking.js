@@ -60,6 +60,25 @@
   const list=panel.querySelector('ol');
   const waiting=panel.querySelector('[data-photo-status]');
   panel.hidden=!events.length&&!data?.checkingPhotos;
+  const toggle=document.getElementById('grabTimelineToggle');
+  const hasMap=Boolean(embed)||document.getElementById('map')?.hidden===false;
+  if(toggle){
+   const syncToggle=()=>{
+    if(!hasMap||panel.hidden)page.classList.remove('tracking--history');
+    const history=page.classList.contains('tracking--history');
+    toggle.hidden=!hasMap||panel.hidden;
+    toggle.setAttribute('aria-pressed',String(history));
+    toggle.textContent=history?localize(['Карта','Map','Bản đồ'],locale):
+     localize(['Этапы доставки','Delivery history','Lịch sử giao hàng'],locale);
+   };
+   toggle.onclick=()=>{
+    page.classList.toggle('tracking--history');
+    page.querySelector('.tracking-content').scrollTop=0;
+    syncToggle();
+    if(window.L)window.dispatchEvent(new Event('resize'));
+   };
+   syncToggle();
+  }
   panel.querySelector('h2').textContent=localize(['Этапы доставки','Delivery history','Lịch sử giao hàng'],locale);
   waiting.hidden=!data?.checkingPhotos||events.some(event=>event.stage==='delivered'&&event.images?.length);
   waiting.textContent=localize(['Проверяем, добавил ли курьер фотографии.','Checking for courier photos.','Đang kiểm tra ảnh giao hàng.'],locale);
@@ -161,7 +180,7 @@
  }
  function trackingLink(view){
   if(typeof view?.shareKey!=='string'||!/^[a-f0-9]{64}$/.test(view.shareKey))return carrierLink(view?.trackingUrl);
-  const url=new URL('delivery-tracking.html',document.baseURI);
+  const url=new URL('delivery-tracking.html?v=fullscreen-2',document.baseURI);
   url.hash=new URLSearchParams({grab:view.shareKey}).toString();
   return url.href;
  }
@@ -173,7 +192,14 @@
   const address=trackingLink(view);
   const escape=value=>String(value).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
   const id=typeof view.trackingId==='string'&&/^ALG-[A-Z0-9-]+$/i.test(view.trackingId)?' · '+view.trackingId:'';
-  const link=address?'<a class="kitchen-action" href="'+escape(address)+'" target="_blank" rel="noopener noreferrer">'+trackLabel('ru')+'</a>':'';
+  let staffAddress=address;
+  if(address){
+   const url=new URL(address,document.baseURI);
+   if(url.origin===location.origin&&url.pathname.endsWith('/delivery-tracking.html')){
+    url.searchParams.set('from','staff');staffAddress=url.href;
+   }
+  }
+  const link=staffAddress?'<a class="kitchen-action" href="'+escape(staffAddress)+'" target="_blank" rel="noopener noreferrer">'+trackLabel('ru')+'</a>':'';
   const copy=address?'<button type="button" class="kitchen-action" data-grab-copy="'+escape(address)+'">Скопировать ссылку клиенту</button>':'';
   const manage=['booked','assigned','arrived','picked_up','review','returning'].includes(view.stage)?
    '<a class="kitchen-action" href="https://business.allingo.vn" target="_blank" rel="noopener noreferrer">Открыть Allingo</a>':'';
