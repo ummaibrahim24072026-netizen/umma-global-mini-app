@@ -9,6 +9,72 @@ let guestProofState=null;
 const receiptConfirmations=new Set();
 const proofFormats={pdf:'application/pdf',jpeg:'image/jpeg',jpg:'image/jpeg',png:'image/png',webp:'image/webp'};
 const proofHint='Чек в PDF, JPG, PNG или WEBP · до 5 МБ';
+const proofResumeKey='umma-menu-proof-resume-v1';
+const proofMaxBytes=5*1024*1024;
+function rememberProofOrder(id){
+ try{localStorage.setItem(proofResumeKey,JSON.stringify({id,at:Date.now()}));}catch{}
+}
+function forgetProofOrder(id){
+ try{if(JSON.parse(localStorage.getItem(proofResumeKey)||'null')?.id===id)localStorage.removeItem(proofResumeKey);}catch{}
+}
+// Read only a bounded header to choose resize dimensions before decoding.
+async function proofImageSize(file,mime){
+ const view=new DataView(await file.slice(0,256*1024).arrayBuffer());
+ const n=view.byteLength;
+ if(mime==='image/png'&&n>=24&&view.getUint32(0)===0x89504e47)return [view.getUint32(16),view.getUint32(20)];
+ if(mime==='image/jpeg'&&n>=4&&view.getUint16(0)===0xffd8){
+  for(let i=2;i+4<n;){
+   if(view.getUint8(i++)!==255)break;
+   while(i<n&&view.getUint8(i)===255)i++;
+   if(i>=n)break;
+   const m=view.getUint8(i++);
+   if(m===0xda||m===0xd9)break;
+   if(m===1||(m>=0xd0&&m<=0xd7))continue;
+   if(i+2>n)break;
+   const len=view.getUint16(i);
+   if(len<2||i+len>n)break;
+   if([0xc0,0xc1,0xc2,0xc3,0xc5,0xc6,0xc7,0xc9,0xca,0xcb,0xcd,0xce,0xcf].includes(m)&&len>=7)return [view.getUint16(i+5),view.getUint16(i+3)];
+   i+=len;
+  }
+ }
+ if(mime==='image/webp'&&n>=30&&view.getUint32(0)===0x52494646&&view.getUint32(8)===0x57454250){
+  const tag=view.getUint32(12);
+  if(tag===0x56503858)return [1+view.getUint8(24)+256*view.getUint8(25)+65536*view.getUint8(26),1+view.getUint8(27)+256*view.getUint8(28)+65536*view.getUint8(29)];
+  if(tag===0x5650384c&&view.getUint8(20)===0x2f){const bits=view.getUint32(21,true);return [1+(bits&16383),1+((bits>>>14)&16383)];}
+  if(tag===0x56503820&&view.getUint8(23)===0x9d&&view.getUint8(24)===1&&view.getUint8(25)===0x2a)return [view.getUint16(26,true)&16383,view.getUint16(28,true)&16383];
+ }
+ return null;
+}
+async function prepareProof(file,mimeType){
+ if(mimeType==='application/pdf')return {file,mimeType};
+ // Small ordinary screenshots do not need to be re-encoded; PDFs are never converted.
+ if(typeof file.slice!=='function'||typeof file.slice(0,1).arrayBuffer!=='function'){
+  if(file.size<=512*1024)return {file,mimeType};
+  throw Error('Image resize unavailable');
+ }
+ const size=await proofImageSize(file,mimeType);
+ if(!size){if(file.size<=512*1024)return {file,mimeType};throw Error('Unsupported image header');}
+ const [width,height]=size;
+ if(!width||!height||width*height>50000000)throw Error('Image too large');
+ if(file.size<=512*1024&&Math.max(width,height)<=2000)return {file,mimeType};
+ if(typeof createImageBitmap!=='function')throw Error('Image resize unavailable');
+ const ratio=Math.min(1,2000/Math.max(width,height));
+ let bitmap,canvas;
+ try{
+  // Use one resize dimension to preserve the aspect ratio, including EXIF orientation.
+  const resizeWidth=Math.max(1,Math.round(width*ratio));
+  bitmap=await createImageBitmap(file,{resizeWidth,resizeQuality:'high',imageOrientation:'from-image'});
+  const scale=Math.min(1,2000/Math.max(bitmap.width,bitmap.height));
+  canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+  const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw Error('Canvas unavailable');
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+  bitmap.close();bitmap=null;
+  const blob=await new Promise((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(Error('Image encoding failed')),'image/jpeg',0.9));
+  if(blob.size>proofMaxBytes)throw Error('Image too large');
+  return {file:blob,mimeType:'image/jpeg'};
+ }finally{bitmap?.close();if(canvas){canvas.width=0;canvas.height=0;}}
+}
 function renderGuestProof(required,value,{API,t}){
  const section=$('guestTransferProof'), receipt=$('success');
  section.hidden=!(required&&value.requestKey);
@@ -36,38 +102,43 @@ function renderGuestProof(required,value,{API,t}){
  if(guestProofState?.id!==value.id){
   const state=guestProofState={id:value.id,sent:false,sending:false,message:proofHint};
   void request('guestMine').then(result=>{
-   if(result.proofs.length){state.sent=true;refresh(state);}
+   if(result.proofs.length){state.sent=true;forgetProofOrder(value.id);refresh(state);}
   }).catch(()=>{});
  }
  const state=guestProofState;
  refresh(state);
- button.onclick=()=>input.click();
+ button.onclick=()=>{rememberProofOrder(value.id);input.click();};
+ input.oncancel=()=>forgetProofOrder(value.id);
  input.onchange=async()=>{
   const file=input.files?.[0];
   input.value='';
   if(!file||state.sending||state.sent)return;
   const mimeType=file.type||proofFormats[file.name.split('.').at(-1)?.toLowerCase()];
-  if(!Object.values(proofFormats).includes(mimeType)||file.size>5242880||!file.size){
+  const maxBytes=mimeType==='application/pdf'?proofMaxBytes:20*1024*1024;
+  if(!Object.values(proofFormats).includes(mimeType)||file.size>maxBytes||!file.size){
    state.message=proofHint;
    refresh(state);
    return;
   }
+  rememberProofOrder(value.id);
   state.sending=true;
   refresh(state);
   try{
+   const prepared=await prepareProof(file,mimeType);
    const base64=await new Promise((resolve,reject)=>{
     const reader=new FileReader();
     reader.onload=()=>resolve(String(reader.result).split(',')[1]);
     reader.onerror=()=>reject(reader.error);
     reader.onabort=()=>reject(Error('File reading cancelled'));
-    reader.readAsDataURL(file);
+    reader.readAsDataURL(prepared.file);
    });
-   await request('guestSubmit',{mimeType,base64});
+   await request('guestSubmit',{mimeType:prepared.mimeType,base64});
    state.sent=true;
   }catch{
    try{state.sent=(await request('guestMine')).proofs.length>0;}catch{}
    state.message='Не удалось отправить чек. Попробуйте ещё раз.';
   }finally{
+   if(state.sent)forgetProofOrder(value.id);
    state.sending=false;
    refresh(state);
   }
