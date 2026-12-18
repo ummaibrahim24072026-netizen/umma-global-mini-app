@@ -7,7 +7,7 @@
 <link rel="manifest" href="umma-menu.webmanifest"><link rel="icon" href="logo/assets/umma-logo.png">
 <link rel="apple-touch-icon" sizes="180x180" href="logo/assets/umma-apple-touch-icon.png">
 <script src="js/cafe/menu-install.js?v=2"></script>
-<script src="js/cafe/public-menu-i18n.js?v=payment-labels-2"></script>
+<script src="js/cafe/public-menu-i18n.js?v=checkout-steps-1"></script>
 <link rel="stylesheet" href="css/voice-order.css?v=palette-1"><link rel="stylesheet" href="css/brand.css?v=palette-2"><link rel="stylesheet" href="css/cafe-cards.css?v=2">
 <style>
 :root{font-family:Inter,system-ui,-apple-system,sans-serif;--gold:#c4a356;--umma-surface:linear-gradient(155deg,#fff 40%,var(--umma-brand-pale));--umma-shadow-card:0 8px 28px #163d3e0b;--umma-action:var(--umma-brand-primary);color:var(--umma-brand-ink);background:var(--umma-brand-canvas)}
@@ -315,6 +315,29 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 #checkout .checkout-pay-footer #submit { margin: 0; min-height: 48px; border-radius: 999px; }
 #checkout[data-stage="checkout"] #result { flex: none; max-height: 20dvh; overflow: auto; margin: 4px 16px; }
 
+/* Sequential checkout: receiving and payment are separate required steps. */
+.checkout-progress { display:flex; gap:10px; padding:0; margin:0 0 18px; list-style:none; }
+.checkout-progress li { flex:1; display:flex; flex-direction:column; gap:7px; font-size:12px; font-weight:650; color:#587c7d; }
+.checkout-progress li::before { content:""; height:4px; border-radius:4px; background:#deeceb; }
+.checkout-progress li[aria-current="step"] { color:#007b83; font-weight:800; }
+.checkout-progress li[aria-current="step"]::before { background:#00b8c8; }
+.checkout-progress li[data-complete]::before { background:#d1ac58; }
+#checkout[data-stage="checkout"] .order-mode-options { display:grid; grid-template-columns:1fr; gap:9px; border:0; background:transparent; }
+#checkout[data-stage="checkout"] .order-mode-options label { display:block; border:1px solid #b5d4d0; background:#fff; border-radius:17px; }
+#checkout[data-stage="checkout"] .order-mode-options label span { display:flex; justify-content:space-between; padding:12px 15px; font-size:16px; min-height:52px; text-align:start; border-radius:16px; }
+#checkout[data-stage="checkout"] .order-mode-options label span::after { content:""; width:20px; height:20px; box-sizing:border-box; flex:none; border:1.5px solid #a6c8c6; border-radius:50%; background:white; }
+#checkout[data-stage="checkout"] .order-mode-options label:has(:checked) { border-color:#00b8c8; }
+#checkout[data-stage="checkout"] .order-mode-options label:has(:checked) span { background:#e2f7f7; color:#006d74; }
+#checkout[data-stage="checkout"] .order-mode-options label:has(:checked) span::after { background:#00b8c8; border:5px solid white; box-shadow:0 0 0 1.5px #00b8c8; }
+#checkout[data-stage="checkout"] #checkoutNext { margin:0; width:100%; min-height:48px; border-radius:999px; background:#00b8c8; color:white; font-weight:750; }
+#checkout[data-stage="checkout"] :is(#checkoutNext,#submit):disabled { opacity:.58; cursor:not-allowed; }
+#checkout[data-stage="checkout"] #checkoutModeSummary { display:grid; gap:4px; padding:10px 13px; border:1px solid #c8deda; border-radius:13px; background:white; margin-bottom:12px; text-align:start; }
+#checkoutModeSummary small { font-size:12px; color:#527575; overflow-wrap:anywhere; }
+#checkout[data-stage="checkout"] .payment-choice label:has(:checked) { border-color:#00b8c8; background:#e2f7f7; }
+#checkout[data-stage="checkout"] .payment-choice input { accent-color:#00b8c8; }
+#checkout[data-stage="checkout"] :is(.order-mode-picker,.payment-choice) legend { font-size:17px; margin-bottom:10px; }
+#checkout[data-stage="checkout"] #checkoutPaymentNotice { font-size:13px; }
+#checkout[data-stage="checkout"] #checkoutNext:focus-visible { outline:2px solid #cda651; outline-offset:2px; }
 /* Compact receipt for an active bank transfer by number. */
 #checkout[data-stage="receipt"]:has(#success:not([hidden]) #numberTransfer:not([hidden])) {
   width: min(calc(100% - 20px), 456px);
@@ -1053,30 +1076,39 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 <form id="form">
 <div class="checkout-form-scroll">
 <fieldset id="customerFields">
+  <ol id="checkoutProgress" class="checkout-progress" hidden>
+    <li id="checkoutProgressReceiving" aria-current="step"><span>1. <span data-i18n="Получение">Получение</span></span></li>
+    <li id="checkoutProgressPayment"><span>2. <span data-i18n="Оплата">Оплата</span></span></li>
+  </ol>
+  <div id="checkoutReceiving">
   <fieldset class="order-mode-picker" data-special-ordinary>
     <legend data-i18n="Как получить заказ?">Как получить заказ?</legend>
-    <select id="orderType" hidden><option value="pickup" data-i18n="С собой">С собой</option><option value="dine_in" data-i18n="В кафе">В кафе</option><option value="delivery" data-i18n="Доставка">Доставка</option></select>
+    <select id="orderType" hidden><option value="" selected hidden></option><option value="pickup" data-i18n="С собой">С собой</option><option value="dine_in" data-i18n="В кафе">В кафе</option><option value="delivery" data-i18n="Доставка">Доставка</option></select>
     <div class="order-mode-options">
-      <label><input class="sr-only" type="radio" name="checkoutOrderMode" value="pickup" checked><span data-i18n="С собой">С собой</span></label>
+      <label><input class="sr-only" type="radio" name="checkoutOrderMode" value="pickup"><span data-i18n="С собой">С собой</span></label>
       <label><input class="sr-only" type="radio" name="checkoutOrderMode" value="dine_in"><span data-i18n="В кафе">В кафе</span></label>
       <label><input class="sr-only" type="radio" name="checkoutOrderMode" value="delivery"><span data-i18n="Доставка">Доставка</span></label>
     </div>
   </fieldset>
-  <div class="checkout-note" id="pickupInfo">
+  <div class="checkout-note" id="pickupInfo" hidden>
     <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 10c0 5-7 10-7 10s-7-5-7-10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.2"/></svg>
     <span id="pickupAddress">HALAL UMMA</span>
-  </div><section id="deliveryFields" hidden><p id="deliveryPointState" class="guest-hint" role="status" data-i18n="Выберите точку доставки на карте.">Выберите точку доставки на карте.</p><div class="delivery-map-actions"><button type="button" id="deliveryLocate" class="plain-btn" data-i18n="Моё местоположение">Моё местоположение</button><button type="button" id="deliveryMapOpen" hidden class="plain-btn" data-i18n="Указать на карте">Указать на карте</button></div><div id="deliveryMap" hidden></div><label class="field"><span data-i18n="Адрес доставки">Адрес доставки</span><input id="deliveryAddress" autocomplete="street-address" minlength="8" maxlength="250"></label><label class="field"><span data-i18n="Телефон для доставки">Телефон для доставки</span><input id="deliveryPhone" type="tel" autocomplete="tel" maxlength="32" disabled></label></section><fieldset class="payment-choice"><legend data-i18n="Способ оплаты">Способ оплаты</legend>
+  </div><section id="deliveryFields" hidden><p id="deliveryPointState" class="guest-hint" role="status" data-i18n="Выберите точку доставки на карте.">Выберите точку доставки на карте.</p><div class="delivery-map-actions"><button type="button" id="deliveryLocate" class="plain-btn" data-i18n="Моё местоположение">Моё местоположение</button><button type="button" id="deliveryMapOpen" hidden class="plain-btn" data-i18n="Указать на карте">Указать на карте</button></div><div id="deliveryMap" hidden></div><label class="field"><span data-i18n="Адрес доставки">Адрес доставки</span><input id="deliveryAddress" autocomplete="street-address" minlength="8" maxlength="250"></label><label class="field"><span data-i18n="Телефон для доставки">Телефон для доставки</span><input id="deliveryPhone" type="tel" autocomplete="tel" maxlength="32" disabled></label></section>
+  </div>
+  <div id="checkoutPayment">
+    <div id="checkoutModeSummary" hidden><strong id="checkoutModeSummaryName"></strong><small id="checkoutModeSummaryAddress"></small></div>
+    <fieldset class="payment-choice"><legend data-i18n="Способ оплаты">Способ оплаты</legend>
 <div class="checkout-payment-options" data-special-ordinary>
-<label id="cashPaymentChoice"><input type="radio" name="paymentMethod" value="cash" checked><span data-i18n="Наличные">Наличные</span></label>
+<label id="cashPaymentChoice"><input type="radio" name="paymentMethod" value="cash"><span data-i18n="Наличные">Наличные</span></label>
 <label><input type="radio" name="paymentMethod" value="usd"><span data-i18n="Наличные USD">Наличные USD</span></label>
 <label><input type="radio" name="paymentMethod" value="eur"><span data-i18n="Наличные EUR">Наличные EUR</span></label>
 <label><input type="radio" name="paymentMethod" value="qr"><span data-i18n="QR-код">QR-код</span></label>
 <label><input type="radio" name="paymentMethod" value="kaspi" disabled><span data-i18n="Перевод на Kaspi">Перевод на Kaspi</span></label>
 <label><input type="radio" name="paymentMethod" value="sber" disabled><span data-i18n="Перевод на Сбербанк">Перевод на Сбербанк</span></label>
 <label><input type="radio" name="paymentMethod" value="usdt" disabled><span data-i18n="USDT">USDT</span></label>
-</div><p id="checkoutPaymentNotice" class="guest-hint" role="status" hidden></p></fieldset>
+</div></fieldset></div><p id="checkoutPaymentNotice" class="guest-hint" role="status" hidden></p>
 <label class="field" hidden><span data-i18n="Где получить заказ?">Где получить заказ?</span><select id="tableNumber" aria-label="Где получить заказ?" data-i18n-label="Где получить заказ?"><option value="" data-i18n="У стойки выдачи">У стойки выдачи</option></select></label>
-</fieldset></div><div class="checkout-pay-footer"><button type="button" id="backToCart" class="plain-btn" data-i18n="Вернуться в корзину">Вернуться в корзину</button><div class="receipt-lines" id="checkoutAmounts" aria-live="polite"><div id="checkoutSubtotalRow" hidden><span data-i18n="Стоимость блюд">Стоимость блюд</span><strong id="checkoutSubtotal"></strong></div><div id="checkoutDeliveryRow" hidden><span data-i18n="Стоимость доставки">Стоимость доставки</span><strong id="checkoutDeliveryFee"></strong></div><div><span data-i18n="Итого">Итого</span><strong id="checkoutTotal"></strong></div><div id="checkoutFxRow" hidden><span data-i18n="К оплате">К оплате</span><strong id="checkoutFxAmount" dir="ltr"></strong></div></div><button class="primary" id="submit" type="submit" data-i18n="Перейти к оплате">Перейти к оплате</button></div></form></section></div>
+</fieldset></div><div class="checkout-pay-footer"><button type="button" id="backToCart" class="plain-btn" data-i18n="Вернуться в корзину">Вернуться в корзину</button><div class="receipt-lines" id="checkoutAmounts" aria-live="polite"><div id="checkoutSubtotalRow" hidden><span data-i18n="Стоимость блюд">Стоимость блюд</span><strong id="checkoutSubtotal"></strong></div><div id="checkoutDeliveryRow" hidden><span data-i18n="Стоимость доставки">Стоимость доставки</span><strong id="checkoutDeliveryFee"></strong></div><div><span data-i18n="Итого">Итого</span><strong id="checkoutTotal"></strong></div><div id="checkoutFxRow" hidden><span data-i18n="К оплате">К оплате</span><strong id="checkoutFxAmount" dir="ltr"></strong></div></div><button class="primary" id="checkoutNext" type="button" data-i18n="Далее" hidden disabled>Далее</button><button class="primary" id="submit" type="submit" data-i18n="Перейти к оплате">Перейти к оплате</button></div></form></section></div>
 <div id="result" class="result" role="status" hidden></div><section id="success" class="success" hidden>
   <header class="receipt-status">
     <span class="receipt-status-icon" aria-hidden="true">
@@ -1536,10 +1568,7 @@ function syncPaymentAvailability(){
   input.closest('label').hidden=!allowed;
   input.disabled=!allowed||cashBlocked||bankUnavailable;
  }
- if(!pending&&!paymentInputs.some(input=>input.checked&&!input.disabled)){
-  const fallback=paymentInputs.find(input=>input.value===(delivery?'qr':'cash')&&!input.disabled);
-  if(fallback)fallback.checked=true;
- }
+ if(!pending)for(const input of paymentInputs)if(input.checked&&input.disabled)input.checked=false;
 }
 const foreignMethods=new Set(['sber','kaspi','usdt','usd','eur']);
 let paymentOptions=null, optionsRequest=null;
@@ -1679,35 +1708,95 @@ function renderCheckoutAmounts(subtotal=specialCheckout?.offer_amount_vnd??total
  }
  $('submit').textContent=needsGreen?(retryGreen?t('Повторить'):waitingGreen?greenText('Ожидаем расчёта','Awaiting quote','Đang chờ báo giá'):greenText('Укажите место доставки','Select delivery location','Chọn địa điểm giao hàng')):t(pending?'Повторить':courierCash?'Оформить заказ':'Перейти к оплате');
  $('submit').disabled=busy||(needsGreen&&!retryGreen)||(!specialCheckout&&(!cart.size||(!pending&&(shortages()||(!needsGreen&&foreign&&(!quote||loading))))));
+ if(!pending&&!specialCheckout&&(!checkoutMethod()||!paymentInputs.some(input=>input.checked&&!input.disabled)))$('submit').disabled=true;
+ updateCheckoutWizard({needsGreen,retryGreen,waitingGreen,delivery,notice});
 }
 const orderModeInputs=[...document.querySelectorAll('[name="checkoutOrderMode"]')];
+let checkoutPage='receiving',lastCheckoutMode='';
+function clearCheckoutPayment(){
+ paymentInputs.forEach(input=>{input.checked=false;});
+}
+function updateCheckoutWizard({needsGreen,retryGreen,waitingGreen,delivery,notice}){
+ const wizard=!specialCheckout;
+ if(wizard&&!pending&&checkoutPage==='payment'&&delivery&&needsGreen)checkoutPage='receiving';
+ const receiving=wizard&&!pending&&checkoutPage==='receiving';
+ const paying=wizard&&(Boolean(pending)||checkoutPage==='payment');
+ $('checkoutProgress').hidden=!wizard;
+ $('checkoutReceiving').hidden=paying;
+ $('checkoutPayment').hidden=receiving;
+ $('checkoutNext').hidden=!receiving;
+ $('submit').hidden=receiving;
+ $('checkoutModeSummary').hidden=!paying;
+ const first=$('checkoutProgressReceiving'),second=$('checkoutProgressPayment');
+ first.toggleAttribute('data-complete',paying);
+ if(receiving){first.setAttribute('aria-current','step');second.removeAttribute('aria-current');}
+ else{first.removeAttribute('aria-current');second.setAttribute('aria-current','step');}
+ $('checkoutModeSummaryName').textContent=$('orderType').selectedOptions[0]?.textContent||'';
+ $('checkoutModeSummaryAddress').textContent=delivery?$('deliveryAddress').value:$('pickupAddress').textContent;
+ $('backToCart').dataset.i18n=paying?'Назад':'Вернуться в корзину';
+ $('backToCart').textContent=t($('backToCart').dataset.i18n);
+ $('backToCart').disabled=busy||!!pending;
+ if(receiving){
+  const selected=orderModeInputs.some(input=>input.checked&&input.value===$('orderType').value);
+  $('checkoutNext').disabled=busy||!cart.size||shortages()||!selected||(needsGreen&&!retryGreen);
+  const key=retryGreen?'Повторить':'Далее';
+  $('checkoutNext').dataset.i18n=key;
+  $('checkoutNext').textContent=waitingGreen?greenText('Ожидаем расчёта','Awaiting quote','Đang chờ báo giá'):t(key);
+  if(!needsGreen)notice.hidden=true;
+  $('checkoutFxRow').hidden=true;
+  $('submit').disabled=true;
+ }
+}
+function setCheckoutPage(page){
+ checkoutPage=page;
+ $('checkoutStep').querySelector('.checkout-form-scroll').scrollTop=0;
+ $('result').hidden=true;lastStatus=null;
+ renderCheckoutAmounts();
+ if(page==='receiving'&&$('orderType').value==='delivery')window.ummaPublicDelivery?.revealMap?.();
+ const legend=$(page==='receiving'?'checkoutReceiving':'checkoutPayment').querySelector('legend');
+ legend.tabIndex=-1;legend.focus({preventScroll:true});
+}
+async function advanceCheckout(){
+ if(busy||pending||specialCheckout||checkoutPage!=='receiving'||$('checkoutNext').disabled)return;
+ if(!orderModeInputs.some(input=>input.checked&&input.value===$('orderType').value))return;
+ if($('orderType').value==='delivery'){
+  if(!window.ummaPublicDelivery){status('Не удалось оформить заказ.',true);return;}
+  if(!$('deliveryAddress').reportValidity()||$('deliveryAddress').value.trim().length<8||!$('deliveryPhone').reportValidity())return;
+  let fields;
+  try{fields=window.ummaPublicDelivery.fields();}
+  catch(error){status(error.message,true);return;}
+  if(!fields.phone)return;
+  if(matchedGreenQuote(fields)?.quoteStatus!=='confirmed'){await requestGreenQuote(fields);return;}
+ }
+ setCheckoutPage('payment');
+}
+$('checkoutNext').onclick=advanceCheckout;
 function syncCheckoutMode(){
  const mode=$('orderType').value;
  const providerOrder=mode==='delivery'?['qr','cash','sber','kaspi']:paymentInputs.map(input=>input.value);
  const methods=paymentInputs[0].closest('.checkout-payment-options');
  for(const method of providerOrder)methods.append(paymentInputs.find(input=>input.value===method).closest('label'));
  orderModeInputs.forEach(input=>{input.checked=input.value===mode;});
- $('pickupInfo').hidden=mode==='delivery';
+ $('pickupInfo').hidden=!mode||mode==='delivery';
   const cashLabel=$('cashPaymentChoice').querySelector('[data-i18n]');
  cashLabel.dataset.i18n=mode==='delivery'?'Наличные курьеру':'Наличные';
  cashLabel.textContent=t(cashLabel.dataset.i18n);
  syncPaymentAvailability();
 }
 $('orderType').addEventListener('change',()=>{
- if(!pending&&$('orderType').value==='delivery'){
-  const qr=paymentInputs.find(input=>input.value==='qr');
-  if(qr)qr.checked=true;
- }
+ if(!pending&&!specialCheckout&&lastCheckoutMode!==$('orderType').value)clearCheckoutPayment();
+ lastCheckoutMode=$('orderType').value;
  syncCheckoutMode();
  renderCheckoutAmounts();
 });
 orderModeInputs.forEach(input=>input.addEventListener('change',()=>{
- if(!input.checked||$('orderType').value===input.value)return;
+ if(!input.checked)return;
  $('orderType').value=input.value;
  $('orderType').dispatchEvent(new Event('change',{bubbles:true}));
 }));
 syncCheckoutMode();
 paymentInputs.forEach(input=>input.addEventListener('change',()=>{
+ if(!specialCheckout&&!pending&&checkoutPage!=='payment'){clearCheckoutPayment();return;}
  loadPaymentQuote(input.value);
  renderCheckoutAmounts();
 }));
@@ -2745,6 +2834,12 @@ function startCheckout(){
   lastStatus=null;$('result').hidden=true;
   $('checkoutContent').hidden=false;
   $('success').hidden=true;
+  if(!specialCheckout&&!pending){
+   checkoutPage='receiving';
+   $('orderType').value='';
+   clearCheckoutPayment();
+   $('orderType').dispatchEvent(new Event('change',{bubbles:true}));
+  }
   checkoutStage('checkout');
   loadPaymentOptions();
   loadPaymentQuote(checkoutMethod());
@@ -2760,6 +2855,7 @@ function startCheckout(){
 $('continueCheckout').onclick=startCheckout;
 $('backToCart').onclick=()=>{
   if(busy||pending)return;
+  if(!specialCheckout&&checkoutPage==='payment'){setCheckoutPage('receiving');return;}
   const checkout=$('checkout');
   checkout.close();
   checkoutStage('cart');
@@ -2779,6 +2875,7 @@ $('checkout').addEventListener('close',()=>{
    $('orderType').dispatchEvent(new Event('change',{bubbles:true}));
    $('tableNumber').value=ordinaryCheckout.table;
    const radio=[...document.querySelectorAll('input[name="paymentMethod"]')].find(input=>input.value===ordinaryCheckout.payment);
+   clearCheckoutPayment();
    if(radio)radio.checked=true;
    ordinaryCheckout=null;
    renderCart();
@@ -2798,7 +2895,7 @@ $('openCart').onclick=()=>{
 $('closeCart').onclick=closeCart;
 $('ummaBackToMenu').onclick=closeCart;
 $('checkout').addEventListener('cancel',e=>{if(busy)e.preventDefault();});
-$('newOrder').onclick=()=>{closeCart();$('checkoutContent').hidden=false;$('success').hidden=true;$('customerFields').disabled=false;$('form').reset();$('orderType').value='pickup';syncCheckoutMode();window.ummaPublicDelivery?.reset();renderCheckoutAmounts();$('result').hidden=true;};
+$('newOrder').onclick=()=>{closeCart();$('checkoutContent').hidden=false;$('success').hidden=true;$('customerFields').disabled=false;$('form').reset();checkoutPage='receiving';$('orderType').value='';lastCheckoutMode='';clearCheckoutPayment();$('orderType').dispatchEvent(new Event('change',{bubbles:true}));window.ummaPublicDelivery?.reset();renderCheckoutAmounts();$('result').hidden=true;};
 function status(key,error=false,suffix=''){lastStatus={key,error,suffix};$('result').hidden=false;$('result').dataset.state=error?'error':'pending';$('result').textContent=t(key)+(suffix?' '+t(suffix):'');}
 $('form').onsubmit=async e=>{
  e.preventDefault();
@@ -2808,6 +2905,10 @@ $('form').onsubmit=async e=>{
   return;
  }
  if(specialCheckout){await submitSpecialCheckout();return;}
+ if(!pending&&(checkoutPage!=='payment'||!orderModeInputs.some(input=>input.checked&&input.value===$('orderType').value)||!paymentInputs.some(input=>input.checked&&!input.disabled))){
+  if(checkoutPage==='receiving')await advanceCheckout();
+  return;
+ }
  if(!cart.size||busy||$('submit').disabled||!pending&&(shortages()||!checkBreakfastToppings()))return;
  const orderType=$('orderType').value;
  if(!pending&&orderType==='delivery'&&(!deliveryPaymentMethods.has(checkoutMethod())||checkoutMethod()==='cash'&&!grabCodEnabled())){
@@ -3537,7 +3638,7 @@ window.ummaMenuVoice=window.UmmaVoiceOrder?.create({
  detail:p=>weight(p)+(p.isPreorder?' · '+batchLabel(p):''),context:voiceContext,
  summary:()=>[$('orderType').selectedOptions[0]?.textContent,$('tableNumber').selectedOptions[0]?.textContent,paymentInputs.find(input=>input.checked)?.nextElementSibling?.textContent,$('orderType').value==='delivery'?$('deliveryAddress').value:''].filter(Boolean).join('. '),
  locked:()=>busy||!!pending,change,checkout:()=>{$('openCart').click();},
- validate:()=>{if(shortages())return false;if(!$('form').reportValidity())return false;try{if($('orderType').value==='delivery'&&!window.ummaPublicDelivery)return false;window.ummaPublicDelivery?.fields();return true;}catch{return false;}},
+ validate:()=>{if(shortages()||(!pending&&(checkoutPage!=='payment'||!orderModeInputs.some(input=>input.checked)||!checkoutMethod())))return false;if(!$('form').reportValidity())return false;try{if($('orderType').value==='delivery'&&!window.ummaPublicDelivery)return false;window.ummaPublicDelivery?.fields();return true;}catch{return false;}},
  notice:message=>{$('result').hidden=false;$('result').dataset.state='error';$('result').textContent=message;},
  submit:()=>{$('form').requestSubmit($('submit'));}
 });
