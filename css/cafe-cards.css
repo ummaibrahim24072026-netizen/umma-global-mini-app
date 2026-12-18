@@ -14,6 +14,7 @@
 #cafePage .cafe-product-description p{font-size:13px;line-height:1.65;padding:10px 0 4px;border:0}
 #cafePage .cafe-product-bottom{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:auto;padding-top:8px}
 #cafePage .cafe-product-bottom>.cafe-product-price{flex:1 1 auto;min-width:0;font:800 15px/1.4 Inter,system-ui,sans-serif;color:var(--umma-brand-strong);font-variant-numeric:tabular-nums;white-space:normal;overflow-wrap:break-word}
+.cafe-low-stock{display:inline-block;align-self:flex-start;width:fit-content;max-width:100%;padding:3px 7px;border-radius:8px;background:#fff2cd;color:#70501a;font:700 12px/1.35 Inter,system-ui,sans-serif}
 #cafePage .cafe-add,#cafePage .cafe-qty-btn[data-add-product]{min-width:44px;min-height:44px;width:44px;height:44px;flex:0 0 44px;border:1px solid var(--umma-brand-strong);border-radius:14px;background:var(--umma-action);color:#fff;box-shadow:0 3px 8px rgba(var(--umma-brand-primary-rgb),.12),inset 0 1px 0 rgba(255,255,255,.25);font:600 24px/1 Inter,system-ui,sans-serif}
 #cafePage .cafe-card-quantity{display:grid;grid-template-columns:44px minmax(24px,1fr) 44px;flex:1 1 100%;width:100%;gap:4px;margin-top:2px;padding:4px;border:1px solid var(--umma-brand-line);border-radius:18px;background:#fff}
 #cafePage .cafe-card-quantity strong{font:750 15px/1.4 Inter,system-ui,sans-serif;color:var(--umma-brand-strong)}

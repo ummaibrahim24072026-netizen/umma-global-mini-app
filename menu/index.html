@@ -7,8 +7,8 @@
 <link rel="manifest" href="umma-menu.webmanifest"><link rel="icon" href="logo/assets/umma-logo.png">
 <link rel="apple-touch-icon" sizes="180x180" href="logo/assets/umma-apple-touch-icon.png">
 <script src="js/cafe/menu-install.js?v=2"></script>
-<script src="js/cafe/public-menu-i18n.js?v=combo-portion-copy-2"></script>
-<link rel="stylesheet" href="css/voice-order.css?v=palette-1"><link rel="stylesheet" href="css/brand.css?v=palette-2"><link rel="stylesheet" href="css/cafe-cards.css?v=2">
+<script src="js/cafe/public-menu-i18n.js?v=low-stock-1"></script>
+<link rel="stylesheet" href="css/voice-order.css?v=palette-1"><link rel="stylesheet" href="css/brand.css?v=palette-2"><link rel="stylesheet" href="css/cafe-cards.css?v=3">
 <style>
 :root{font-family:Inter,system-ui,-apple-system,sans-serif;--gold:#c4a356;--umma-surface:linear-gradient(155deg,#fff 40%,var(--umma-brand-pale));--umma-shadow-card:0 8px 28px #163d3e0b;--umma-action:var(--umma-brand-primary);color:var(--umma-brand-ink);background:var(--umma-brand-canvas)}
 .public-cafe-menu{-webkit-tap-highlight-color:transparent}
@@ -52,11 +52,11 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 .payment-choice{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}.payment-choice legend{font-size:13px;font-weight:650;margin-bottom:8px}.payment-choice label{display:flex;align-items:center;gap:6px;padding:12px;border:1px solid var(--umma-brand-line);border-radius:12px;background:#fff;font-size:14px}.payment-choice input{accent-color:var(--umma-brand-primary);width:18px;height:18px;margin:0}.payment-choice label:has(:checked){border-color:var(--umma-brand-strong);background:var(--umma-brand-pale)}
 .payment-qr{display:block;width:230px;max-width:100%;margin:12px auto;image-rendering:pixelated}.bank-link{display:block;text-align:center;text-decoration:none;margin:8px 0}.ruble-bank-picker{padding-block:8px}.ruble-bank-picker p{margin:0}.ruble-bank-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}.ruble-bank-links .bank-link{display:grid;place-items:center;margin:0;padding-inline:8px;min-width:0;overflow-wrap:anywhere}.ruble-bank-picker [role=status]:empty{display:none}.success #paymentState{font-weight:650}.receipt-lines{margin:12px 0;text-align:start;border-block:1px solid var(--umma-brand-line)}.receipt-lines>div{display:flex;justify-content:space-between;gap:12px;padding:8px 0}.receipt-lines .receipt-item{align-items:center}.receipt-item>span{flex:1;min-width:0;overflow-wrap:anywhere}.receipt-item-photo{flex:none;width:48px;height:48px;object-fit:contain;border-radius:8px;background:#fff}.receipt-lines>div+div{border-top:1px solid var(--umma-brand-line)}.receipt-lines small{display:block;color:var(--umma-brand-muted)}.receipt-lines strong,.receipt-lines small{unicode-bidi:isolate}.receipt-lines strong{white-space:nowrap}.location{margin-top:0}
 @media(min-width:700px){#cafePage .cafe-products{grid-template-columns:repeat(3,minmax(0,1fr))}}
- .cafe-stock-count{display:block;font-size:11px;font-weight:500;color:#57716b;margin-top:5px}.menu-actions{display:flex;gap:8px;align-items:stretch}.menu-actions #orderInboxHost{display:flex}.umma-inbox-button{width:100%}@media(max-width:600px){.menu-tools{flex-wrap:wrap}.menu-actions{flex-basis:100%}.menu-actions #orderInboxHost{flex:1;min-width:0}}
+ .menu-actions{display:flex;gap:8px;align-items:stretch}.menu-actions #orderInboxHost{display:flex}.umma-inbox-button{width:100%}@media(max-width:600px){.menu-tools{flex-wrap:wrap}.menu-actions{flex-basis:100%}.menu-actions #orderInboxHost{flex:1;min-width:0}}
 
 .cafe-preorder-label{display:block;margin:8px 0;padding:8px 10px;background:#fff3d0;border:1px solid #d7b454;border-radius:10px;font-size:13px;line-height:1.5;color:#654a13;overflow-wrap:anywhere}#cafePage .cafe-product .cafe-preorder-label{margin:2px 0;padding:6px 8px;font-size:12px}#cafePage .cafe-products{align-items:stretch}.cafe-product-bottom{flex-wrap:wrap}
 
-.cafe-availability{margin-top:4px}.cafe-availability .cafe-stock-count{color:var(--umma-brand-strong);font-weight:750;font-size:12px}
+
 .cafe-preorder-card{display:grid;gap:5px;margin-top:4px;padding:10px;border:1px solid #e6d3a2;border-radius:12px;background:#fff8e7;color:#644716;overflow-wrap:anywhere}
 .cafe-preorder-card strong{font-size:13px;line-height:1.35}.cafe-preorder-card small{font-size:11px;line-height:1.35}
 #cafePage .cafe-preorder-action{width:100%;min-height:44px;margin-top:3px;padding:6px;border:1px solid var(--umma-brand-strong);border-radius:9px;background:#fff;color:var(--umma-brand-deep);font:inherit;font-size:12px;font-weight:700;line-height:1.25;cursor:pointer}
@@ -1264,7 +1264,7 @@ const locationId='e22788bd-4734-4b3a-911e-ba103d52617a';
 const hiddenCustomerSkus=new Set([
  'UMMA-CAFE-BREAKFAST-SYRNIKI','UMMA-CAFE-BREAKFAST-OATMEAL','UMMA-CAFE-BREAKFAST-PANCAKES',
  'UMMA-CAFE-PLOV-HALF','UMMA-CAFE-SHURPA-HALF',
- 'UMMA-CAFE-VINAIGRETTE','UMMA-CAFE-GARLIC-SAUCE','UMMA-CAFE-DESSERT-AFRICA','UMMA-CAFE-DAMLAMA-VEG',
+ 'UMMA-CAFE-VINAIGRETTE','UMMA-CAFE-GARLIC-SAUCE','UMMA-CAFE-DAMLAMA-VEG',
 ]);
 // The availability feed can omit SKUs when the menu metadata is unavailable.
 const hiddenCustomerProductIds=new Set([
@@ -1273,7 +1273,6 @@ const hiddenCustomerProductIds=new Set([
  '369dd1db-6897-42b1-b527-e5a942002572', // Pancakes
  '05ee743b-8ae7-4260-800a-b192011a7597', // Vinaigrette
  '44b0cf42-5fe1-4cad-b7f5-6ce95687a9db', // Garlic sauce
- 'e54f7740-ecdf-4a69-b757-bef97d277042', // Africa cake
  'b2a5b854-7441-4595-8084-97022a705944', // Vegetable damlama
 ]);
 // Re-enable these customer menu tiles when their services are ready.
@@ -1947,10 +1946,11 @@ function shortages(){
  return [...cart].some(([id,n])=>n>cartLimit(products.find(p=>p.id===id)||{stockManaged:true},limits));
 }
 function stockSummary(p){
- if(p.assortment&&p.assortment.kind!=='permanent'&&stockLeft(p)===0)return '';
- if(p.catalog_preview||!p.stockManaged||p.stockChecksPaused)return '';
- const ready=['daily','family'].includes(cafeSection)&&stockLeft(p)>0?t('Готово сегодня')+' · ':'';
- return '<div class="cafe-availability"><small class="cafe-stock-count">'+esc(ready+t('В наличии: {count}',{count:num(stockLeft(p))}))+'</small></div>';
+ if(p.catalog_preview||p.isPreorder||!p.stockManaged||p.stockChecksPaused)return '';
+ const count=Math.floor(stockLeft(p));
+ if(count<1||count>3)return '';
+ const label=count===1?'Осталась {count} порция':'Осталось {count} порции';
+ return '<small class="cafe-low-stock">'+esc(t(label,{count:num(count)}))+'</small>';
 }
 function preorderCard(p,n){
  const readyAt=new Date(p.plannedReadyAt),timeZone='Asia/Ho_Chi_Minh';
@@ -1961,7 +1961,7 @@ function preorderCard(p,n){
 function dishPrice(p){return p.catalog_preview?esc(t('Цена уточняется')):money(p.price_vnd);}
 function card(p,future){const n=name(p),img=safeImage(p);
  const portion=breakfastToppingDishes.has(p.sku)?(description(p)||weight(p)):weight(p);
- return '<article class="cafe-product'+(qty(p.id)||future&&qty(future.id)?' cafe-product-selected':'')+(!img?' cafe-product-no-photo':'')+'" data-card="'+esc(p.id)+'">'+(img?'<button type="button" class="cafe-product-media" data-dish="'+esc(p.id)+'" aria-label="'+esc(n)+'" aria-haspopup="dialog" tabindex="-1"><img class="cafe-product-photo" src="'+esc(img)+'" alt="" loading="lazy" decoding="async"></button>':'<div class="cafe-product-placeholder" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 17h18M5 17a7 7 0 0 1 14 0M10 5h4M12 5v3M6 21h12"/></svg></div>')+'<h3><button type="button" class="dish-link" data-dish="'+esc(p.id)+'" aria-haspopup="dialog">'+esc(n)+'</button></h3><div class="cafe-product-top"><span class="cafe-product-weight">'+esc(portion)+'</span></div>'+stockSummary(p)+'<div class="cafe-product-bottom"><span class="cafe-product-price">'+dishPrice(p)+'</span>'+(!p.catalog_preview&&(stockLeft(p)>0||!p.assortment&&qty(p.id))?cardQuantity(p,n):'')+'</div>'+(assortment?.actions(p,stockLeft(p)>0)||'')+(future?preorderCard(future,n):'')+'</article>';}
+ return '<article class="cafe-product'+(qty(p.id)||future&&qty(future.id)?' cafe-product-selected':'')+(!img?' cafe-product-no-photo':'')+'" data-card="'+esc(p.id)+'">'+(img?'<button type="button" class="cafe-product-media" data-dish="'+esc(p.id)+'" aria-label="'+esc(n)+'" aria-haspopup="dialog" tabindex="-1"><img class="cafe-product-photo" src="'+esc(img)+'" alt="" loading="lazy" decoding="async"></button>':'<div class="cafe-product-placeholder" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 17h18M5 17a7 7 0 0 1 14 0M10 5h4M12 5v3M6 21h12"/></svg></div>')+'<h3><button type="button" class="dish-link" data-dish="'+esc(p.id)+'" aria-haspopup="dialog">'+esc(n)+'</button></h3><div class="cafe-product-top"><span class="cafe-product-weight">'+esc(portion)+'</span></div><div class="cafe-product-bottom"><span class="cafe-product-price">'+dishPrice(p)+'</span>'+(!p.catalog_preview&&(stockLeft(p)>0||!p.assortment&&qty(p.id))?cardQuantity(p,n):'')+'</div>'+stockSummary(p)+(assortment?.actions(p,stockLeft(p)>0)||'')+(future?preorderCard(future,n):'')+'</article>';}
 function extraEggVariant(product){
  return !product.isPreorder&&products.find(variant=>variant.variantOf===product.id);
 }
