@@ -176,10 +176,10 @@ cw.fetch=async(url,opts)=>{
  else if(url.endsWith('cafe-transfer-proof')){
   assert.equal(b.action,'list');assert.equal(b.orderId,id);assert.equal(b.initData,'web:'+staffToken);
   viewRequests++;
-  data.proofs=[
-   {status:'pending',createdAt:'2026-10-15T20:00:00Z',url:proofUrl},
-   {status:'pending',createdAt:'2026-10-15T20:00:00Z',url:proofUrl,mimeType:'application/pdf'},
-  ];
+  data.proofs=attachmentPresent?[
+   {status:counterOrder.payment_status==='paid'?'confirmed':'pending',createdAt:'2026-10-15T20:00:00Z',url:proofUrl},
+   {status:counterOrder.payment_status==='paid'?'confirmed':'pending',createdAt:'2026-10-15T20:00:00Z',url:proofUrl,mimeType:'application/pdf'},
+  ]:[];
  }else if(b.action==='list')data.orders=[{...counterOrder,requiresGuestPaymentProof:true,hasPendingPaymentProof:b.includePaymentProof&&attachmentPresent&&counterOrder.payment_status==='pending'}];
  else if(b.action==='details')data.counter=false;
  else if(b.action==='payment')data.payment={qrPayload:'test-vietqr'};
@@ -228,9 +228,25 @@ try{
  assert.match(dialog.textContent,/Скачать чек PDF/);
  dialog.close();
  confirm.click();confirm.click();
- await until(()=>submitted===1&&cd.getElementById('counterProofActions').hidden);
+ await until(()=>submitted===1&&open.textContent==='Открыть подтверждение оплаты');
  assert.match(cd.getElementById('posResult').textContent,/Оплата подтверждена/);
+ assert.equal(confirm.hidden,true);
+ open.click();await until(()=>cd.querySelector('.cafe-payment-sheet[open] img'));
+ assert.match(cd.querySelector('.cafe-payment-sheet[open]').textContent,/Проверен/);
+ cd.querySelector('.cafe-payment-sheet[open]').close();
  cd.getElementById('counterPaymentBack').click();
+ await until(()=>cd.querySelector('[data-counter-action=payment-proof]'));
+ counterOrder.status='completed';
+ cd.dispatchEvent(new cw.Event('umma:fulfillment-realtime'));
+ cd.getElementById('counterOrderFilter').value='closed';
+ cd.getElementById('counterOrderFilter').dispatchEvent(new cw.Event('change'));
+ await until(()=>cd.querySelector('[data-counter-action=payment-proof]')&&cd.getElementById('counterOrderList').textContent.includes('Оплачено'));
+ cd.querySelector('[data-counter-action=payment-proof]').click();await until(()=>cd.querySelector('.cafe-payment-sheet[open] img'));
+ assert.match(cd.querySelector('.cafe-payment-sheet[open]').textContent,/Проверен/);
+ cd.querySelector('.cafe-payment-sheet[open]').close();
+ assert.equal(submitted,1,'opening confirmed receipt cannot confirm payment again');
+ cd.getElementById('counterOrderFilter').value='active';
+ cd.getElementById('counterOrderFilter').dispatchEvent(new cw.Event('change'));
  Object.assign(counterOrder,{payment_method:'qr',payment_status:'pending',status:'pending',rub_payment_kopecks:null});
  attachmentPresent=false;
  cd.dispatchEvent(new cw.Event('umma:fulfillment-realtime'));
@@ -241,7 +257,10 @@ try{
  cd.getElementById('counterPaymentVerified').click();
  assert.equal(confirm.disabled,false,'a verified VietQR credit can be recorded without an uploaded screenshot');
  confirm.click();confirm.click();
- await until(()=>verifiedQrPayments===1&&cd.getElementById('counterProofActions').hidden);
+ await until(()=>verifiedQrPayments===1&&open.textContent==='Открыть подтверждение оплаты');
+ open.click();await until(()=>cd.querySelector('.cafe-payment-sheet[open]'));
+ assert.match(cd.querySelector('.cafe-payment-sheet[open]').textContent,/не прикреплены/);
+ cd.querySelector('.cafe-payment-sheet[open]').close();
  assert.equal(submitted,1);
  console.log('PASS counter receipt: order indicator, signed screenshot and PDF, explicit bank verification, exactly one payment confirmation.');
 }finally{counterDom.window.close();}
