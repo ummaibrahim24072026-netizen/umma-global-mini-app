@@ -445,6 +445,13 @@ async function connect(){
  })();
  return joining;
 }
+async function prepareOrderChat(){
+ if(!publicChat||!window.ummaHasGuestOrders?.()||document.hidden)return;
+ try{
+  await connect();
+  await refresh();
+ }catch{ /* Ordering is independent of the chat service; retry on resume or the next poll. */ }
+}
 async function connectForMessage(){
  await connect();
  if(publicChat)void window.ummaMenuSyncChatAvatar?.();
@@ -827,7 +834,7 @@ function openOrderNotification(number){
 button.addEventListener('click',inspectBrowserPush);
  window.addEventListener('pageshow',inspectBrowserPush);
  button.onclick=open;
- window.ummaCustomerConnect={open,close:()=>dialog?.close(),
+ window.ummaCustomerConnect={open,close:()=>dialog?.close(),prepareOrderChat,
  async sendInquiry(request,beforeOpen,confirmation){
   if(!publicChat||busy)throw Error(t(16));
   if(!dialog)build();
@@ -882,7 +889,8 @@ navigator.serviceWorker?.addEventListener('message',e=>{
  if(publicChat&&e.data?.type==='UMMA_OPEN_INBOX')openOrderNotification();
 });
 navigator.serviceWorker?.addEventListener('controllerchange',badge);
-window.addEventListener('pageshow',refresh);window.addEventListener('online',refresh);window.addEventListener('offline',showReconnect);document.addEventListener('visibilitychange',refresh);document.addEventListener('umma:connect-realtime',()=>void refresh());setInterval(refresh,15000);void refresh();
+window.addEventListener('pageshow',refresh);window.addEventListener('online',refresh);window.addEventListener('offline',showReconnect);document.addEventListener('visibilitychange',refresh);document.addEventListener('umma:connect-realtime',()=>void refresh());setInterval(()=>{if(publicChat&&!token)void prepareOrderChat();else void refresh();},15000);void refresh();
+if(publicChat)void prepareOrderChat();
 let resumeChat=false;
 if(publicChat){try{resumeChat=sessionStorage.getItem(CHAT_OPEN_KEY)==='1';}catch{}}
 const launchURL=new URL(location.href);
@@ -900,3 +908,4 @@ if(orderFromLink||openFromLink){
 if(orderFromLink)openOrderNotification(linkedOrder);
 else if(openFromLink||(resumeChat&&!launchURL.searchParams.has('courierChat')))void open();
 })();
+

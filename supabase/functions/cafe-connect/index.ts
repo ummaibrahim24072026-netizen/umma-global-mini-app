@@ -78,7 +78,7 @@ Deno.serve(async(req:Request)=>{
   }
   const raw=await req.text();if(raw.length>avatarLimit)return reply({ok:false},413);const b=JSON.parse(raw);
   if(raw.length>14000&&b.action!=='avatar')return reply({ok:false},413);
-  if(!['join','list','read','preferences','avatar','send','staffList','staffInbox','staffInboxDetails','staffInboxUpdate','staffInboxHistory','staffThread','staffRead','staffReply','staffCampaign','staffCampaignAudience','staffAudience','staffAppAnalytics','visit','dispatch','news','mediaGet','staffMediaGet','voice','staffVoice'].includes(b.action))return reply({ok:false},400);
+  if(!['join','list','read','preferences','avatar','send','staffList','staffOrderThread','staffInbox','staffInboxDetails','staffInboxUpdate','staffInboxHistory','staffThread','staffRead','staffReply','staffCampaign','staffCampaignAudience','staffAudience','staffAppAnalytics','visit','dispatch','news','mediaGet','staffMediaGet','voice','staffVoice'].includes(b.action))return reply({ok:false},400);
 
   if(b.action==='news')return reply(await rpc('cafe_connect',{p_action:'news'}));
   if(b.action==='dispatch'){
@@ -128,6 +128,10 @@ Deno.serve(async(req:Request)=>{
     return reply(await rpc('cafe_menu_interest',{p_hash:hash,p_point:b.point,p_installed:b.installed,p_kind:kind,p_target:target}));
    }
    return reply(await rpc('cafe_menu_visit',{p_hash:hash,p_point:b.point,p_installed:b.installed,p_order_id:b.orderId??null,p_request_key:b.requestKey??null}));
+  }
+  if(b.action==='staffOrderThread'){
+   if(!uuid(b.orderId))return reply({ok:false},400);
+   return reply(await rpc('cafe_staff_order_thread',{p_actor:actor,p_order_id:b.orderId}));
   }
   if(['staffInbox','staffInboxDetails','staffInboxUpdate','staffInboxHistory'].includes(b.action)){
    const data:Record<string,unknown>={};

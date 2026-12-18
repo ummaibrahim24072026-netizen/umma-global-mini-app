@@ -943,12 +943,19 @@ function build(){
  if(dialog){document.body.append(dialog);dialog.addEventListener('close',()=>{composer.close();button.focus();});}
 }
 function owner(){return window.ummaRole==='super_admin'||window.ummaUser?.role==='super_admin';}
-function openInbox(openUnread=false){
+function openInbox(openUnread=false,orderId=null){
  if(!panels)build();
  restoreStaffTheme();
  if(workspace)selectView('inbox');
  if(dialog&&!dialog.open)dialog.showModal();
  void run(async()=>{
+  if(orderId){
+   // Resolve the verified order link on the server, never by name or phone.
+   closeThread();
+   const {clientId}=await api('staffOrderThread',{orderId});
+   await openThread(clientId);
+   return;
+  }
   const unread=openUnread&&inboxClients.find(client=>client.unread>0);
   if(unread)await openThread(unread.id);
   else await refreshView();
@@ -977,11 +984,15 @@ async function poll(){
  }finally{polling=false;}
 }
 document.addEventListener('umma:staff-tab',e=>{
- if(e.detail==='messages'&&(inboxAccess||owner()))openInbox();
+ if(e.detail==='messages'&&(inboxAccess||owner())){
+  const orderId=workspace?.dataset.orderChatId;
+  if(workspace)delete workspace.dataset.orderChatId;
+  openInbox(false,orderId);
+ }
  else closeThread();
 });
 document.addEventListener('umma:counter-messages',event=>{
- if(inboxAccess||owner())openInbox(event.detail.openUnread);
+ if(inboxAccess||owner())openInbox(event.detail.openUnread,event.detail.orderId);
 });
 if(workspace){
  const unlock=()=>{
@@ -1028,3 +1039,4 @@ window.addEventListener('online',()=>void poll());
 document.addEventListener('umma:connect-realtime',()=>void poll());setInterval(()=>{syncVisibility();void poll();},8000);
 syncVisibility();
 })();
+

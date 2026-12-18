@@ -682,6 +682,7 @@ function showPayment(order,payment=null){
   $('counterPaymentReference').value='';
  }
  payOrder=order;
+ syncPaymentChat();
  $('counterPaymentEdit').hidden=!(order?.paymentStatus==='pending'&&order.paymentMethod==='cash'&&
   canEditCounterOrder(counterOrders.find(item=>item.id===order.id)));
  updateProofAction(order);
@@ -892,6 +893,7 @@ function counterOrderMarkup(order){
  const actor=order.preparationActor&&order.status==='preparing'?
   '<p>'+esc((order.preparation_station==='kitchen'?'Готовится на кухне':'Собирается на стойке')+' · '+order.preparationActor)+'</p>':'';
  const edit=canEditCounterOrder(order)?counterOrderButton(order,'edit','Изменить заказ',false):'';
+ const message=order.created_via==='customer'&&!$('counterMessagesTab').hidden?'<button type="button" data-order-chat="'+esc(order.id)+'">Написать клиенту</button>':'';
  const paymentNote=payOrder?.id===order.id&&order.payment_status==='paid'&&!closedOrder(order)?payOrder.counterPaymentNote:'';
  const paymentClass=order.payment_status==='paid'?'is-paid':order.payment_status==='pending'&&!closedOrder(order)?'is-due':'';
  const createdAt=Date.parse(order.created_at);
@@ -914,7 +916,7 @@ function counterOrderMarkup(order){
   (order.customer_note?'<p class="counter-order-note"><strong>Комментарий</strong> '+esc(order.customer_note)+'</p>':'')+
   actor+(start?issue:'')+
   '</div></details>'+
-  (action||edit||green||grab||transfer?'<div class="counter-order-actions">'+action+edit+grab+green+transfer+'</div>':'')+'</article>';
+  (action||edit||message||green||grab||transfer?'<div class="counter-order-actions">'+action+edit+message+grab+green+transfer+'</div>':'')+'</article>';
 }
 function setCounterBadge(id,label,count,description){
  const badge=$(id);
@@ -1045,6 +1047,7 @@ async function refreshCounterOrders({afterMutation=false}={}){
    open.hasPendingPaymentProof=hasProof;
    updateProofAction(open);
   }
+  syncPaymentChat();
   $('counterPaymentEdit').hidden=!(open?.paymentStatus==='pending'&&open.paymentMethod==='cash'&&canEditCounterOrder(latest));
   const changedTotal=open&&latest&&Number(open.totalVnd)!==Number(latest.total_vnd);
   const changedLines=open?.paymentMethod==='cash'&&Array.isArray(latest?.cafe_order_items)&&
@@ -1089,7 +1092,7 @@ async function refreshCounterOrders({afterMutation=false}={}){
 function syncCounterMessageAlert(){
  $('counterMessageAlert').hidden=counterView==='messages'||!counterUnread||$('counterMessagesTab').hidden;
 }
-function setCounterView(view,{draft=false,from='sale',refresh=true,openUnread=false}={}){
+function setCounterView(view,{draft=false,from='sale',refresh=true,openUnread=false,orderId=null}={}){
  if(currentTab!=='pos')return;
  const ids={sale:'counterSale',payment:'counterPayment',orders:'counterOrders',messages:'webMessages'};
  counterView=view;
@@ -1120,7 +1123,7 @@ function setCounterView(view,{draft=false,from='sale',refresh=true,openUnread=fa
  }else syncCounterReadyShortcut();
  updateCartJump();
  syncCustomerScreen();
- if(view==='messages')document.dispatchEvent(new CustomEvent('umma:counter-messages',{detail:{openUnread}}));
+ if(view==='messages')document.dispatchEvent(new CustomEvent('umma:counter-messages',{detail:{openUnread,orderId}}));
  else document.dispatchEvent(new CustomEvent('umma:staff-tab',{detail:'pos'}));
  $('counterContent').scrollTop=0;
  syncCounterChatViewport();
@@ -1557,6 +1560,23 @@ editForm.onsubmit=async event=>{
  }
 };
 $('counterTableEdit').onclick=()=>{void openCounterEdit(openTableBill(saleTable));};
+function syncPaymentChat(){
+ const button=$('counterPaymentChat');
+ if(!button)return;
+ const order=counterOrders.find(item=>item.id===payOrder?.id);
+ button.hidden=!order||order.created_via!=='customer'||$('counterMessagesTab').hidden;
+ if(!button.hidden)button.dataset.orderChat=order.id;
+ else delete button.dataset.orderChat;
+}
+document.addEventListener('click',event=>{
+ const button=event.target.closest('[data-order-chat]');
+ if(!button||button.hidden||button.disabled||busy||$('counterMessagesTab').hidden)return;
+ const orderId=button.dataset.orderChat;
+ if(!orderId)return;
+ event.preventDefault();
+ if(currentTab==='pos')setCounterView('messages',{orderId});
+ else tab('messages',null,null,orderId);
+});
 $('counterPaymentEdit').onclick=()=>{void openCounterEdit(counterOrders.find(item=>item.id===payOrder?.id));};
 
 function addPosPreorder(id){
@@ -2226,7 +2246,7 @@ setInterval(loadOverview, 15000);
 
 const workModes=$('webWorkModes');
 let hasCombinedRole=false;
-function tab(name, cafeId, orderFilter){
+function tab(name, cafeId, orderFilter, orderChatId=null){
  const cash=name==='pos'||name==='cashOrders';
  const counter=name==='pos';
  const choosingMode=name==='workModes';
@@ -2270,6 +2290,7 @@ function tab(name, cafeId, orderFilter){
    stockLocation.dispatchEvent(new Event('change'));
   }
  }
+ if(name==='messages'&&orderChatId)$('webMessages').dataset.orderChatId=orderChatId;
  document.dispatchEvent(new CustomEvent('umma:staff-tab',{detail:name}));
  if(name==='overview')void loadOverview();
  if(name==='admin')void staffList().catch(e=>$('webStaffStatus').textContent=e.message);
@@ -2385,6 +2406,8 @@ document.addEventListener('umma:staff-inbox-counts',event=>{
 });
 document.addEventListener('umma:staff-counter-inbox-access',()=>{
  $('counterMessagesTab').hidden=false;
+ renderCounterOrders();
+ syncPaymentChat();
  document.querySelector('[data-web-tab="messages"]').hidden=false;
  if(requested==='messages'&&currentTab==='workModes')tab('messages');
 });
