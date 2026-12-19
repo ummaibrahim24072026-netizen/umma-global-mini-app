@@ -1099,6 +1099,75 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 #checkout #receiptDeliveryProgress .receipt-delivery-mark {width:18px;height:18px;flex-basis:18px;font-size:10px}
 #checkout #success[data-payment="pending"]:has(#guestPayment:not([hidden])) #receiptDeliveryProgress .receipt-delivery-steps {display:none}
 </style>
+
+<style id="umma-single-screen-payment">
+/* Pending QR payment is a focused, one-screen task; full order history is a separate view. */
+#checkout[data-stage="receipt"]:has(#success:not([hidden]) #guestPayment:not([hidden])) {
+  width:min(calc(100% - 16px),456px);max-height:calc(100dvh - 12px);border-radius:22px;
+}
+#checkout[data-stage="receipt"]:has(#success:not([hidden]) #guestPayment:not([hidden])) .checkout-header {
+  padding:7px 12px!important;min-height:0;gap:8px;
+}
+#checkout[data-stage="receipt"]:has(#success:not([hidden]) #guestPayment:not([hidden])) .customer-heading {gap:9px}
+#checkout[data-stage="receipt"]:has(#success:not([hidden]) #guestPayment:not([hidden])) .customer-heading img {width:36px;height:36px}
+#checkout[data-stage="receipt"]:has(#success:not([hidden]) #guestPayment:not([hidden])) .customer-heading h2 {font-size:16px;line-height:1.18}
+#checkout[data-stage="receipt"]:has(#success:not([hidden]) #guestPayment:not([hidden])) .customer-heading-brand {font-size:10px;line-height:1.1}
+#checkout[data-stage="receipt"]:has(#success:not([hidden]) #guestPayment:not([hidden])) #closeCart {width:40px;height:40px;min-height:40px;flex:0 0 40px}
+#checkout[data-stage="receipt"]:has(#success:not([hidden]) #guestPayment:not([hidden])) .checkout-body {padding:8px 10px 10px!important}
+#checkout[data-stage="receipt"] #success:has(#guestPayment:not([hidden])) {gap:6px}
+.public-cafe-menu #checkout[data-stage="receipt"] #success:has(#guestPayment:not([hidden])) .receipt-status {
+  padding:7px 10px!important;gap:9px!important;border-radius:12px!important;box-shadow:none!important;
+}
+.public-cafe-menu #checkout[data-stage="receipt"] #success:has(#guestPayment:not([hidden])) .receipt-status-icon {
+ width:32px!important;height:32px!important;flex-basis:32px!important;border-radius:10px!important;
+}
+.public-cafe-menu #checkout[data-stage="receipt"] #success:has(#guestPayment:not([hidden])) .receipt-status-icon svg {width:21px!important;height:21px!important}
+.public-cafe-menu #checkout[data-stage="receipt"] #success:has(#guestPayment:not([hidden])) #successNumber {font-size:12px!important;margin:0 0 2px}
+.public-cafe-menu #checkout[data-stage="receipt"] #success:has(#guestPayment:not([hidden])) #orderState {font-size:13px!important;line-height:1.23!important}
+.public-cafe-menu #checkout[data-stage="receipt"] #success:has(#guestPayment:not([hidden])) #orderReserveUntil {font-size:11px!important;margin-top:2px!important}
+#checkout[data-stage="receipt"] #success:has(#guestPayment:not([hidden])) .receipt-summary {padding:6px 9px;overflow:visible}
+#checkout #success:has(#guestPayment:not([hidden])):not([data-qr-details]) #receiptDetails,
+#checkout #success:has(#guestPayment:not([hidden])):not([data-qr-details]) #receiptInstructions {display:none!important}
+#checkout #success:has(#guestPayment:not([hidden]))[data-qr-details] :is(#guestPayment,#guestTransferProof,#qrCompactAmounts) {display:none!important}
+#checkout #success:not(:has(#guestPayment:not([hidden]))) :is(#qrCompactAmounts,#qrDetailsToggle) {display:none!important}
+#checkout #success .qr-compact-amounts:not([hidden]) {display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:4px 9px;padding-bottom:5px;border-bottom:1px solid #e1eeeb}
+#checkout #success .qr-compact-amounts > div:not([hidden]) {display:flex;flex-direction:column;gap:1px;min-width:0;font-size:11px;line-height:1.25;color:#527575}
+#checkout #success .qr-compact-amounts strong {font-size:13px;color:#123f3c;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#checkout[data-stage="receipt"] #success:has(#guestPayment:not([hidden])) .receipt-total {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px 6px;padding:3px 0 0;font-size:13px}
+#checkout[data-stage="receipt"] #success:has(#guestPayment:not([hidden])) #successTotal {font-size:clamp(18px,5vw,23px);text-align:start;overflow-wrap:anywhere}
+#checkout #qrDetailsToggle:not([hidden]) {display:inline-flex;align-items:center;justify-content:center;gap:2px;min-height:40px;margin:0;padding:4px 6px;border:0;border-radius:8px;background:#e5f6f4;font-size:11px;line-height:1.2;font-weight:750;color:#007a83}
+#checkout #success[data-qr-details] #qrDetailsToggle svg {transform:rotate(180deg)}
+#checkout #success:has(#guestPayment:not([hidden])) #guestPayment {padding:7px 9px 8px;margin:0;display:grid;gap:5px;border-radius:12px}
+#checkout #success #guestPayment .field {display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);align-items:center;gap:8px;margin:0;font-size:12px;line-height:1.25}
+#checkout #success #guestPayment .field select {width:100%;min-width:0;height:44px;min-height:44px;margin:0;padding:4px 7px;font-size:14px;font-weight:700;border-radius:9px}
+#checkout #success #guestPaymentQr:not([hidden]) {display:grid;grid-template-columns:minmax(0,clamp(122px,45vw,176px)) minmax(0,1fr);align-items:center;gap:9px;min-width:0}
+#checkout #success #guestPayment .payment-qr {display:block;width:100%;height:auto;aspect-ratio:1;max-width:none;margin:0;padding:0;border-radius:0;background:#fff;justify-self:center;image-rendering:pixelated}
+#checkout #success .qr-save-actions {display:flex;flex-direction:column;justify-content:center;gap:8px;min-width:0}
+#checkout #success #guestPayment .qr-save-actions .guest-hint {margin:0;font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+#checkout #success #guestPayment .bank-link {display:flex;align-items:center;justify-content:center;min-height:44px;width:100%;margin:0;padding:6px 7px;border-radius:10px;font-size:13px;line-height:1.2;font-weight:750;text-align:center;white-space:normal}
+#checkout #success #guestPayment #saveQr {background:#e4f5f5;border:1px solid #a9dddd;color:#006d74}
+#checkout #success #paymentAccount {font-size:11px;line-height:1.25;text-align:center;margin:0;overflow-wrap:anywhere}
+#checkout #success:has(#guestPayment:not([hidden])) #guestTransferProof {display:grid;gap:3px;margin:0;padding:0 2px}
+#checkout #success:has(#guestPayment:not([hidden])) #guestTransferProofHint {margin:0;text-align:center;font-size:12px;line-height:1.25}
+#checkout #success:has(#guestPayment:not([hidden])) #attachGuestTransferProof:not([hidden]) {min-height:44px;padding:5px 10px;margin:0;border:1px solid #0099a3;border-radius:10px;background:#00b8c8;color:#fff;font-size:14px;font-weight:750}
+#checkout #success:has(#guestPayment:not([hidden])) #guestTransferProofStatus {text-align:center;font-size:11px;line-height:1.25;margin:0}
+#checkout #success:has(#guestPayment:not([hidden])) #newOrder {min-height:40px!important;margin:0!important;padding:5px 9px!important;font-size:13px!important;border:1px solid #a9dddd;background:#fff;color:#007781;-webkit-text-fill-color:#007781;box-shadow:none;text-shadow:none;border-radius:10px}
+#checkout #success:has(#guestPayment:not([hidden])) #syncState {font-size:11px;line-height:1.25;margin:0}
+#checkout #success:has(#guestPayment:not([hidden]))[data-qr-details] #receiptDetails {max-height:48dvh;overflow:auto}
+#checkout #success:has(#guestPayment:not([hidden]))[data-qr-details] #receiptDeliveryProgress .receipt-delivery-steps {display:grid}
+@media(max-height:600px){
+ #checkout[data-stage="receipt"]:has(#success:not([hidden]) #guestPayment:not([hidden])) .checkout-header {padding:4px 9px!important}
+ #checkout[data-stage="receipt"]:has(#success:not([hidden]) #guestPayment:not([hidden])) .checkout-body {padding:5px 8px!important}
+ #checkout[data-stage="receipt"] #success:has(#guestPayment:not([hidden])) {gap:4px}
+ #checkout #success #guestPaymentQr:not([hidden]) {grid-template-columns:minmax(0,clamp(116px,26dvh,148px)) minmax(0,1fr);gap:6px}
+ #checkout #success .qr-save-actions {gap:5px}
+}
+@media(max-width:340px){
+ #checkout #success #guestPaymentQr:not([hidden]) {grid-template-columns:minmax(0,138px) minmax(0,1fr);gap:6px}
+ #checkout #success #guestPayment .qr-save-actions .guest-hint {font-size:11px}
+ #checkout #success .qr-compact-amounts:not([hidden]) {grid-template-columns:repeat(auto-fit,minmax(74px,1fr))}
+}
+</style>
 <dialog id="checkout" closedby="closerequest" aria-labelledby="checkoutTitle"><div class="checkout-header"><div class="customer-heading"><img src="logo/assets/umma-icon-192.png" alt="" width="42" height="42"><div class="customer-heading-copy"><span class="customer-heading-brand">UMMA CAFE</span><h2 id="checkoutTitle" tabindex="-1" data-i18n="Ваш заказ">Ваш заказ</h2><span id="checkoutCartSummary"></span></div></div><button type="button" class="close" id="closeCart" aria-label="Вернуться к меню" data-i18n-label="Вернуться к меню"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><div class="checkout-body">
 <div id="checkoutContent"><section id="cartStep"><div class="cart-scroll"><div id="cartItems"></div><button type="button" id="clearCart" class="cart-clear" hidden data-i18n="Очистить корзину">Очистить корзину</button><div id="ummaEmptyCart" class="umma-empty-cart" hidden>
   <div class="umma-empty-illustration" aria-hidden="true">
@@ -1170,9 +1239,14 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   </header>
   <div class="receipt-summary">
     <div id="receiptDetails" class="receipt-lines" hidden></div>
-    <div class="receipt-total"><span data-i18n="Итого">Итого</span><strong id="successTotal"></strong></div>
+    <div id="qrCompactAmounts" class="qr-compact-amounts" hidden>
+      <div id="qrSubtotalRow" hidden><span data-i18n="Стоимость блюд">Стоимость блюд</span><strong id="qrSubtotal"></strong></div>
+      <div id="qrDeliveryRow" hidden><span data-i18n="Стоимость доставки">Стоимость доставки</span><strong id="qrDelivery"></strong></div>
+      <div id="qrDiscountRow" hidden><span data-i18n="Скидка">Скидка</span><strong id="qrDiscount"></strong></div>
+    </div>
+    <div class="receipt-total"><span data-i18n="Итого">Итого</span><strong id="successTotal"></strong><button type="button" id="qrDetailsToggle" class="plain-btn" aria-expanded="false" aria-controls="receiptDetails receiptInstructions" hidden><span data-i18n="Подробнее">Подробнее</span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg></button></div>
   </div>
-  <div id="receiptCash" class="receipt-lines" hidden><div><span data-i18n="Получено наличными">Получено наличными</span><strong id="receiptTendered"></strong></div><div><span data-i18n="Сдача">Сдача</span><strong id="receiptChange"></strong></div></div><div class="receipt-instructions">
+  <div id="receiptCash" class="receipt-lines" hidden><div><span data-i18n="Получено наличными">Получено наличными</span><strong id="receiptTendered"></strong></div><div><span data-i18n="Сдача">Сдача</span><strong id="receiptChange"></strong></div></div><div class="receipt-instructions" id="receiptInstructions">
   <p id="paymentState" role="status"></p>
   <p id="receiptHint"></p>
   <section id="receiptDeliveryProgress" aria-live="polite" hidden></section><section id="receiptGreenEvidence" hidden></section>
@@ -1194,8 +1268,10 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   <a id="openBank" class="primary bank-link" data-i18n="Открыть банк" hidden>Открыть банк</a>
   <div id="guestPaymentQr" hidden>
     <img id="paymentQr" class="payment-qr" alt="VietQR">
-    <a id="saveQr" class="plain-btn bank-link" download="UMMA-QR.png" data-i18n="Сохранить QR">Сохранить QR</a>
-    <p class="guest-hint" data-i18n="Сохраните QR и выберите его в приложении банка. Сумма и номер заказа уже указаны.">Сохраните QR и выберите его в приложении банка. Сумма и номер заказа уже указаны.</p>
+    <div class="qr-save-actions">
+      <p class="guest-hint" data-i18n="Сохраните QR и выберите его в приложении банка. Сумма и номер заказа уже указаны.">Сохраните QR и выберите его в приложении банка. Сумма и номер заказа уже указаны.</p>
+      <a id="saveQr" class="plain-btn bank-link" download="UMMA-QR.png" data-i18n="Сохранить QR">Сохранить QR</a>
+    </div>
   </div>
   <p id="paymentAccount" dir="ltr"></p>
 </section><section id="numberTransfer" class="receipt-lines" hidden><div class="transfer-amount"><span data-i18n="Сумма перевода">Сумма перевода</span><strong id="transferAmount"></strong></div><div id="transferRateRow" class="transfer-rate"><span><span data-i18n="Курс">Курс</span> </span><strong id="transferRate" dir="ltr"></strong></div><div id="transferBankRow"><span data-i18n="Банк">Банк</span><strong id="transferBank"></strong></div><div id="transferRecipientRow"><span data-i18n="Получатель">Получатель</span><strong id="transferRecipient"></strong></div><div id="transferNetworkRow" hidden><span data-i18n="Сеть">Сеть</span><strong id="transferNetwork" dir="ltr"></strong></div><div><span id="transferNumberLabel" data-i18n="Телефон для перевода">Телефон для перевода</span><strong id="transferNumber" dir="ltr"></strong></div><section class="ruble-bank-picker" aria-labelledby="copyTransferNumber">
@@ -1217,7 +1293,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 </section><p id="syncState" class="guest-hint" role="status"></p><button type="button" id="newOrder" class="primary" data-i18n="Вернуться в меню">Вернуться к меню</button></section>
 </div></dialog>
 <script src="js/vendor/qrcode-generator.js?v=1"></script>
-<script src="js/maps/delivery-zone.js"></script><script src="js/maps/umma-maps.js?v=5"></script><script src="js/vendor/libphonenumber-1.13.17.min.js"></script><script src="js/cafe/delivery-phone.js?v=1"></script><script src="js/cafe/public-menu-delivery.js?v=mobile-checkout-2"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script><script src="js/cafe/public-menu-nearby.js?v=6"></script><script src="js/cafe/data-epoch.js?v=2"></script><script src="js/cafe/order-alerts.js?v=messages-hub-1"></script><script src="js/delivery/grab-tracking.js?v=grab-pickup-photo-1"></script><script src="js/cafe/order-inbox.js?v=grab-pickup-photo-1"></script><script src="js/cafe/public-menu-extras.js?v=mobile-proof-2"></script><script src="js/delivery/green-evidence.js?v=1"></script>
+<script src="js/maps/delivery-zone.js"></script><script src="js/maps/umma-maps.js?v=5"></script><script src="js/vendor/libphonenumber-1.13.17.min.js"></script><script src="js/cafe/delivery-phone.js?v=1"></script><script src="js/cafe/public-menu-delivery.js?v=18"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script><script src="js/cafe/public-menu-nearby.js?v=6"></script><script src="js/cafe/data-epoch.js?v=2"></script><script src="js/cafe/order-alerts.js?v=messages-hub-1"></script><script src="js/delivery/grab-tracking.js?v=grab-pickup-photo-1"></script><script src="js/cafe/order-inbox.js?v=grab-pickup-photo-1"></script><script src="js/cafe/public-menu-extras.js?v=mobile-proof-2"></script><script src="js/delivery/green-evidence.js?v=1"></script>
 <script src="js/cafe/product-photo.js?v=samsa-variants-1"></script>
 <script src="js/cafe/combo-configurator.js?v=approximate-portion-1"></script>
 <script src="js/cafe/public-storefront.js?v=readable-catalog-1"></script>
@@ -2912,6 +2988,7 @@ async function submitSpecialCheckout(){
 }
 function checkoutStage(stage){
   $('checkout').dataset.stage=stage;
+  if(stage==='receipt'){$('success').removeAttribute('data-qr-details');if(lastOrder)syncQrReceiptView(lastOrder);}
   if(stage!=='checkout')window.ummaPublicDelivery?.releaseMap?.();
   if(stage==='cart'){lastStatus=null;$('result').hidden=true;}
   $('closeCart').hidden=stage==='cart';
@@ -3352,6 +3429,36 @@ function renderDeliveryProgress(order){
  if(model.tracking){const link=document.createElement('a');link.className='plain-btn bank-link';link.textContent=model.trackLabel;link.href=model.tracking;if(new URL(model.tracking,document.baseURI).origin!==location.origin)link.target='_blank';link.rel='noopener noreferrer';panel.append(link);}
 }
 
+let qrDetailOrderId=null;
+function syncQrReceiptView(order){
+ const success=$('success'),toggle=$('qrDetailsToggle');
+ const qrActive=order.paymentMethod==='qr'&&order.paymentStatus==='pending'&&!$('guestPayment').hidden;
+ if(!qrActive||qrDetailOrderId!==order.id)success.removeAttribute('data-qr-details');
+ qrDetailOrderId=qrActive?order.id:null;
+ toggle.hidden=!qrActive;
+ const detail=qrActive&&success.hasAttribute('data-qr-details');
+ toggle.setAttribute('aria-expanded',String(detail));
+ const label=toggle.querySelector('span'),key=detail?'Назад':'Подробнее';
+ label.dataset.i18n=key;label.textContent=t(key);
+ const delivery=order.orderType==='delivery'||order.order_type==='delivery'||Number(order.deliveryFeeVnd)>0;
+ const rows=[
+  ['qrSubtotalRow','qrSubtotal',order.subtotalVnd,delivery||Number(order.discountVnd)>0],
+  ['qrDeliveryRow','qrDelivery',order.deliveryFeeVnd,delivery],
+  ['qrDiscountRow','qrDiscount',-Number(order.discountVnd),Number(order.discountVnd)>0]
+ ];
+ let visible=false;
+ for(const [row,id,amount,show] of rows){
+  const valid=qrActive&&show&&amount!==null&&amount!==undefined&&Number.isFinite(Number(amount));
+  $(row).hidden=!valid;if(valid){$(id).textContent=money(Number(amount));visible=true;}
+ }
+ $('qrCompactAmounts').hidden=!visible;
+}
+$('qrDetailsToggle').addEventListener('click',()=>{
+ if(!lastOrder||$('guestPayment').hidden)return;
+ $('success').toggleAttribute('data-qr-details');
+ syncQrReceiptView(lastOrder);
+ $('checkout').scrollTop=0;$('checkout').querySelector('.checkout-body').scrollTop=0;
+});
 function renderSuccess(){
   renderReceiptLinks();
   if(!lastOrder)return;
@@ -3364,6 +3471,7 @@ function renderSuccess(){
   $('success').toggleAttribute('data-kaspi-pending', lastOrder.payment?.currency==='KZT'&&!$('numberTransfer').hidden);
   $('successNumber').textContent=t('Заказ №{number}',{number:String(lastOrder.orderNumber)});
   $('successTotal').textContent=money(lastOrder.totalVnd);
+  syncQrReceiptView(lastOrder);
   renderDeliveryProgress(lastOrder);
   window.ummaGreenEvidence?.render(lastOrder,I.locale());
   const courierContact=$('receiptCourierContact');

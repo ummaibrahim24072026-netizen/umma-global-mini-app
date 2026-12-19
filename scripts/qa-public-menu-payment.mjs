@@ -193,6 +193,19 @@ for(const method of ['cash','qr']){
  assert.match(receiptLines.textContent,/Шурпа2 × 45\D?000.*90\D?000/);
  assert.equal(d.getElementById('receiptCash').hidden,true);
  if(method==='qr'){
+  const detailsToggle=d.getElementById('qrDetailsToggle'),receipt=d.getElementById('success');
+  assert.equal(detailsToggle.hidden,false,'QR payment has a compact order details control');
+  assert.equal(detailsToggle.getAttribute('aria-expanded'),'false');
+  assert.equal(receipt.hasAttribute('data-qr-details'),false,'payment opens on the compact view');
+  detailsToggle.click();
+  assert.equal(detailsToggle.getAttribute('aria-expanded'),'true');
+  assert.equal(receipt.hasAttribute('data-qr-details'),true);
+  assert.match(receiptLines.textContent,/Шурпа/,'original order lines are retained');
+  detailsToggle.click();
+  assert.equal(detailsToggle.getAttribute('aria-expanded'),'false');
+  assert.equal(receipt.hasAttribute('data-qr-details'),false);
+  assert.equal(d.getElementById('guestPayment').hidden,false,'returning to payment keeps bank and QR');
+  assert.equal(d.getElementById('attachGuestTransferProof').hidden,false,'receipt attachment stays available');
   const bank=d.getElementById('paymentBank');
   const qr=d.getElementById('guestPaymentQr');
   const appLink=d.getElementById('openBank');

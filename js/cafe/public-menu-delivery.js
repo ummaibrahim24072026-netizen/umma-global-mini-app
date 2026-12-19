@@ -95,7 +95,7 @@ function fitVisibleMap(scroll=false){
 function releaseMap(){
  mapGeneration++;
  resizeObserver?.disconnect();resizeObserver=null;
- map?.remove();map=null;marker=null;$('deliveryMap').hidden=true;
+ map?.remove?.();map=null;marker=null;$('deliveryMap').hidden=true;
 }
 function openMap(){
  if(!isDelivery())return;
@@ -120,9 +120,9 @@ function openMap(){
    if(typeof ResizeObserver==='function'){resizeObserver=new ResizeObserver(()=>fitVisibleMap());resizeObserver.observe(canvas);}
    requestAnimationFrame(()=>requestAnimationFrame(()=>fitVisibleMap(true)));
   }catch{
-   resizeObserver?.disconnect();resizeObserver=null;map?.remove();map=null;marker=null;canvas.hidden=true;button.hidden=false;
+   resizeObserver?.disconnect();resizeObserver=null;map?.remove?.();map=null;marker=null;canvas.hidden=true;button.hidden=false;
    if(statusKey===choosePoint)text(mapUnavailable);
-  }finally{opening=null;}
+  }finally{opening=null;if(version!==mapGeneration&&isDelivery()&&!map&&$('checkout')?.open&&$('checkout').dataset.stage==='checkout')void openMap();}
  })();
  return opening;
 }
