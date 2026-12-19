@@ -1,5 +1,8 @@
 (()=>{
  'use strict';
+ const style=document.createElement('style');
+ style.textContent='.umma-grab-staff{width:100%;min-width:0;flex:1 1 100%;box-sizing:border-box}.umma-grab-staff p{overflow-wrap:anywhere;margin:4px 0}.umma-grab-staff-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.umma-grab-staff-actions .kitchen-action{box-sizing:border-box;width:100%;min-width:0;min-height:38px;margin:0;padding:7px 8px;white-space:normal;overflow-wrap:anywhere;text-align:center;line-height:1.2}.umma-grab-staff-actions > :first-child{grid-column:1/-1}.umma-grab-staff-actions [role=status]:empty{display:none}';
+ document.head.append(style);
  const stages={
   booking:['Заказываем курьера','Requesting a courier','Đang đặt tài xế'],
   booked:['Курьер вызван','Courier requested','Đã gọi tài xế'],
@@ -51,17 +54,17 @@
   const page=document.querySelector('.tracking');
   if(!frame||!panel||!page)return false;
   page.classList.add('tracking--grab');
-  const embed=allingoLink(data?.allingoUrl);
+  const embed=null; // Never embed the full provider portal in the UMMA customer view.
   frame.hidden=!embed;
   frame.title=localize(['Карта доставки Allingo','Allingo delivery map','Bản đồ giao hàng Allingo'],locale);
   if(embed&&frame.getAttribute('src')!==embed)frame.src=embed;
   if(!embed)frame.removeAttribute('src');
-  const events=Array.isArray(data?.timeline)?data.timeline:[];
+  const events=Array.isArray(data?.timeline)?data.timeline.filter(event=>event.stage!=='update'):[];
   const list=panel.querySelector('ol');
   const waiting=panel.querySelector('[data-photo-status]');
   panel.hidden=!events.length&&!data?.checkingPhotos;
   const toggle=document.getElementById('grabTimelineToggle');
-  const hasMap=Boolean(embed)||document.getElementById('map')?.hidden===false;
+  const hasMap=document.getElementById('map')?.hidden===false;
   if(toggle){
    const syncToggle=()=>{
     if(!hasMap||panel.hidden)page.classList.remove('tracking--history');
@@ -91,6 +94,7 @@
    const name=document.createElement('strong');
    name.textContent=event.stage==='update'&&event.label?event.label:title(event.stage,locale);
    row.append(name);
+   row.dataset.stage=event.stage;
    if(typeof event.at==='string'&&Number.isFinite(Date.parse(event.at))){
     const time=document.createElement('time');
     time.dateTime=event.at;
@@ -151,10 +155,9 @@
      const phone=data.phone;
      const options=[];
      if(/^\+84[1-9][0-9]{8,9}$/.test(phone)){
-      options.push(['https://zalo.me/0'+phone.slice(3),['Написать в Zalo','Message on Zalo','Nhắn qua Zalo']]);
+      options.push(['https://zalo.me/0'+phone.slice(3),['Открыть Zalo','Open Zalo','Mở Zalo']]);
      }
      options.push(
-      ['https://wa.me/'+phone.slice(1),['Написать в WhatsApp','Message on WhatsApp','Nhắn qua WhatsApp']],
       ['sms:'+phone,['Написать SMS','Send SMS','Gửi SMS']],
       ['tel:'+phone,['Позвонить','Call','Gọi điện']],
      );
@@ -180,7 +183,7 @@
  }
  function trackingLink(view){
   if(typeof view?.shareKey!=='string'||!/^[a-f0-9]{64}$/.test(view.shareKey))return carrierLink(view?.trackingUrl);
-  const url=new URL('delivery-tracking.html?v=fullscreen-2',document.baseURI);
+  const url=new URL('delivery-tracking.html?v=umma-delivery-3',document.baseURI);
   url.hash=new URLSearchParams({grab:view.shareKey}).toString();
   return url.href;
  }
@@ -203,7 +206,7 @@
   const copy=address?'<button type="button" class="kitchen-action" data-grab-copy="'+escape(address)+'">Скопировать ссылку клиенту</button>':'';
   const manage=['booked','assigned','arrived','picked_up','review','returning'].includes(view.stage)?
    '<a class="kitchen-action" href="https://business.allingo.vn" target="_blank" rel="noopener noreferrer">Открыть Allingo</a>':'';
-  return '<section><p><strong>Grab Express'+id+'</strong> · '+title(view.stage,'ru')+'</p>'+link+copy+manage+'<p role="status" data-grab-copy-status></p></section>';
+  return '<section class="umma-grab-staff"><p><strong>Grab Express'+id+'</strong> · '+title(view.stage,'ru')+'</p><div class="umma-grab-staff-actions">'+link+copy+manage+'<p role="status" data-grab-copy-status></p></div></section>';
  }
  document.addEventListener('click',async event=>{
   const button=event.target.closest?.('[data-grab-copy]');

@@ -372,13 +372,20 @@ function labels(){
   ?window.ummaGrabTracking.title(data.stage,I.locale()):label?t(label):'';
  const carrier=$('grabCarrierLink');
  if(carrier&&grabTracking){
-  const link=window.ummaGrabTracking.allingoLink(data?.allingoUrl)||window.ummaGrabTracking.carrierLink(data?.trackingUrl);
-  carrier.hidden=!link;
+  const link=window.ummaGrabTracking.carrierLink(data?.trackingUrl)||window.ummaGrabTracking.allingoLink(data?.allingoUrl);
+  carrier.hidden=!link||isTerminal(data)||(Boolean(point(data))&&Date.now()-Date.parse(data.updatedAt)<60000);
   if(link)carrier.href=link;else carrier.removeAttribute('href');
   const lang=I.locale().toLowerCase().slice(0,2);
-  carrier.textContent=window.ummaGrabTracking.allingoLink(data?.allingoUrl)
-   ?({ru:'Открыть в Allingo',vi:'Mở trong Allingo'}[lang]||'Open in Allingo')
-   :window.ummaGrabTracking.trackLabel(I.locale());
+  carrier.textContent=({ru:'Карта перевозчика',vi:'Bản đồ đơn vị giao hàng'}[lang]||'Carrier map');
+  const info=$('grabLiveInfo');
+  if(info){
+   const activeDelivery=data&&!isTerminal(data);
+   const pickup=data?.timeline?.find(event=>event.stage==='picked_up');
+   const elapsed=pickup&&Number.isFinite(Date.parse(pickup.at))?Math.max(0,Math.floor((Date.now()-Date.parse(pickup.at))/60000)):null;
+   const labels={ru:['Координаты ещё не получены','В пути','мин'],vi:['Chưa nhận được vị trí','Đang giao','phút'],en:['Waiting for courier location','In transit','min']}[lang]||['Waiting for courier location','In transit','min'];
+   info.textContent=activeDelivery?[!point(data)?labels[0]:'',elapsed!==null?labels[1]+' · '+elapsed+' '+labels[2]:''].filter(Boolean).join(' · '):'';
+   info.hidden=!info.textContent;
+  }
   window.ummaGrabTracking.renderDetails(data,I.locale());
  }
  const notice=[disconnected&&t('Нет связи'),connectionKey].filter(Boolean).join(' · ');
@@ -421,7 +428,7 @@ async function poll(){
   if(isTerminal(next)&&!(grabTracking&&next.checkingPhotos)){stopped=true;stopRealtime();}
   else if(!document.hidden)startRealtime(next.channel);
   try{
-   if(!grabTracking||(point(next)&&!window.ummaGrabTracking.allingoLink(next.allingoUrl)))drawPosition(next);
+   if(!grabTracking||point(next)||point(next.destination))drawPosition(next);
    else hideMap();
   }catch{hideMap();connectionKey=t('Не удалось загрузить карту');}
   window.ummaOrderInbox?.publish({...next,id:'delivery:'+next.number},t);labels();
@@ -433,19 +440,19 @@ async function poll(){
  }catch{
   if(!stopped){
    disconnected=true;
-   if(data&&(!grabTracking||(point(data)&&!window.ummaGrabTracking.allingoLink(data.allingoUrl))))try{drawPosition(data);}catch{}
+   if(data&&(!grabTracking||point(data)||point(data.destination)))try{drawPosition(data);}catch{}
    labels();
   }
  }finally{
   clearTimeout(timeout);active=false;
-  if(!stopped)timer=setTimeout(poll,refreshQueued?0:grabTracking?30000:3000);
+  if(!stopped)timer=setTimeout(poll,refreshQueued?0:grabTracking?5000:3000);
   refreshQueued=false;
  }
 }
 window.addEventListener('offline',()=>{
  if(stopped)return;
  disconnected=true;stopRealtime();controller?.abort();
- if(data&&(!grabTracking||(point(data)&&!window.ummaGrabTracking.allingoLink(data.allingoUrl))))try{drawPosition(data);}catch{}
+ if(data&&(!grabTracking||point(data)||point(data.destination)))try{drawPosition(data);}catch{}
  labels();
 });
 window.addEventListener('online',()=>void poll());
@@ -461,3 +468,4 @@ if(grabTracking?hex.test(grabKey):hex.test(token)||(uuid.test(orderId)&&uuid.tes
  closeTracking();
 }
 })();
+

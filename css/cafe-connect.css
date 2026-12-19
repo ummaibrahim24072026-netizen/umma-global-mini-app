@@ -1341,3 +1341,18 @@ body.public-cafe-menu #customerChatDialog .connect-thread[data-follow-bottom="1"
 .connect-inline-photo{min-height:44px}
 .connect-inline-photo .connect-photo-open{width:max-content;max-width:100%}
 .connect-inline-photo .connect-photo-open img{max-height:min(42dvh,420px);width:auto;object-fit:contain}
+
+
+/* POD previews reserve the same footprint before and after image loading. */
+.connect-thread > :is(.umma-grab-pickup-message,.umma-grab-delivered-message) {
+  width:min(78%,300px); max-width:100%; box-sizing:border-box; padding:10px 12px;
+}
+:is(.umma-grab-pickup-message,.umma-grab-delivered-message) .connect-inline-photo { margin-block:6px; width:100%; }
+:is(.umma-grab-pickup-message,.umma-grab-delivered-message) .connect-photo-open {
+  display:grid; place-items:center; width:100%; height:clamp(96px,25vw,150px);
+  overflow:hidden; border-radius:9px; background:#e9f5f5; padding:0;
+}
+:is(.umma-grab-pickup-message,.umma-grab-delivered-message) .connect-photo-open img:not([hidden]) {
+  width:100%; height:100%; max-height:100%; object-fit:contain;
+}
+:is(.umma-grab-pickup-message,.umma-grab-delivered-message) .connect-photo-open span {font-size:12px;padding:6px}

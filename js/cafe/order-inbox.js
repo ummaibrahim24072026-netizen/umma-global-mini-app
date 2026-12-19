@@ -71,13 +71,14 @@ function grabProofMessage(grab,messages,id,copy,clock,language,stage){
  row.className='connect-chat-bubble '+(stage==='picked_up'?'umma-grab-pickup-message':'umma-grab-delivered-message');
  row.dataset.direction='staff';
  row.dataset.timelineAt=String(at);
+ row.dataset.proofKey=JSON.stringify([id,stage,at,language,[...urls]]);
  const text=document.createElement('strong');
  text.textContent=copy.order+' №'+id+' · '+copy[stage];
  row.append(text);
  const labels=stage==='picked_up'?pickupPhotoCopy:deliveredPhotoCopy;
  const [label,error]=labels[language]||labels.en;
  for(const url of urls){
-  const attachment=window.ummaConnectMedia?.inlineAttachment('photo',label,()=>url,error);
+  const attachment=window.ummaConnectMedia?.inlineAttachment('photo',label,()=>url,error,{eager:true});
   if(attachment)row.append(attachment);
  }
  const meta=document.createElement('div');
@@ -314,7 +315,8 @@ function renderChatFeed(list,openOrderId){
   preferences=new Map();
   stagePreferences.set(list,preferences);
  }
- for(const row of list.querySelectorAll(':scope > :is(.umma-chat-order-card,.umma-chat-day,.umma-grab-pickup-message,.umma-grab-delivered-message)'))row.remove();
+ const oldProofs=new Map();
+ for(const row of list.querySelectorAll(':scope > :is(.umma-chat-order-card,.umma-chat-day,.umma-grab-pickup-message,.umma-grab-delivered-message)')){if(row.dataset.proofKey)oldProofs.set(row.dataset.proofKey,row);row.remove();}
  let targetCard;
  const language=document.documentElement.lang.split('-')[0];
  const copy=chatCopy[language]||chatCopy.en;
@@ -347,7 +349,7 @@ function renderChatFeed(list,openOrderId){
   if(grab){
    for(const stage of ['picked_up','delivered']){
     const proof=grabProofMessage(grab,messages,id,copy,grabClock,language,stage);
-    if(proof)pickupMessages.push(proof);
+    if(proof){const key=proof.row.dataset.proofKey;const existing=oldProofs.get(key);if(existing)proof.row=existing;pickupMessages.push(proof);}
    }
   }
   const {timeline,status,finished,cancelled}=orderTimeline(messages,state,receipt,copy,greenCopy,grab?grabClock:clock,id,language);
@@ -385,7 +387,7 @@ function renderChatFeed(list,openOrderId){
   }
 
   const pickupStage=timeline.querySelector('[data-stage="picked_up"]:not([data-state="upcoming"])');
-  const courier=!grab&&!cancelled&&receipt?.id&&receipt.requestKey
+  const courier=!grab&&!cancelled&&receipt?.dispatchMode==='inhouse'&&receipt?.id&&receipt.requestKey
    ?courierChip(receipt,copy.courierChat,card,list,!!pickupStage):null;
   if(grab&&!finished&&!cancelled){
    const key=JSON.stringify([id,grab.shareKey,grab.stage,language]);
@@ -519,11 +521,12 @@ function publish(order,t=null){
   data.messages.push({orderId:id,number,value,at});
   added++;
  }
+ const stateChanged=!old||Object.keys(next).some(key=>key!=='_at'&&JSON.stringify(next[key])!==JSON.stringify(old[key]));
  if(!old||at>=(old._at||0))data.states[id]=next;
  if(event)data.events=[...data.events,event].slice(-200);
  data.messages.sort((a,b)=>a.at-b.at);
  const shouldSound=old&&added>0&&at>data.readAt;
- save();
+ if(stateChanged||added||event)save();
  if(shouldSound)window.ummaOrderAlerts?.sound();
 }
 const orderStages=['pending','confirmed','preparing','ready','completed'];
@@ -686,3 +689,4 @@ button.onclick=()=>{if(window.ummaCustomerConnect?.open)window.ummaCustomerConne
 if(inHub){button.hidden=true;button.setAttribute('aria-hidden','true');}
 window.addEventListener('umma-menu:languagechange',render);window.ummaOrderInbox={publish,open,renderChatFeed,updateCourierChats,photoReceipt(find){findPhotoReceipt=find;},reset(){orderPhotoViewer?.close();photoCache=new Map();stagePreferences=new WeakMap();grabContactControls=new WeakMap();data={states:{},messages:[],readAt:0};save();document.querySelector('dialog[data-umma-inbox]')?.close();}};render();
 })();
+

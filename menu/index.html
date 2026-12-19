@@ -522,7 +522,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   .public-cafe-menu #checkout #success[data-cash-pending="true"] #paymentState:before{flex-basis:36px;width:36px;height:36px}
   .public-cafe-menu #checkout #success[data-cash-pending="true"] #receiptHint{margin-left:45px!important}
 }
-</style><script defer src="js/core/screen-awake.js?v=profile-screen-1"></script><link rel="stylesheet" href="css/interface-polish.css?v=palette-1"><link rel="stylesheet" href="css/cafe-connect.css?v=photo-visible-4"><link rel="stylesheet" href="css/connect-video-circles.css?v=chat-photo-5"><script defer src="js/core/pwa-registration.js?v=1"></script><link rel="stylesheet" href="css/customer-cafe.css?v=spotlight-layout-1"><link rel="stylesheet" href="css/connect-calls.css?v=call-stability-1"><link rel="stylesheet" href="css/delivery-chat.css?v=courier-web-alerts-1">
+</style><script defer src="js/core/screen-awake.js?v=profile-screen-1"></script><link rel="stylesheet" href="css/interface-polish.css?v=palette-1"><link rel="stylesheet" href="css/cafe-connect.css?v=umma-delivery-3"><link rel="stylesheet" href="css/connect-video-circles.css?v=chat-photo-5"><script defer src="js/core/pwa-registration.js?v=1"></script><link rel="stylesheet" href="css/customer-cafe.css?v=umma-delivery-3"><link rel="stylesheet" href="css/connect-calls.css?v=call-stability-1"><link rel="stylesheet" href="css/delivery-chat.css?v=courier-web-alerts-1">
 <style id="umma-receipt-status-v49">
 /* Critical payment status styling: last in head to beat stale theme rules. */
 #checkout[data-stage="receipt"] .checkout-header {
@@ -1511,7 +1511,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 </section><p id="syncState" class="guest-hint" role="status"></p><button type="button" id="newOrder" class="primary" data-i18n="Вернуться в меню">Вернуться к меню</button></section>
 </div></dialog>
 <script src="js/vendor/qrcode-generator.js?v=1"></script>
-<script src="js/maps/delivery-zone.js"></script><script src="js/maps/umma-maps.js?v=5"></script><script src="js/vendor/libphonenumber-1.13.17.min.js"></script><script src="js/cafe/delivery-phone.js?v=2"></script><script src="js/cafe/public-menu-delivery.js?v=19"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script><script src="js/cafe/public-menu-nearby.js?v=6"></script><script src="js/cafe/data-epoch.js?v=2"></script><script src="js/cafe/order-alerts.js?v=messages-hub-1"></script><script src="js/delivery/grab-tracking.js?v=allingo-pod-2"></script><script src="js/cafe/order-inbox.js?v=allingo-pod-2"></script><script src="js/cafe/public-menu-extras.js?v=allingo-pod-2"></script><script src="js/delivery/green-evidence.js?v=1"></script>
+<script src="js/maps/delivery-zone.js"></script><script src="js/maps/umma-maps.js?v=5"></script><script src="js/vendor/libphonenumber-1.13.17.min.js"></script><script src="js/cafe/delivery-phone.js?v=2"></script><script src="js/cafe/public-menu-delivery.js?v=19"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script><script src="js/cafe/public-menu-nearby.js?v=6"></script><script src="js/cafe/data-epoch.js?v=2"></script><script src="js/cafe/order-alerts.js?v=messages-hub-1"></script><script src="js/delivery/grab-tracking.js?v=umma-delivery-3"></script><script src="js/cafe/order-inbox.js?v=umma-delivery-3"></script><script src="js/cafe/public-menu-extras.js?v=umma-delivery-3"></script><script src="js/delivery/green-evidence.js?v=1"></script>
 <script src="js/cafe/product-photo.js?v=samsa-variants-1"></script>
 <script src="js/cafe/combo-configurator.js?v=approximate-portion-1"></script>
 <script src="js/cafe/public-storefront.js?v=readable-catalog-1"></script>
@@ -3597,7 +3597,7 @@ function receiptHint(order){
 }
 function canReadCourierChat(order){
   return Boolean(order?.id&&order.requestKey&&(order.orderType||order.order_type)==='delivery'&&
-    order.status!=='cancelled'&&!order.grabDelivery&&!order.greenSmStage&&!order.isGreenSm);
+    order.status!=='cancelled'&&order.dispatchMode==='inhouse'&&!order.grabDelivery&&!order.greenSmStage&&!order.isGreenSm);
 }
 window.ummaHasGuestOrders=()=>[...receipts.values()].some(order=>order.id&&order.requestKey);
 window.ummaCourierReceipts=()=>[...receipts.values()].reverse().filter(canReadCourierChat);
@@ -3619,7 +3619,7 @@ function deliveryProgressModel(order,locale='ru') {
  const tr=(ru,en,vi)=>[ru,en,vi][lang];
  const grab=order.grabDelivery;
  const green=!grab&&(order.isGreenSm===true||Boolean(order.greenSmStage));
- const delivered=order.status==='completed'||order.greenSmStage==='delivered'||order.deliveryStatus==='delivered';
+ const delivered=order.status==='completed'||order.grabDelivery?.stage==='delivered'||order.greenSmStage==='delivered'||order.deliveryStatus==='delivered';
  const phase=grab?.stage||(green?order.greenSmStage:order.deliveryStatus);
  const steps=[tr('Заказ оформлен','Order placed','Đã đặt hàng'),tr('Готовится','Preparing','Đang chuẩn bị'),tr('Заказ готов','Order ready','Đơn hàng đã sẵn sàng'),tr('Курьер назначается','Courier dispatch','Đang điều phối tài xế'),tr('Курьер в пути','Out for delivery','Đang giao hàng'),tr('Заказ доставлен','Delivered','Đã giao hàng')];
  let active=0;
@@ -3632,8 +3632,8 @@ function deliveryProgressModel(order,locale='ru') {
  if(active===3)title=phase==='booked'?tr('Курьер вызван','Courier requested','Đã gọi tài xế'):phase==='arrived'?tr('Курьер прибыл','Courier arrived','Tài xế đã đến'):tr('Курьер назначен','Courier assigned','Đã có tài xế');
  if(order.paymentStatus==='pending'&&order.paymentMethod!=='cash'&&!delivered&&active===0)title=tr('Ожидаем подтверждение оплаты','Awaiting payment confirmation','Đang chờ xác nhận thanh toán');
  if(grab){
-  title=window.ummaGrabTracking?.title(grab.stage,locale)||title;
-  return {green:false,active,title,steps,delivered,tracking:window.ummaGrabTracking?.trackingLink(grab),heading:'Grab Express',trackLabel:window.ummaGrabTracking?.trackLabel(locale)||'Grab Express'};
+  title=delivered?steps[5]:window.ummaGrabTracking?.title(grab.stage,locale)||title;
+  return {green:false,active,title,steps,delivered,tracking:window.ummaGrabTracking?.trackingLink(grab),heading:'Grab Express',contact:delivered?null:{stage:grab.stage,shareKey:grab.shareKey},trackLabel:window.ummaGrabTracking?.trackLabel(locale)||'Grab Express'};
  }
  const raw=order.greenSmTrackingUrl;
  const tracking=green&&!delivered&&order.paymentStatus==='paid'&&['assigned','arrived','picked_up'].includes(phase)&&typeof raw==='string'&&raw.length<=1000&&/^https:\/\/(?:[a-z0-9-]+\.)*(?:greensm\.com|xanhsm\.com)\/[a-z0-9][^\s\\\x00-\x1f\x7f]*$/i.test(raw)?raw:null;
@@ -3659,6 +3659,7 @@ function renderDeliveryProgress(order){
  panel.replaceChildren(heading,current,steps);
  if(model.note){const note=document.createElement('small');note.textContent=model.note;panel.append(note);}
  if(model.tracking){const link=document.createElement('a');link.className='plain-btn bank-link';link.textContent=model.trackLabel;link.href=model.tracking;if(new URL(model.tracking,document.baseURI).origin!==location.origin)link.target='_blank';link.rel='noopener noreferrer';panel.append(link);}
+ if(model.contact){const contact=window.ummaGrabTracking?.contactButton(model.contact,I.locale());if(contact)panel.append(contact);}
 }
 
 let qrDetailOrderId=null;
@@ -3730,7 +3731,8 @@ function renderSuccess(){
    tracking.href=url.href;
   }
   else tracking.removeAttribute('href');
-  const cashPending=paymentPending(lastOrder) && /наличн|cash/i.test(String(lastOrder.paymentMethod||lastOrder.paymentType||lastOrder.payment_method||$('paymentState').textContent||''));
+  $('success').toggleAttribute('data-delivery-compact',(lastOrder.orderType||lastOrder.order_type)==='delivery'&&$('guestPayment').hidden&&$('numberTransfer').hidden&&$('guestForeignPayment').hidden);
+  const cashPending=(lastOrder.orderType||lastOrder.order_type)!=='delivery'&&paymentPending(lastOrder) && /наличн|cash/i.test(String(lastOrder.paymentMethod||lastOrder.paymentType||lastOrder.payment_method||$('paymentState').textContent||''));
   $('success').dataset.cashPending=String(cashPending);
   if(cashPending){
     $('paymentState').textContent=t('Оплатите заказ наличными у кассира');
@@ -4146,4 +4148,4 @@ else if(!pending){
  }catch{}
 }
 load();
-</script><script src="js/cafe/connect-local-translation.js?v=6"></script><script src="js/cafe/connect-media.js?v=chat-photo-5"></script><script src="js/cafe/connect-composer.js?v=courier-chat-layout-1"></script><script src="js/cafe/connect-realtime.js?v=fulfillment-1" data-fulfillment-realtime></script><script src="js/cafe/customer-connect.js?v=grab-pickup-photo-1"></script><script src="js/cafe/customer-messages.js?v=direct-messages-1"></script><script src="js/cafe/menu-news.js?v=2"></script></body></html>
+</script><script src="js/cafe/connect-local-translation.js?v=6"></script><script src="js/cafe/connect-media.js?v=umma-delivery-3"></script><script src="js/cafe/connect-composer.js?v=courier-chat-layout-1"></script><script src="js/cafe/connect-realtime.js?v=fulfillment-1" data-fulfillment-realtime></script><script src="js/cafe/customer-connect.js?v=umma-delivery-3"></script><script src="js/cafe/customer-messages.js?v=direct-messages-1"></script><script src="js/cafe/menu-news.js?v=2"></script></body></html>

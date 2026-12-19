@@ -646,13 +646,14 @@
   for(const album of container.querySelectorAll('.connect-inline-album'))album.releaseAlbum();
  }
  function render(list,messages,create,receipt){
-  const rows=new Map(Array.from(list.children,row=>[row.dataset.connectMessage,row]));
+  const rows=new Map(Array.from(list.querySelectorAll(':scope > [data-connect-message]'),row=>[row.dataset.connectMessage,row]));
   messages.forEach((message,index)=>{
    const row=rows.get(message.id)||create(message);
    row.dataset.connectMessage=message.id;
    const read=row.querySelector('.connect-receipt');
    if(read)read.textContent=receipt(message,row);
-   if(list.children[index]!==row)list.insertBefore(row,list.children[index]||null);
+   const existing=list.querySelectorAll(':scope > [data-connect-message]')[index];
+   if(existing!==row)list.insertBefore(row,existing||null);
    rows.delete(message.id);
   });
   for(const row of rows.values()){
@@ -662,3 +663,4 @@
  }
  window.ummaConnectMedia={player,attachment,publicVoice,formatVoiceTime,inlineAttachment,inlineAlbum,albumFiles,releaseAlbums,videoCircle,translatedText,render,language,voiceTranslation,upload};
 })();
+

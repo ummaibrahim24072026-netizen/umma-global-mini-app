@@ -182,3 +182,13 @@ body {
 #grabTimeline time { display: block; margin-top: 3px; font-size: .8125rem; }
 .grab-gallery { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .grab-gallery img { display: block; width: 100px; height: 84px; object-fit: cover; border-radius: 6px; }
+
+/* Carrier details stay in UMMA; no embedded portal or nested scrolling. */
+#grabLiveInfo { grid-column:1/-1; margin:5px 0 0; text-align:center; font-size:.78rem; color:#063d40; }
+.tracking--grab .tracking-content { background:#f4faf9; }
+#grabTimeline { padding:14px 18px; }
+#grabTimeline ol { border-left:2px solid #c4e7e7; margin-left:7px; padding-left:20px; }
+#grabTimeline li { position:relative; padding:12px 0; }
+#grabTimeline li::before { content:""; position:absolute; left:-27px; top:16px; width:12px; height:12px; border:2px solid white; border-radius:50%; background:#00B8C8; box-shadow:0 0 0 1px #00B8C8; }
+#grabTimeline li:last-child { border-bottom:0; color:#007d86; }
+#grabTimeline li[data-stage="delivered"]::before { background:#bda455; box-shadow:0 0 0 1px #bda455; }

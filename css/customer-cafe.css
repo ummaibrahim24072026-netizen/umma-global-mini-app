@@ -1650,3 +1650,21 @@
   box-shadow: 0 4px 20px #00343626;
   font: 700 15px/1.3 system-ui, sans-serif;
 }
+
+
+/* Delivery receipt: compact and stable, with all important actions visible. */
+#checkout[data-stage="receipt"]:has(#success[data-delivery-compact]) {max-height:calc(100dvh - 12px)!important}
+#checkout[data-stage="receipt"] #success[data-delivery-compact] {gap:6px}
+#checkout[data-stage="receipt"] #success[data-delivery-compact] .receipt-status {padding:8px 10px!important;gap:8px!important}
+#checkout[data-stage="receipt"] #success[data-delivery-compact] .receipt-status-icon {width:32px!important;height:32px!important;flex-basis:32px!important}
+#checkout[data-stage="receipt"] #success[data-delivery-compact] .receipt-summary {padding:5px 9px;margin:0}
+#checkout[data-stage="receipt"] #success[data-delivery-compact] .receipt-instructions {padding:6px 8px;margin:0}
+#checkout[data-stage="receipt"] #success[data-delivery-compact] #receiptDetails {max-height:124px;overflow:auto}
+#checkout[data-stage="receipt"] #success[data-delivery-compact] #receiptDeliveryProgress {padding:6px 7px;gap:4px;margin:3px 0}
+#checkout[data-stage="receipt"] #success[data-delivery-compact] #receiptDeliveryProgress .receipt-delivery-current {font-size:13px}
+#checkout[data-stage="receipt"] #success[data-delivery-compact] #receiptDeliveryProgress .receipt-delivery-heading {font-size:12px}
+#checkout[data-stage="receipt"] #success[data-delivery-compact] #receiptDeliveryProgress :is(.bank-link,.umma-chat-order-action) {min-height:36px;padding:6px 8px;margin:2px 0;border:1px solid #b6dbdc;border-radius:12px;background:white;color:#007f89;font:700 12px/1.2 system-ui;display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;width:100%;box-sizing:border-box}
+#checkout[data-stage="receipt"] #success[data-delivery-compact] #receiptDeliveryProgress .umma-grab-contact > div {display:flex;flex-wrap:wrap;gap:4px;font-size:12px}
+#checkout[data-stage="receipt"] #success[data-delivery-compact] #newOrder {min-height:42px;margin:0}
+#checkout[data-stage="receipt"] #success[data-delivery-compact] #receiptHint:empty,
+#checkout[data-stage="receipt"] #success[data-delivery-compact] #syncState:empty {display:none}

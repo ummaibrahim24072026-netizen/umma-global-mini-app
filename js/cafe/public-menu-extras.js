@@ -367,7 +367,7 @@ receiptDetails(value,ctx);
 renderDeliveryConfirmation(value,ctx);
 window.ummaOrderInbox?.publish(value,t);let reserve=$('orderReserveUntil');if(!reserve){reserve=document.createElement('p');reserve.id='orderReserveUntil';$('orderState').after(reserve);}reserve.hidden=!(value.status==='pending'&&value.paymentStatus!=='paid'&&Number.isFinite(Date.parse(value.stockReservedUntil)));if(!reserve.hidden)reserve.textContent=t('Резерв до {time}',{time:new Date(value.stockReservedUntil).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})});window.ummaOrderAlerts?.setOrder(value);
 const statuses={pending:'Заказ отправлен',confirmed:'Заказ принят',preparing:'Готовится',ready:'Заказ готов',completed:value.orderType==='delivery'?'Заказ доставлен':'Заказ выдан',cancelled:'Заказ отменён'};
-const deliveryState=value.status==='ready'&&({courier_assigned:'Курьер назначен',picked_up:'Курьер в пути',delivered:'Заказ доставлен'})[value.deliveryStatus];
+const deliveryState=value.grabDelivery?.stage==='delivered'?'Заказ доставлен':value.status==='ready'&&({courier_assigned:'Курьер назначен',picked_up:'Курьер в пути',delivered:'Заказ доставлен'})[value.deliveryStatus];
 const courierCash=value.orderType==='delivery'&&value.paymentMethod==='cash'&&!value.payment?.currency;
 const waitingPayment=!courierCash&&value.paymentStatus==='pending'&&!['cancelled','completed'].includes(value.status);
 renderForeignPayment(value,waitingPayment);
@@ -420,8 +420,9 @@ async function poll(){
     if(!update.deliveryStatus&&current.deliveryStatus)update.deliveryStatus=current.deliveryStatus;
     const currentReceipts=context?.receiptsToRefresh||context?.activeReceipts;
     if(!currentReceipts?.().includes(current))return;
-    Object.assign(current,update);
-    ctx.updated(current);
+    const changed=Object.keys(update).some(key=>JSON.stringify(current[key])!==JSON.stringify(update[key]));
+    if(changed){Object.assign(current,update);ctx.updated(current);}
+    else if(order===current)$('syncState').textContent='';
    }catch{
     if(order===current)$('syncState').textContent=ctx.t('Не удалось обновить статус. Не оплачивайте повторно; уточните у сотрудника.');
    }
@@ -433,3 +434,4 @@ document.addEventListener('umma:fulfillment-realtime',()=>void poll());
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void poll();});
 window.ummaGuestExtras={receipt,convert,formatForeign,clearReceipt(){order=null;context=null;}};
 })();
+
