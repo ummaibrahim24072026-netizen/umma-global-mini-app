@@ -3915,7 +3915,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)void syncD
 // Frequent checks while ordering; idle browsing can use a longer interval.
 setInterval(()=>{
   const ordering=cart.size>0||$('checkout').open||$('dishDetails').open;
-  if(Date.now()-lastAvailabilityPoll >= (ordering?5000:15000))void refreshAvailability();
+  if(ordering||Date.now()-lastAvailabilityPoll>=15000)void refreshAvailability();
 },5000);
 function resumeCatalog(){
  if(document.hidden)return;
