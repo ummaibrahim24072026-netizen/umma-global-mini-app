@@ -1559,7 +1559,7 @@ function renderCafeSections(){
     steps+'</button>';
   }
   const stackedPhoto=id==='breakfast'||id==='combo';
-  const imageVersion=id==='combo'?'?v=cutout-1':'';
+  const imageVersion=id==='combo'?'?v=three-sesame-2':'';
   const image='<img src="assets/menu-category-art/'+id+'.webp'+imageVersion+'" alt="" decoding="async">';
   const detail=id==='combo'&&comboPrices.length
    ?t('от {amount}',{amount:money(Math.min(...comboPrices))}):t('Смотреть меню');
