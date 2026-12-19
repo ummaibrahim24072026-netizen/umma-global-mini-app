@@ -169,7 +169,7 @@ assert.match(kitchenLive,/refresh\(\{silent:true\}\)/,"background polling must b
 assert.match(kitchen,/if \(!silent\) showMessage\("Загружаем заказы…"/,"silent polling must not show loading text");
 assert.match(kitchen,/if \(changed\) \{\s*lastOrdersFingerprint = fingerprint/,"unchanged orders must not rerender");
 assert.ok(!html.includes('id="kitchenLiveStatus"'),"kitchen refresh status block must not be visible");
-console.log("PASS silent 5-second kitchen polling without unchanged DOM rerender");
+console.log("PASS silent kitchen polling without unchanged DOM rerender");
 
 assert.match(sandbox,/const page=\$\("adminPage"\)/,"superadmin sandbox must attach to administration");
 console.log("PASS kitchen is management-free, superadmin controls retained in admin");
@@ -184,7 +184,8 @@ const listeners={};
 const fakePage={hidden:false,classList:{toggle:()=>false,contains:()=>false}};
 const kitchenContext={
   localStorage:{getItem:k=>fakeStorage.get(k)||null,setItem:(k,v)=>fakeStorage.set(k,v)},
-  document:{body:{dataset:{}},getElementById:id=>id==="cafeKitchenPage"?fakePage:null,addEventListener:(name,fn)=>listeners[name]=fn},
+  URL,
+  document:{currentScript:{src:'https://qa.invalid/js/cafe/kitchen-live.js'},body:{dataset:{}},getElementById:id=>id==="cafeKitchenPage"?fakePage:null,addEventListener:(name,fn)=>listeners[name]=fn},
   window:{addEventListener:()=>{},setInterval:()=>1,ummaKitchen:{rerender(){}},AudioContext:null},
   console
 };
