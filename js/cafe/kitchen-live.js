@@ -12,7 +12,7 @@
   let voiceEnabled=true,playback=Promise.resolve();
   let counterIssues=[],counterInteracted=false;
   const issueQueued=new Set(),issueAnnounced=new Set();
-  const paymentPhrase="Оплата принята.";
+  const paymentPhrase="Альхамду лиллях. Хвала Аллаху. Оплата принята.";
   const atPaymentCounter=()=>!document.hidden&&document.body.dataset.workspace==="pos";
   const paymentScope=()=>document.getElementById("posLocation")?.value||"";
   let paymentLocation="",paymentBaseline=0,paymentStatuses=new Map();
