@@ -12,7 +12,8 @@
   let voiceEnabled=true,playback=Promise.resolve();
   let counterIssues=[],counterInteracted=false;
   const issueQueued=new Set(),issueAnnounced=new Set();
-  const paymentPhrase="Альхамду лиллях. Хвала Аллаху. Оплата принята.";
+  const paymentPraise="الْحَمْدُ لِلَّهِ";
+  const paymentPhrase="Хвала Аллаху. Оплата принята.";
   const atPaymentCounter=()=>!document.hidden&&document.body.dataset.workspace==="pos";
   const paymentScope=()=>document.getElementById("posLocation")?.value||"";
   let paymentLocation="",paymentBaseline=0,paymentStatuses=new Map();
@@ -48,15 +49,16 @@
     }catch{}
   }
 
-  function speak(message,preferFemale=false){
+  function speak(message,preferFemale=false,{language="ru-RU",voice=null}={}){
     return new Promise(resolve=>{
       const timeout=setTimeout(()=>resolve(false),Math.max(15000,message.length*150));
       const finish=success=>{clearTimeout(timeout);resolve(success);};
       try {
         const utterance=new window.SpeechSynthesisUtterance(message);
-        utterance.lang="ru-RU";
+        utterance.lang=language;
         utterance.volume=1;
-        if(preferFemale){
+        if(voice)utterance.voice=voice;
+        if(preferFemale&&!voice){
           const voices=(window.speechSynthesis.getVoices?.()||[]).filter(v=>/^ru(?:[-_]|$)/i.test(v.lang));
           const female=voices.find(v=>/female|milena|katya|irina|svetlana|tatyana|alena|anna|daria|женск/i.test(v.name));
           const natural=voices.find(v=>/google|natural|neural/i.test(v.name)&&!/male|dmitry|pavel|yuri/i.test(v.name));
@@ -100,7 +102,15 @@
     if(!canPlay()||audio?.state!=="running")return false;
     beep(true,true);
     await new Promise(resolve=>setTimeout(resolve,340));
-    return canPlay()?speak(paymentPhrase,true):false;
+    if(!canPlay())return false;
+    const arabicVoices=(window.speechSynthesis?.getVoices?.()||[]).filter(v=>/^ar(?:[-_]|$)/i.test(v.lang));
+    const arabicVoice=arabicVoices.find(v=>/^ar[-_]SA$/i.test(v.lang))||arabicVoices[0];
+    const arabicPlayed=arabicVoice
+      ?await speak(paymentPraise,false,{language:arabicVoice.lang,voice:arabicVoice})
+      :false;
+    if(!canPlay())return false;
+    const russianPlayed=await speak(paymentPhrase,true);
+    return {arabicPlayed,russianPlayed};
   }
 
   function flushPaymentNotices(){
@@ -218,7 +228,9 @@
       await unlockAudio();
       playback=playback.then(()=>playPaymentNotice(atPaymentCounter));
       const spoken=await playback;
-      status.textContent=spoken?"Озвучка оплаты работает."
+      status.textContent=spoken?.arabicPlayed&&spoken?.russianPlayed?"Озвучка оплаты работает."
+        :spoken?.russianPlayed?"Русская озвучка работает. Арабский голос недоступен."
+        :spoken?.arabicPlayed?"Арабская озвучка работает. Русский голос недоступен."
         :audio?.state==="running"?"Звуковой сигнал работает. Голос недоступен на этом устройстве."
         :"Не удалось включить звук. Проверьте настройки браузера.";
     }finally{button.disabled=false;}
