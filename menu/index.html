@@ -522,7 +522,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   .public-cafe-menu #checkout #success[data-cash-pending="true"] #paymentState:before{flex-basis:36px;width:36px;height:36px}
   .public-cafe-menu #checkout #success[data-cash-pending="true"] #receiptHint{margin-left:45px!important}
 }
-</style><script defer src="js/core/screen-awake.js?v=profile-screen-1"></script><link rel="stylesheet" href="css/interface-polish.css?v=palette-1"><link rel="stylesheet" href="css/cafe-connect.css?v=umma-delivery-3"><link rel="stylesheet" href="css/connect-video-circles.css?v=chat-photo-5"><script defer src="js/core/pwa-registration.js?v=1"></script><link rel="stylesheet" href="css/customer-cafe.css?v=umma-delivery-3"><link rel="stylesheet" href="css/connect-calls.css?v=call-stability-1"><link rel="stylesheet" href="css/delivery-chat.css?v=courier-web-alerts-1">
+</style><script defer src="js/core/screen-awake.js?v=profile-screen-1"></script><link rel="stylesheet" href="css/interface-polish.css?v=palette-1"><link rel="stylesheet" href="css/cafe-connect.css?v=proof-grid-1"><link rel="stylesheet" href="css/connect-video-circles.css?v=chat-photo-5"><script defer src="js/core/pwa-registration.js?v=1"></script><link rel="stylesheet" href="css/customer-cafe.css?v=umma-delivery-3"><link rel="stylesheet" href="css/connect-calls.css?v=call-stability-1"><link rel="stylesheet" href="css/delivery-chat.css?v=courier-web-alerts-1">
 <style id="umma-receipt-status-v49">
 /* Critical payment status styling: last in head to beat stale theme rules. */
 #checkout[data-stage="receipt"] .checkout-header {
@@ -1511,7 +1511,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 </section><p id="syncState" class="guest-hint" role="status"></p><button type="button" id="newOrder" class="primary" data-i18n="Вернуться в меню">Вернуться к меню</button></section>
 </div></dialog>
 <script src="js/vendor/qrcode-generator.js?v=1"></script>
-<script src="js/maps/delivery-zone.js"></script><script src="js/maps/umma-maps.js?v=5"></script><script src="js/vendor/libphonenumber-1.13.17.min.js"></script><script src="js/cafe/delivery-phone.js?v=2"></script><script src="js/cafe/public-menu-delivery.js?v=19"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script><script src="js/cafe/public-menu-nearby.js?v=6"></script><script src="js/cafe/data-epoch.js?v=2"></script><script src="js/cafe/order-alerts.js?v=messages-hub-1"></script><script src="js/delivery/grab-tracking.js?v=umma-delivery-3"></script><script src="js/cafe/order-inbox.js?v=umma-delivery-3"></script><script src="js/cafe/public-menu-extras.js?v=umma-delivery-3"></script><script src="js/delivery/green-evidence.js?v=1"></script>
+<script src="js/maps/delivery-zone.js"></script><script src="js/maps/umma-maps.js?v=5"></script><script src="js/vendor/libphonenumber-1.13.17.min.js"></script><script src="js/cafe/delivery-phone.js?v=2"></script><script src="js/cafe/public-menu-delivery.js?v=19"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script><script src="js/cafe/public-menu-nearby.js?v=6"></script><script src="js/cafe/data-epoch.js?v=2"></script><script src="js/cafe/order-alerts.js?v=messages-hub-1"></script><script src="js/delivery/grab-tracking.js?v=umma-delivery-3"></script><script src="js/cafe/order-inbox.js?v=proof-grid-1"></script><script src="js/cafe/public-menu-extras.js?v=umma-delivery-3"></script><script src="js/delivery/green-evidence.js?v=1"></script>
 <script src="js/cafe/product-photo.js?v=samsa-variants-1"></script>
 <script src="js/cafe/combo-configurator.js?v=approximate-portion-1"></script>
 <script src="js/cafe/public-storefront.js?v=readable-catalog-1"></script>
@@ -1520,7 +1520,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 <!-- Voice ordering is temporarily disabled. Load js/cafe/voice-order.js?v=4 to enable it. -->
 <script src="js/cafe/menu-audience.js?v=2"></script>
 <link rel="stylesheet" href="css/cafe-assortment.css?v=7">
-<script src="js/cafe/assortment-copy.js?v=4"></script><script src="js/cafe/assortment-customer.js?v=20261214"></script>
+<script src="js/cafe/assortment-copy.js?v=4"></script><script src="js/cafe/assortment-customer.js?v=hide-wait-history-1"></script>
 <script>
 'use strict';
 const menuCategories = [
@@ -1586,7 +1586,7 @@ let specialCheckout=null, ordinaryCheckout=null;
 const assortment=window.ummaAssortmentCustomer?.mount({
  root:$('products'),button:$('customerAssortment'),language:()=>I.language,locale:()=>I.locale(),
  location:()=>locationId,findProduct:id=>products.find(p=>p.id===id&&!p.unlisted),
- openProduct:p=>showDish(p),render:()=>renderProducts(),checkout:openSpecialCheckout,announceReady:false,
+ openProduct:p=>showDish(p),render:()=>renderProducts(),checkout:openSpecialCheckout,announceReady:false,hideWaitHistory:true,
 });
 let products=[],catalogPreviews=[],cart=new Map(),category='all',query='',busy=false,pending=null,lastOrder=null,receipts=new Map(),lastStatus=null,menuState='loading';
 let catalogRequest=0,loadingCatalog=false,availabilityBusy=false;

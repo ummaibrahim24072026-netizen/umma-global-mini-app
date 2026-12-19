@@ -68,7 +68,7 @@ function grabProofMessage(grab,messages,id,copy,clock,language,stage){
  const urls=new Set(pickups.flatMap(event=>Array.isArray(event.images)?event.images:[])
   .map(url=>tracking?.photoLink(url)).filter(Boolean));
  const row=document.createElement('li');
- row.className='connect-chat-bubble '+(stage==='picked_up'?'umma-grab-pickup-message':'umma-grab-delivered-message');
+ row.className='connect-chat-bubble umma-grab-proof '+(stage==='picked_up'?'umma-grab-pickup-message':'umma-grab-delivered-message');
  row.dataset.direction='staff';
  row.dataset.timelineAt=String(at);
  row.dataset.proofKey=JSON.stringify([id,stage,at,language,[...urls]]);
@@ -77,10 +77,14 @@ function grabProofMessage(grab,messages,id,copy,clock,language,stage){
  row.append(text);
  const labels=stage==='picked_up'?pickupPhotoCopy:deliveredPhotoCopy;
  const [label,error]=labels[language]||labels.en;
+ const gallery=document.createElement('div');
+ gallery.className='umma-grab-proof-grid';
+ gallery.dataset.count=String(urls.size);
  for(const url of urls){
   const attachment=window.ummaConnectMedia?.inlineAttachment('photo',label,()=>url,error,{eager:true});
-  if(attachment)row.append(attachment);
+  if(attachment)gallery.append(attachment);
  }
+ if(gallery.childElementCount)row.append(gallery);
  const meta=document.createElement('div');
  meta.className='connect-message-meta';
  const time=document.createElement('small');

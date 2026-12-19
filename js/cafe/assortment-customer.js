@@ -33,7 +33,7 @@
   (active?' fill="currentColor"':'')+'/>'+
   '<path d="M4.5 4.5A8.5 8.5 0 0 0 2.5 9m17-4.5a8.5 8.5 0 0 1 2 4.5"/></svg>';
  function mount(options){
-  const {root,button,announceReady=true}=options;
+  const {root,button,announceReady=true,hideWaitHistory=false}=options;
   const {language,locale,location,findProduct,openProduct,render,checkout}=options;
   const t=key=>copy.text(key,language());
   const waitContent=active=>bell(active)+'<span>'+esc(t(active?'waiting':'wait'))+'</span>';
@@ -80,7 +80,9 @@
     '<div class="cafe-assortment-demand-footer">'+label+wait+request+'</div></div>':
     '<div class="cafe-assortment-actions">'+label+wait+request+'</div>';
   };
+  const visibleRequests=()=>hideWaitHistory?state.requests.filter(r=>['pending','proposed','confirmed','awaiting_payment'].includes(r.state)):state.requests;
   const updateButton=()=>{
+   if(hideWaitHistory){button.hidden=!visibleRequests().length;button.textContent=t('requestsCount');return;}
    button.textContent=t('updates');
    const count=state.unread+state.waits.filter(w=>w.notifiedAt&&!w.readAt).length;
    if(count)button.append(' ('+count+')');
@@ -107,7 +109,7 @@
   const printButton=(id,key)=>'<button type="button" class="plain-btn" data-assortment-close="'+id+'">'+esc(t(key))+'</button>';
   function show(content,mode){
    dialogMode=mode;
-   dialog.setAttribute('aria-label',t(mode==='request'?'request':'updates'));
+   dialog.setAttribute('aria-label',t(mode==='request'?'request':hideWaitHistory?'requestsCount':'updates'));
    dialog.innerHTML=content+'<p role="status" data-assortment-status></p>'+printButton('close','close');
    if(!dialog.open)dialog.showModal();
   }
@@ -129,9 +131,9 @@
     '<button class="plain-btn" type="submit">'+esc(t('send'))+'</button></form>','request');
   }
   function updates(){
-   const alerts=state.waits.map(w=>'<li><button class="plain-btn" type="button" data-assortment-open="'+esc(w.productId)+'">'+esc(name(w.product))+'</button> '+
+   const alerts=(hideWaitHistory?[]:state.waits).map(w=>'<li><button class="plain-btn" type="button" data-assortment-open="'+esc(w.productId)+'">'+esc(name(w.product))+'</button> '+
     (w.notifiedAt?'<p>'+esc(t('readyMessage'))+'</p>':'<small>'+esc(t('waiting'))+'</small> <button class="plain-btn" type="button" data-assortment-wait="'+esc(w.productId)+'">'+esc(t('stop'))+'</button>')+'</li>');
-   const requests=state.requests.map(r=>{
+   const requests=visibleRequests().map(r=>{
     const action=(key,label)=>'<button class="plain-btn" type="button" data-assortment-decision="'+key+'" data-request="'+esc(r.id)+'">'+esc(t(label))+'</button>';
     const resume=['confirmed','awaiting_payment'].includes(r.state)&&checkout;
     const quote=r.offer_amount_vnd&&(r.fulfillment==='delivery'&&r.offer_amount_vnd<100000?r.offer_amount_vnd+30000:r.offer_amount_vnd);
@@ -142,7 +144,8 @@
      (resume?action('checkout','pay'):'')+
      (['pending','proposed','confirmed'].includes(r.state)?action('cancelRequest','cancel'):'')+'</li>';
    });
-   show('<h2>'+esc(t('updates'))+'</h2>'+(alerts.length||requests.length?'<ul>'+[...alerts,...requests].join('')+'</ul>':'<p>'+esc(t('empty'))+'</p>'),'updates');
+   if(hideWaitHistory&&!requests.length){if(dialog.open&&dialogMode==='updates')dialog.close();return;}
+   show('<h2>'+esc(t(hideWaitHistory?'requestsCount':'updates'))+'</h2>'+(alerts.length||requests.length?'<ul>'+[...alerts,...requests].join('')+'</ul>':'<p>'+esc(t('empty'))+'</p>'),'updates');
   }
   async function enablePush(){
    if(!('Notification'in window)||!navigator.serviceWorker)return;
@@ -240,7 +243,7 @@
    if(lastLocation!==location()){
     lastLocation=location();Object.assign(state,{waits:[],requests:[],unread:0});loaded=false;
    }
-   button.hidden=false;updateButton();
+   if(!hideWaitHistory)button.hidden=false;updateButton();
    if(!loaded){loaded=true;void update().catch(()=>{});}
    const claim=new URLSearchParams(window.location.hash.slice(1));
    const token=claim.get('claim');
@@ -263,7 +266,7 @@
     const query=params.toString();
     try{history.replaceState(history.state,'',window.location.pathname+(query?'?'+query:'')+window.location.hash);}catch{}
     if(dish&&uuid.test(dish))selectedDish(dish);
-    else button.click();
+    else if(!hideWaitHistory||visibleRequests().length)button.click();
    }
   };
   setInterval(()=>{if(loaded&&!document.hidden&&!busy)void update().catch(()=>{});},15000);
