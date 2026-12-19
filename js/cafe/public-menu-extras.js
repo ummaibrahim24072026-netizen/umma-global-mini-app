@@ -410,7 +410,7 @@ async function poll(){
  lastPoll=Date.now();
  try{
   await Promise.all(active.map(async current=>{
-   if(current.status==='completed')grabPhotoRefreshAt.set(current,now+30000);
+   if(current.status==='completed')grabPhotoRefreshAt.set(current,now+(current.grabDelivery?.checkingPhotos===true?30000:300000));
    try{
     const r=await fetch(ctx.API+'cafe-guest-order',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'status',requestKey:current.requestKey,orderId:current.id}),cache:'no-store',signal:AbortSignal.timeout(15000)});
     const d=await r.json();
