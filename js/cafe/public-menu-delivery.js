@@ -27,16 +27,26 @@ function resetPhone(){
 function text(key){statusKey=key;$('deliveryPointState').removeAttribute('data-i18n');$('deliveryPointState').textContent=t(key);}
 window.addEventListener('umma-menu:languagechange',()=>text(statusKey));
 // Photon receives only the explicitly selected point, without order or customer details.
-let autoAddress='',addressVersion=0,addressTimer=null,addressController=null;
+let autoAddress='',addressVersion=0,addressTimer=null,addressController=null,resolvingAddress=false,exactAddress=false;
+const details=$('deliveryDetails'),addressField=$('deliveryAddress');
+const coordinateOnly='Уточните дом или ориентир для курьера.';
+const locatingAddress='Определяем адрес…';
+function destinationAddress(){
+ if(!point||resolvingAddress||!autoAddress)return '';
+ const extra=details.value.trim();
+ if(!exactAddress&&extra.length<3)return '';
+ return [autoAddress,extra].filter(Boolean).join(' · ');
+}
+function syncDetails(){details.required=isDelivery()&&!!point&&!resolvingAddress&&!exactAddress;details.setCustomValidity(details.required&&details.value.trim().length<3?t(coordinateOnly):'');}
+details.addEventListener('input',syncDetails);
 const addressCache=new Map();
-function cancelAddress(){addressVersion++;clearTimeout(addressTimer);addressController?.abort();addressController=null;}
-$('deliveryAddress').addEventListener('input',cancelAddress);
+function cancelAddress(){addressVersion++;clearTimeout(addressTimer);addressController?.abort();addressController=null;resolvingAddress=false;}
 function fillAddress(p){
- cancelAddress();const field=$('deliveryAddress');if(field.value.trim()&&field.value!==autoAddress)return;
+ cancelAddress();const field=addressField;
  const version=addressVersion,key=p.latitude.toFixed(6)+', '+p.longitude.toFixed(6);
- const write=value=>{if(version!==addressVersion||$('orderType').value!=='delivery'||$('customerFields').disabled||field.value!==autoAddress)return;autoAddress=value;field.value=value;notifyPoint();};
- autoAddress=key;field.value=key;
- if(addressCache.has(key)){write(addressCache.get(key));return;}
+ const write=(value,found)=>{if(version!==addressVersion||!isDelivery()||$('customerFields').disabled)return;resolvingAddress=false;exactAddress=found;autoAddress=value;field.value=value;syncDetails();text(found?'Точка доставки выбрана.':coordinateOnly);notifyPoint();};
+ autoAddress=key;field.value=key;exactAddress=false;resolvingAddress=true;syncDetails();text(locatingAddress);
+ if(addressCache.has(key)){write(addressCache.get(key),true);return;}
  addressTimer=setTimeout(async()=>{
   const controller=new AbortController();addressController=controller;const timeout=setTimeout(()=>controller.abort(),8000);
   try{
@@ -46,19 +56,21 @@ function fillAddress(p){
    const street=[a.housenumber,a.street].filter(Boolean).join(' ');
    // A city-only result is too broad to replace the exact delivery coordinates.
    if(!street&&(!a.name||['city','town','village','suburb','country','state'].includes(a.osm_value)))return;
-   const address=[...new Set([street||a.name,a.district,a.city||a.town||a.village,a.state,a.country].filter(v=>typeof v==='string'&&v.trim()))].join(', ').slice(0,250);
+   const address=[...new Set([street||a.name,a.district,a.city||a.town||a.village,a.state,a.country].filter(v=>typeof v==='string'&&v.trim()))].join(', ').slice(0,165);
    if(address.length<8)return;
    if(addressCache.size>=64)addressCache.delete(addressCache.keys().next().value);
-   addressCache.set(key,address);write(address);
-  }catch{/* Keep the exact point if Photon is offline or has no nearby address. */}finally{clearTimeout(timeout);if(addressController===controller)addressController=null;}
+   addressCache.set(key,address);write(address,true);
+  }catch{/* Keep the exact coordinates and require a delivery landmark. */}finally{if(version===addressVersion&&resolvingAddress)write(key,false);clearTimeout(timeout);if(addressController===controller)addressController=null;}
  },450);
 }
 function select(p,resolveAddress=true){
- if(!Number.isFinite(p.lat)||!Number.isFinite(p.lng)||Math.abs(p.lat)>90||Math.abs(p.lng)>180||(!carrierDelivery()&&!window.ummaDeliveryZone?.contains(cafe?.delivery_zone,[p.lat,p.lng]))){cancelAddress();if($('deliveryAddress').value===autoAddress){$('deliveryAddress').value='';autoAddress='';}point=null;if(marker){marker.remove();marker=null;}text('Адрес вне зоны доставки.');notifyPoint();return;}
- point={latitude:Number(p.lat.toFixed(6)),longitude:Number(p.lng.toFixed(6))};
+ if(!Number.isFinite(p.lat)||!Number.isFinite(p.lng)||Math.abs(p.lat)>90||Math.abs(p.lng)>180||(!carrierDelivery()&&!window.ummaDeliveryZone?.contains(cafe?.delivery_zone,[p.lat,p.lng]))){cancelAddress();addressField.value=autoAddress='';exactAddress=false;details.value='';point=null;syncDetails();if(marker){marker.remove();marker=null;}text('Адрес вне зоны доставки.');notifyPoint();return;}
+ const next={latitude:Number(p.lat.toFixed(6)),longitude:Number(p.lng.toFixed(6))};
+ if(point&&(point.latitude!==next.latitude||point.longitude!==next.longitude))details.value='';
+ point=next;
  if(map&&window.L){if(marker)marker.setLatLng([p.lat,p.lng]);else marker=L.marker([p.lat,p.lng]).addTo(map);}
  if(resolveAddress)fillAddress(point);
- text('Точка доставки выбрана.');
+ else if(!resolvingAddress)text(exactAddress?'Точка доставки выбрана.':coordinateOnly);
  notifyPoint();
 }
 function leaflet(){
@@ -88,9 +100,7 @@ function fitVisibleMap(scroll=false){
  const canvas=$('deliveryMap'),scroller=canvas.closest('.checkout-form-scroll');
  if(!map||!scroller||!$('checkout')?.open||!canvas.clientHeight)return;
  map.invalidateSize({pan:false});
- if(scroll&&scroller.clientHeight&&canvas.getBoundingClientRect().bottom>scroller.getBoundingClientRect().bottom){
-  scroller.scrollTop+=canvas.getBoundingClientRect().bottom-scroller.getBoundingClientRect().bottom+4;
- }
+
 }
 function releaseMap(){
  mapGeneration++;
@@ -129,16 +139,6 @@ function openMap(){
 function showLocatedPoint(){
  const checkout=$('checkout');
  if(!map||!checkout?.open||checkout.dataset.stage!=='checkout')return;
- const canvas=$('deliveryMap');
- const fields=canvas.closest('.checkout-form-scroll');
- // On short screens the entire form can scroll instead of the fields above the total.
- const scroller=fields.scrollHeight>fields.clientHeight?fields:$('form');
- const top=scroller.getBoundingClientRect().top+scroller.clientTop;
- const height=scroller.clientHeight;
- const bounds=canvas.getBoundingClientRect();
- if(height&&(bounds.top<top||bounds.bottom>top+height)){
-  scroller.scrollTop+=bounds.top+bounds.height/2-top-height/2;
- }
  map.invalidateSize({pan:false});
  map.setView([point.latitude,point.longitude],17,{animate:false});
 }
@@ -161,14 +161,15 @@ $('deliveryLocate').onclick=()=>{
  },()=>{if(version===generation)text(locateFailed);},{enableHighAccuracy:true,timeout:12000,maximumAge:0});
 };
 function mode(){
- generation++;cancelAddress();const delivery=$('orderType').value==='delivery';
+ generation++;if(!isDelivery())cancelAddress();const delivery=isDelivery();
  $('deliveryFields').hidden=!delivery;
- for(const id of ['deliveryAddress','deliveryPhone']){$(id).required=delivery;$(id).disabled=!delivery;}
+ for(const id of ['deliveryAddress','deliveryDetails','deliveryPhone']){$(id).disabled=!delivery;}
+ phone.required=delivery;syncDetails();
  $('tableNumber').closest('label').hidden=true;
  if(!delivery)releaseMap();
  if(delivery){
   syncPhone();
-  text(point?'Точка доставки выбрана.':choosePoint);
+  if(point&&!exactAddress&&!resolvingAddress)fillAddress(point);else text(point?(resolvingAddress?locatingAddress:'Точка доставки выбрана.'):choosePoint);
   openMap();
  }
 }
@@ -181,9 +182,9 @@ window.ummaPublicDelivery={
   const openingMap=openMap();if(openingMap)openingMap.then(reveal);else requestAnimationFrame(reveal);
  },
  setCafe(value){cafe=value;if(value)openMap();},
- point:()=>point?{...point}:null,
- fields(){if($('orderType').value!=='delivery')return {};if(!point)throw Error(t('Выберите точку доставки на карте.'));return {orderType:'delivery',address:$('deliveryAddress').value.trim(),phone:phone.deliveryPhone?.() ?? phone.value.trim(),...point};},
+ point:()=>point?{...point}:null,destinationAddress,
+ fields(){if($('orderType').value!=='delivery')return {};if(!point)throw Error(t('Выберите точку доставки на карте.'));const address=destinationAddress();if(!address){syncDetails();details.reportValidity();throw Error(t(resolvingAddress?locatingAddress:coordinateOnly));}return {orderType:'delivery',address,phone:phone.deliveryPhone?.() ?? phone.value.trim(),...point};},
  resetPhone,
- reset(){cancelAddress();autoAddress='';resetPhone();point=null;generation++;if(marker){marker.remove();marker=null;}mode();text('Выберите точку доставки на карте.');notifyPoint();},
+ reset(){cancelAddress();autoAddress=addressField.value=details.value='';exactAddress=false;resetPhone();point=null;generation++;if(marker){marker.remove();marker=null;}mode();text('Выберите точку доставки на карте.');notifyPoint();},
 };
 })();

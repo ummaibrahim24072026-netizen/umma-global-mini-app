@@ -17,7 +17,11 @@
     const row = document.createElement('div');
     row.className = 'delivery-phone-row';
     area.before(row);
-    row.append(select, area);
+    if(input.id==='deliveryPhone'){
+      const group=document.createElement('div');group.className='field delivery-phone-field';
+      row.replaceWith(group);area.classList.remove('field');
+      row.append(select,input);group.append(area,row);
+    }else row.append(select, area);
 
     function render() {
       const locale = document.documentElement.lang || 'en';
@@ -26,7 +30,7 @@
       const names = getCountries().map(code => [code, display.of(code)])
         .sort((a, b) => a[1].localeCompare(b[1], locale));
       select.replaceChildren(...names.map(([code, name]) =>
-        new Option(name + ' (+' + getCountryCallingCode(code) + ')', code, code === 'VN')));
+        new Option(input.id==='deliveryPhone' ? '+' + getCountryCallingCode(code) + ' · ' + name : name + ' (+' + getCountryCallingCode(code) + ')', code, code === 'VN')));
       select.value = selected;
       select.setAttribute('aria-label', label('Код страны телефона', 'Phone country code', 'Mã quốc gia của số điện thoại'));
       input.placeholder = '+' + getCountryCallingCode(selected);
