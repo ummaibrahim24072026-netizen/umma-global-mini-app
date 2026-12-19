@@ -174,7 +174,7 @@ console.log("PASS silent 5-second kitchen polling without unchanged DOM rerender
 assert.match(sandbox,/const page=\$\("adminPage"\)/,"superadmin sandbox must attach to administration");
 console.log("PASS kitchen is management-free, superadmin controls retained in admin");
 
-assert.match(html,/id="counterPaymentSound"/,"counter payment sound test missing");
+assert.match(read("staff.html"),/id="counterPaymentSound"/,"counter payment sound test missing");
 assert.match(kitchenLive,/updateCounterPayments/,"counter payment alerts missing");
 assert.ok(!kitchenLive.includes('Увидел новые блюда'),"misleading acknowledgement label must be removed");
 assert.match(kitchenLive,/order\.status==="pending"/,"pending order must be treated as new order");
