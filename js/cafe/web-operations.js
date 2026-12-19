@@ -463,7 +463,7 @@ function resetSaleService(){
 let counterEditPaymentReload=null;
 let counterView='sale',counterReturn='orders',counterOrders=[],loadedLocation='',orderFetch=null,payOrder=null;
 let counterUnread=0;
-let counterOrdersRevision=0,counterRefreshQueued=false,paymentFrom='sale';
+let counterOrdersRevision=0,counterRefreshQueued=false,paymentFrom='sale',lastCounterFetchAt=0;
 const paymentMethod=()=>payOrder?.paymentMethod==='cash'&&fxCash()?fxCurrency().toLowerCase():payOrder?.paymentMethod||selectedMethod;
 const orderMethod=order=>order.foreignPayment?.channel||order.paymentMethod;
 const verifiedGuestQr=order=>order?.paymentMethod==='qr'&&order.requiresGuestProof;
@@ -1013,16 +1013,17 @@ function renderCounterOrders(){
   root.append(message);
  }
 }
-async function refreshCounterOrders({afterMutation=false}={}){
+async function refreshCounterOrders({afterMutation=false,background=false}={}){
  if(afterMutation)counterOrdersRevision++;
  if(currentTab!=='pos'||document.hidden)return;
  const selected=locationId();
  if(!selected)return;
- if(orderFetch!==null){counterRefreshQueued=true;return;}
+ if(orderFetch!==null){if(!background)counterRefreshQueued=true;return;}
  if(busy)return;
  const revision=counterOrdersRevision;
  const current=()=>currentTab==='pos'&&locationId()===selected&&revision===counterOrdersRevision;
  orderFetch=selected;
+ lastCounterFetchAt=Date.now();
  try{
   const requestedAt=Date.now();
   const {orders}=await api('list',{includePaymentProof:true},'cafe-kitchen');
@@ -2515,10 +2516,11 @@ document.addEventListener('umma:cafe-operation-recovered',async event=>{
  catch(error){result(error.message);}
  void refreshCounterOrders();
 });
-let stockRefreshing=false;
+let stockRefreshing=false,lastStockFetchAt=0;
 async function refreshStock(){
  if(!me||stockRefreshing||busy||document.hidden||currentTab!=='pos')return;
  stockRefreshing=true;
+ lastStockFetchAt=Date.now();
  try{
   const response=await fetch(base+'cafe-menu',{cache:'no-store',signal:AbortSignal.timeout(12000)});
   const data=await response.json();
@@ -2550,8 +2552,18 @@ document.addEventListener('umma:stock-changed',refreshStock);
 document.addEventListener('umma:cafe-events',refreshCounterOrders);
 document.addEventListener('visibilitychange',refreshCounterOrders);
 window.addEventListener('online',refreshCounterOrders);
-setInterval(refreshStock,5000);
-setInterval(refreshCounterOrders,5000);
+// Reconcile immediately on real changes or when returning to the POS.
+document.addEventListener('visibilitychange',refreshStock);
+window.addEventListener('online',refreshStock);
+setInterval(()=>{
+ if(cart.size||Date.now()-lastStockFetchAt>=15000)void refreshStock();
+},5000);
+setInterval(()=>{
+ // Do not slow payment verification. If Realtime is unavailable, retain
+ // the original five-second fallback for incoming orders.
+ const delay=window.ummaFulfillmentRealtime?.ready()&&counterView!=='payment'?10000:5000;
+ if(delay===5000||Date.now()-lastCounterFetchAt>=delay)void refreshCounterOrders({background:true});
+},5000);
 document.addEventListener('umma:fulfillment-realtime',()=>{
  void refreshCounterOrders();
  if (!$('cafeKitchenPage')?.hidden && currentTab!=='pos') void window.ummaKitchen?.refresh({silent:true,afterMutation:true});
