@@ -12,7 +12,9 @@
   let voiceEnabled=true,playback=Promise.resolve();
   let counterIssues=[],counterInteracted=false;
   const issueQueued=new Set(),issueAnnounced=new Set();
-  const paymentPraise="الْحَمْدُ لِلَّهِ";
+  const paymentPraise="الْحَمْدُ لِلّٰهِ";
+  const paymentPraiseUrl=new URL("../../assets/counter-alhamdulillah-v1.mp3",document.currentScript.src);
+  let paymentPraiseBuffer=null;
   const paymentPhrase="Хвала Аллаху. Оплата принята.";
   const atPaymentCounter=()=>!document.hidden&&document.body.dataset.workspace==="pos";
   const paymentScope=()=>document.getElementById("posLocation")?.value||"";
@@ -32,6 +34,7 @@
       if(!Context)return;
       if(!audio)audio=new Context();
       if(audio.state!=="running")await audio.resume();
+      if(atPaymentCounter()&&audio.state==="running")void loadPaymentPraise();
     }catch{}
   }
   function beep(newOrder=false,loud=false){
@@ -98,16 +101,45 @@
     return playback;
   }
 
+  function loadPaymentPraise(){
+    if(!paymentPraiseBuffer){
+      paymentPraiseBuffer=fetch(paymentPraiseUrl,{signal:AbortSignal.timeout(4000)})
+        .then(response=>{
+          if(!response.ok)throw new Error("Payment audio unavailable");
+          return response.arrayBuffer();
+        })
+        .then(bytes=>audio.decodeAudioData(bytes))
+        .catch(()=>{paymentPraiseBuffer=null;return null;});
+    }
+    return paymentPraiseBuffer;
+  }
+
+  async function playPaymentPraise(canPlay){
+    const buffer=await loadPaymentPraise();
+    if(!canPlay())return false;
+    if(buffer&&audio?.state==="running"){
+      const played=await new Promise(resolve=>{
+        try{
+          const source=audio.createBufferSource();
+          source.buffer=buffer;
+          source.connect(audio.destination);
+          source.onended=()=>{source.disconnect();resolve(true);};
+          source.start();
+        }catch{resolve(false);}
+      });
+      if(played||!canPlay())return played;
+    }
+    const voices=(window.speechSynthesis?.getVoices?.()||[]).filter(v=>/^ar(?:[-_]|$)/i.test(v.lang));
+    const voice=voices.find(v=>/^ar[-_]SA$/i.test(v.lang))||voices[0];
+    return voice?await speak(paymentPraise,false,{language:voice.lang,voice}):false;
+  }
+
   async function playPaymentNotice(canPlay){
     if(!canPlay()||audio?.state!=="running")return false;
     beep(true,true);
     await new Promise(resolve=>setTimeout(resolve,340));
     if(!canPlay())return false;
-    const arabicVoices=(window.speechSynthesis?.getVoices?.()||[]).filter(v=>/^ar(?:[-_]|$)/i.test(v.lang));
-    const arabicVoice=arabicVoices.find(v=>/^ar[-_]SA$/i.test(v.lang))||arabicVoices[0];
-    const arabicPlayed=arabicVoice
-      ?await speak(paymentPraise,false,{language:arabicVoice.lang,voice:arabicVoice})
-      :false;
+    const arabicPlayed=await playPaymentPraise(canPlay);
     if(!canPlay())return false;
     const russianPlayed=await speak(paymentPhrase,true);
     return {arabicPlayed,russianPlayed};
@@ -229,7 +261,7 @@
       playback=playback.then(()=>playPaymentNotice(atPaymentCounter));
       const spoken=await playback;
       status.textContent=spoken?.arabicPlayed&&spoken?.russianPlayed?"Озвучка оплаты работает."
-        :spoken?.russianPlayed?"Русская озвучка работает. Арабский голос недоступен."
+        :spoken?.russianPlayed?"Русская озвучка работает. Арабская запись не воспроизвелась."
         :spoken?.arabicPlayed?"Арабская озвучка работает. Русский голос недоступен."
         :audio?.state==="running"?"Звуковой сигнал работает. Голос недоступен на этом устройстве."
         :"Не удалось включить звук. Проверьте настройки браузера.";
