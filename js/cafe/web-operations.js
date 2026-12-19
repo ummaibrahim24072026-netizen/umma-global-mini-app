@@ -294,7 +294,7 @@ const canEditCounterOrder=order=>Boolean(order&&canTakePayment(order)&&order.cre
  !['picked_up','delivered'].includes(order.delivery_status));
 const needsCounterPayment=order=>canTakePayment(order)&&order.payment_timing!=='on_delivery'&&
  ['cash','qr','bank_transfer'].includes(order.payment_method);
-const newCounterOrder=order=>order.created_via==='customer'&&!order.accepted_by_telegram_id&&
+const newCounterOrder=order=>order.created_via==='customer'&&canPrepareCounterOrder(order)&&!order.accepted_by_telegram_id&&
  ['pending','confirmed'].includes(order.status);
 const canStartCounterOrder=order=>counterCanIssue(order)&&canPrepareCounterOrder(order)&&!order.preorder_waiting&&
  (newCounterOrder(order)||order.created_via==='staff'&&order.order_type==='delivery'&&
@@ -501,6 +501,7 @@ function counterStage(order){
  if(order.status==='completed')return delivery?'Доставлен':deferredTableOrder(order)?'Счёт закрыт':'Выдан';
  if(delivery&&order.delivery_status==='delivered')return 'Доставлен';
  if(delivery&&order.delivery_status==='picked_up')return 'Курьер в пути';
+ if(order.created_via==='customer'&&order.payment_status==='pending'&&electronicPayment(order.payment_method))return 'Проверка оплаты';
  if(order.preorder_waiting)return 'Ожидается партия';
  if(order.status==='ready'&&deferredTableOrder(order))return order.payment_status==='paid'?'Готов к закрытию':'Можно подать';
  if(order.status==='ready')return delivery&&readyForCourier(order)?'Готов к передаче курьеру':

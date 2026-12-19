@@ -7,6 +7,7 @@
   let orders=[],alerts=new Map(),started=false,timer=null,audio=null;
   const appOrders={known:new Set(),loaded:false};
   const kitchenOrders={known:new Set(),loaded:false};
+  const proofAlerts=new Set();
   const voiceKey="umma_kitchen_order_voice";
   let voiceEnabled=true,playback=Promise.resolve();
   let counterIssues=[],counterInteracted=false;
@@ -119,7 +120,15 @@
     const history=kitchen?kitchenOrders:appOrders;
     const counterLocation=document.body.dataset.workspace==="pos"
       ? document.getElementById("posLocation")?.value : "";
+    const checkPending=order=>order.created_via==="customer"&&order.payment_status==="pending"&&["qr","bank_transfer"].includes(order.payment_method);
+    if(!kitchen&&document.body.dataset.workspace==="pos")for(const order of orders){
+      if(checkPending(order)&&order.hasPendingPaymentProof&&!proofAlerts.has(order.id)&&(!counterLocation||order.location_id===counterLocation)){
+        proofAlerts.add(order.id);
+        if(history.loaded&&canAnnounce())void announce("Проверьте оплату заказа номер "+order.order_number+".");
+      }
+    }
     const incoming=orders.filter(order=>{
+      if(checkPending(order))return false;
       if((!kitchen&&order.created_via!=="customer")||history.known.has(order.id))return false;
       history.known.add(order.id);
       return !["completed","cancelled"].includes(order.status)

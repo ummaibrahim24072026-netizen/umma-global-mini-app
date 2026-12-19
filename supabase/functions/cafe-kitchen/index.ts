@@ -496,17 +496,21 @@ Deno.serve(async req => {
       const roleByLocation = new Map(
         (assignmentsForResponse ?? []).map((item: { location_id: string; staff_role: string; can_accept_payments: boolean }) => [item.location_id, { role: item.staff_role, canAcceptPayments: item.can_accept_payments }]),
       );
-      const ordersWithRoles = courierWorkspace ? (orders??[]).map((order:any)=>({...order,staffRole:"courier",canAcceptPayments:actor.role === "super_admin" || roleByLocation.get(order.location_id)?.canAcceptPayments === true})) : actor.role === "super_admin"
+      const allOrdersWithRoles = courierWorkspace ? (orders??[]).map((order:any)=>({...order,staffRole:"courier",canAcceptPayments:actor.role === "super_admin" || roleByLocation.get(order.location_id)?.canAcceptPayments === true})) : actor.role === "super_admin"
         ? (orders ?? []).map((order: { location_id: string | null }) => ({ ...order, staffRole: "manager", canAcceptPayments: true }))
         : (orders ?? []).map((order: { location_id: string | null }) => {
             const assignment = order.location_id ? roleByLocation.get(order.location_id) : null;
             return { ...order, staffRole: assignment?.role ?? null, canAcceptPayments: assignment?.canAcceptPayments === true };
           });
-      // The counter only needs an indicator here. Private links come from cafe-transfer-proof.
-      const paymentOrderIds=body.includePaymentProof===true&&!courierWorkspace
-        ? ordersWithRoles.filter((order:any)=>order.canAcceptPayments&&order.payment_status==="pending"
-          && ["qr","bank_transfer"].includes(order.payment_method)
-          && !["cancelled","completed"].includes(order.status)).map((order:any)=>order.id)
+      // A pending online checkout is a payment intent, not an incoming fulfillment order.
+      // Only payment-authorized staff may see it, and only after a receipt is submitted.
+      const awaitingOnlinePayment=(order:any)=>order.source_module==="cafe"&&order.created_via==="customer"&&
+        order.payment_status==="pending"&&["qr","bank_transfer"].includes(order.payment_method)&&
+        !["cancelled","completed"].includes(order.status);
+      const paymentOrderIds=!courierWorkspace
+        ? allOrdersWithRoles.filter((order:any)=>order.canAcceptPayments&&order.payment_status==="pending"
+          && ["qr","bank_transfer"].includes(order.payment_method)&&!["cancelled","completed"].includes(order.status)
+          && (body.includePaymentProof===true||awaitingOnlinePayment(order))).map((order:any)=>order.id)
         : [];
       const paymentProofByOrder=new Map<string,{requires_guest_proof:boolean;has_pending_proof:boolean}>();
       if(paymentOrderIds.length){
@@ -514,6 +518,8 @@ Deno.serve(async req => {
         if(error)console.error("Payment proof indicators unavailable",error.code);
         for(const proof of data??[])paymentProofByOrder.set(proof.order_id,proof);
       }
+      const ordersWithRoles=allOrdersWithRoles.filter((order:any)=>!awaitingOnlinePayment(order)||
+        (!courierWorkspace&&order.canAcceptPayments===true&&paymentProofByOrder.get(order.id)?.has_pending_proof===true));
       const courierQuery=supabase.from("cafe_staff").select("telegram_id,location_id,staff_role,courier_available").eq("is_active",true);
       if(actor.role!=="super_admin") courierQuery.in("location_id",assignedLocationIds);
       const {data:courierAssignments,error:courierError}=await courierQuery;
