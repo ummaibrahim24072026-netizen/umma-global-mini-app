@@ -305,3 +305,69 @@
 .cafe-dish-sheet .storefront-combo-stepper button {
   padding: 0;
 }
+
+/* Compact public dish sheet: use the available viewport, not a fixed photo
+   height. Keep touch controls at 44px and retain overflow for long combos,
+   translated copy and enlarged accessibility text. */
+.public-cafe-menu #dishDetails[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+#dishDetails .cafe-dish-sheet-header {
+  flex: none;
+  padding: 8px 12px;
+  gap: 6px;
+}
+#dishDetails .customer-heading { gap: 8px; }
+#dishDetails .customer-heading > img { inline-size: 36px; block-size: 36px; }
+#dishDetails .customer-heading h2 { font-size: clamp(1rem, 4.4vw, 1.25rem); line-height: 1.2; }
+#dishDetails .cafe-dish-sheet-body {
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  gap: 8px;
+  padding: 8px 12px 12px;
+  align-content: start;
+}
+#dishDetails .dish-detail-photo {
+  height: clamp(88px, 19dvh, 180px);
+  min-width: 0;
+}
+#dishDetails .dish-detail-facts { gap: 6px; }
+#dishDetails .dish-detail-facts strong { font-size: clamp(1.15rem, 4.8vw, 1.5rem); }
+#dishDetails .dish-detail-facts span { padding: 3px 8px; }
+#dishDetails .dish-detail-description { font-size: .875rem; line-height: 1.35; }
+#dishDetails .storefront-combo-configurator { gap: 6px; margin-block-start: 0; }
+#dishDetails .storefront-combo-extras { padding: 6px 8px; }
+#dishDetails .storefront-combo-extras > summary { min-height: 28px; padding-block: 3px; }
+#dishDetails .storefront-combo-repeatable {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  margin-block-start: 4px;
+  padding: 6px;
+}
+#dishDetails .storefront-combo-extra-label { gap: 5px; min-width: 0; }
+#dishDetails .storefront-combo-extra-caption { font-size: .8125rem; line-height: 1.25; }
+#dishDetails .storefront-combo-thumb { flex-basis: 32px; height: 32px; }
+#dishDetails .storefront-combo-stepper { gap: 5px; }
+#dishDetails #eggPortions > span { flex: 1; font-size: .875rem; }
+#dishDetails .storefront-combo-stepper button { min-width: 44px; min-height: 44px; }
+#dishDetails .dish-detail-order {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 1;
+  padding-block: 4px;
+  background: var(--umma-brand-white);
+  gap: 4px;
+}
+@media (max-height: 660px) {
+  #dishDetails .dish-detail-photo { height: clamp(64px, 13dvh, 100px); }
+  #dishDetails .cafe-dish-sheet-body { gap: 6px; padding-block: 6px 8px; }
+}
+@media (max-width: 360px) {
+  #dishDetails .storefront-combo-repeatable { padding: 4px; gap: 4px; }
+  #dishDetails .storefront-combo-extra-label { gap: 4px; }
+  #dishDetails .storefront-combo-repeatable .storefront-combo-thumb { display: none; }
+}
