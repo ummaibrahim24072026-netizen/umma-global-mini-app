@@ -38,7 +38,7 @@ if(['token','requestKey','orderId','grab'].some(name=>query.has(name))){
  url.hash=fragment.toString();
  history.replaceState(history.state,'',url.href);
 }
-let road=null,routeRequest=0,routeOrigin=null;
+let road=null,routeRequest=0,routeOrigin=null,etaSeconds=null;
 let liveSocket=null,liveChannel='',liveRetry=null,liveSequence=0,liveHeartbeat=null;
 let map=null,marker=null,destinationMarker=null,trail=null,lastFix=null,timer=null,controller=null,previous='',data=null,stopped=false,active=false,statusKey='',connectionKey='';
 let disconnected=false,refreshQueued=false;
@@ -296,7 +296,7 @@ function hideMap(){
  if(map)map.remove();
  map=marker=destinationMarker=trail=lastFix=road=routeOrigin=null;
  $('mapNotice').hidden=true;
- routeRequest++;
+ routeRequest++;etaSeconds=null;
  $('map').hidden=true;
 }
 function drawPosition(d){
@@ -338,7 +338,7 @@ function drawPosition(d){
   trail.setLatLngs([...trail.getLatLngs().slice(-119),fix]);
  }
  lastFix=fix;
- if(destination)updateRoad(courier,destination);
+ if(destination&&(!grabTracking||d.state==='picked_up'))updateRoad(courier,destination);
 }
 function updateRoad(courier,destination){
  if(!window.UmmaNhaTrangRouter)return;
@@ -348,16 +348,17 @@ function updateRoad(courier,destination){
  void window.UmmaNhaTrangRouter.route(courier,destination).then(result=>{
   if(request!==routeRequest||!map)return;
   if(result){
+   if(grabTracking&&Number.isFinite(result.seconds)){etaSeconds=result.seconds;labels();}
    const path=result.path.map(p=>[p.lat,p.lng]);
    if(road)road.setLatLngs(path);
    else{
     road=L.polyline(path,{color:'#007c80',weight:6}).addTo(map);
     map.fitBounds([...path,[courier.lat,courier.lng],[destination.lat,destination.lng]],{padding:[36,36],maxZoom:17});
    }
-  }else if(road){road.remove();road=null;}
+  }else{etaSeconds=null;if(road){road.remove();road=null;}}
  }).catch(()=>{
   if(request!==routeRequest||!map)return;
-  routeOrigin=null;
+  routeOrigin=null;etaSeconds=null;
   road?.remove();road=null;
  });
 }
@@ -382,8 +383,8 @@ function labels(){
    const activeDelivery=data&&!isTerminal(data);
    const pickup=data?.timeline?.find(event=>event.stage==='picked_up');
    const elapsed=pickup&&Number.isFinite(Date.parse(pickup.at))?Math.max(0,Math.floor((Date.now()-Date.parse(pickup.at))/60000)):null;
-   const labels={ru:['Координаты ещё не получены','В пути','мин'],vi:['Chưa nhận được vị trí','Đang giao','phút'],en:['Waiting for courier location','In transit','min']}[lang]||['Waiting for courier location','In transit','min'];
-   info.textContent=activeDelivery?[!point(data)?labels[0]:'',elapsed!==null?labels[1]+' · '+elapsed+' '+labels[2]:''].filter(Boolean).join(' · '):'';
+   const labels={ru:['Координаты ещё не получены','В пути','мин','Оценка до прибытия'],vi:['Chưa nhận được vị trí','Đang giao','phút','Dự kiến còn'],en:['Waiting for courier location','In transit','min','Estimated time remaining']}[lang]||['Waiting for courier location','In transit','min','Estimated time remaining'];
+   info.textContent=activeDelivery?[!point(data)?labels[0]:'',elapsed!==null?labels[1]+' · '+elapsed+' '+labels[2]:'',data.state==='picked_up'&&point(data)&&Date.now()-Date.parse(data.updatedAt)<60000&&etaSeconds!==null?labels[3]+' ≈ '+Math.max(1,Math.ceil(etaSeconds/60))+' '+labels[2]:''].filter(Boolean).join(' · '):'';
    info.hidden=!info.textContent;
   }
   window.ummaGrabTracking.renderDetails(data,I.locale());

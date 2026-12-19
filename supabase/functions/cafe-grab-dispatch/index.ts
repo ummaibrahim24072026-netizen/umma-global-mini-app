@@ -65,7 +65,8 @@ async function runJob(db:DB, job:Job, lease:string) {
     const ranks=['booking','booked','assigned','arrived','picked_up'];
     const old=previous.data.grab_delivery;
     const rank=ranks.indexOf(progress.stage);
-    if(rank>=0 && rank<ranks.indexOf(old?.stage)) progress.stage=old.stage;
+    if(old?.stage==='delivered'){progress.stage='delivered';progress.latitude=null;progress.longitude=null;}
+    else if(rank>=0 && rank<ranks.indexOf(old?.stage)) progress.stage=old.stage;
     progress.trackingUrl ||= old?.trackingUrl || null;
     progress.allingoUrl ||= old?.allingoUrl || null;
     progress.trackingId ||= old?.trackingId || null;
@@ -84,7 +85,7 @@ async function runJob(db:DB, job:Job, lease:string) {
     const positionAt=progress.latitude===null?null:
       old?.latitude===progress.latitude&&old?.longitude===progress.longitude&&old?.positionAt
         ?old.positionAt:new Date().toISOString();
-    await save({...progress,positionAt,timeline,proofUntil,checkingPhotos,canUseManual:manual},terminal,manual,progress.stage==='delivered'&&checkingPhotos?300:60);
+    await save({...progress,positionAt,timeline,proofUntil,checkingPhotos,canUseManual:manual},terminal,manual,progress.stage==='delivered'&&checkingPhotos?120:25);
   } catch(error) {
     const code=error instanceof AllingoError?error.code:'provider_unavailable';
     // Once a POST may have succeeded, retry only its exact body with the same key.
@@ -154,6 +155,19 @@ Deno.serve(async req=>{
       if(typeof key!=='string'||!/^[a-f0-9]{64}$/.test(key)) return new Response(null,{status:404,headers:trackingHeaders});
       const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false}});
       const {data,error}=await db.rpc('cafe_grab_tracking',{p_key:key});
+      // The authorized order key is already verified by the RPC. Return only the
+      // confirmed destination pin (never the address or contact information).
+      if(!error&&data?.ok&&!['delivered','cancelled','returned','failed'].includes(data.stage)){
+        const row=await db.from('cafe_orders').select('delivery_address')
+          .eq('order_number',data.number).eq('grab_delivery->>shareKey',key).maybeSingle();
+        const match=typeof row.data?.delivery_address==='string'&&row.data.delivery_address
+          .match(/Точка доставки:[ 	]*(-?\d+\.\d+),[ 	]*(-?\d+\.\d+)[ 	]*$/);
+        if(match){
+          const latitude=Number(match[1]),longitude=Number(match[2]);
+          if(Number.isFinite(latitude)&&Number.isFinite(longitude)&&Math.abs(latitude)<=90&&Math.abs(longitude)<=180)
+            data.destination={latitude,longitude};
+        }
+      }
       return Response.json(data??{ok:false,code:'TRACKING_UNAVAILABLE'},{status:error?503:data?200:404,headers:trackingHeaders});
     }catch{
       return Response.json({ok:false,code:'TRACKING_UNAVAILABLE'},{status:400,headers:trackingHeaders});
@@ -210,3 +224,4 @@ Deno.serve(async req=>{
     return Response.json({ok:false,error:'Grab dispatch unavailable'},{status:503});
   }
 });
+
