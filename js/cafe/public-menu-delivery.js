@@ -2,7 +2,7 @@
 (()=>{
 'use strict';
 const $=id=>document.getElementById(id),t=(key)=>window.ummaMenuI18n.t(key);
-let cafe=null,map=null,marker=null,point=null,loading=null,opening=null,generation=0;
+let cafe=null,map=null,marker=null,point=null,loading=null,opening=null,generation=0,mapGeneration=0,resizeObserver=null;
 const notifyPoint=()=>window.dispatchEvent(new Event('umma-menu:delivery-point-change'));
 let statusKey='Выберите точку доставки на карте.';
 const choosePoint='Выберите точку доставки на карте.';
@@ -84,17 +84,31 @@ function leaflet(){
  }).catch(error=>{loading=null;throw error;});
  return loading;
 }
+function fitVisibleMap(scroll=false){
+ const canvas=$('deliveryMap'),scroller=canvas.closest('.checkout-form-scroll');
+ if(!map||!scroller||!$('checkout')?.open||!canvas.clientHeight)return;
+ map.invalidateSize({pan:false});
+ if(scroll&&scroller.clientHeight&&canvas.getBoundingClientRect().bottom>scroller.getBoundingClientRect().bottom){
+  scroller.scrollTop+=canvas.getBoundingClientRect().bottom-scroller.getBoundingClientRect().bottom+4;
+ }
+}
+function releaseMap(){
+ mapGeneration++;
+ resizeObserver?.disconnect();resizeObserver=null;
+ map?.remove();map=null;marker=null;$('deliveryMap').hidden=true;
+}
 function openMap(){
  if(!isDelivery())return;
  const canvas=$('deliveryMap'),button=$('deliveryMapOpen');
- if(map){canvas.hidden=false;map.invalidateSize();return;}
+ if(map){canvas.hidden=false;requestAnimationFrame(()=>fitVisibleMap(true));return;}
  if(opening)return opening;
  if(!cafe||(!carrierDelivery()&&!cafe.delivery_zone)){button.hidden=false;if(statusKey===choosePoint)text(mapUnavailable);return;}
  button.hidden=true;
+ const version=mapGeneration;
  opening=(async()=>{
   try{
    await leaflet();
-   if(!isDelivery())return;
+   if(!isDelivery()||version!==mapGeneration||$('checkout')?.dataset.stage!=='checkout')return;
    canvas.hidden=false;
    map=L.map(canvas,{scrollWheelZoom:false}).setView([Number(cafe.latitude),Number(cafe.longitude)],15);
    map.attributionControl?.setPrefix(false);
@@ -103,9 +117,10 @@ function openMap(){
    map.on('click',e=>{generation++;select(e.latlng);});
    if(point){select({lat:point.latitude,lng:point.longitude},false);if(point)map.setView([point.latitude,point.longitude],17);}
    else if(statusKey===mapUnavailable)text(choosePoint);
-   map.invalidateSize();
+   if(typeof ResizeObserver==='function'){resizeObserver=new ResizeObserver(()=>fitVisibleMap());resizeObserver.observe(canvas);}
+   requestAnimationFrame(()=>requestAnimationFrame(()=>fitVisibleMap(true)));
   }catch{
-   map?.remove();map=null;marker=null;canvas.hidden=true;button.hidden=false;
+   resizeObserver?.disconnect();resizeObserver=null;map?.remove();map=null;marker=null;canvas.hidden=true;button.hidden=false;
    if(statusKey===choosePoint)text(mapUnavailable);
   }finally{opening=null;}
  })();
@@ -150,6 +165,7 @@ function mode(){
  $('deliveryFields').hidden=!delivery;
  for(const id of ['deliveryAddress','deliveryPhone']){$(id).required=delivery;$(id).disabled=!delivery;}
  $('tableNumber').closest('label').hidden=true;
+ if(!delivery)releaseMap();
  if(delivery){
   syncPhone();
   text(point?'Точка доставки выбрана.':choosePoint);
@@ -158,10 +174,10 @@ function mode(){
 }
 $('orderType').onchange=mode;mode();
 window.ummaPublicDelivery={
- loadMapLibrary:leaflet,
+ loadMapLibrary:leaflet,releaseMap,
  revealMap(){
   if(!isDelivery())return;
-  const canvas=$('deliveryMap');const reveal=()=>{if(isDelivery()&&$('checkout')?.open&&$('checkout').dataset.stage==='checkout'){map?.invalidateSize();}};
+  const canvas=$('deliveryMap');const reveal=()=>{if(isDelivery()&&$('checkout')?.open&&$('checkout').dataset.stage==='checkout'){requestAnimationFrame(()=>fitVisibleMap(true));}};
   const openingMap=openMap();if(openingMap)openingMap.then(reveal);else requestAnimationFrame(reveal);
  },
  setCafe(value){cafe=value;if(value)openMap();},

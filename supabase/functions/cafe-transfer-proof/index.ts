@@ -66,9 +66,19 @@ Deno.serve(async req=>{
  if(req.method!=="POST")return response({ok:false,error:"Method not allowed"},405);
  try{
  if(Number(req.headers.get("content-length"))>7250000)return response({ok:false,error:"Файл больше 5 МБ"},413);
- const rawBody=await req.text();
- if(rawBody.length>7250000)return response({ok:false,error:"Файл больше 5 МБ"},413);
- const body=JSON.parse(rawBody);
+ let body:any;
+ let uploadedFile:File|null=null;
+ if((req.headers.get("content-type")||"").startsWith("multipart/form-data")){
+  const form=await req.formData();
+  const file=form.get("file");
+  if(form.get("action")!=="guestSubmit"||!(file instanceof File)||file.size>5242880||file.size<16)return response({ok:false,error:"Некорректный файл"},400);
+  uploadedFile=file;
+  body={action:"guestSubmit",orderId:form.get("orderId"),requestKey:form.get("requestKey"),mimeType:file.type};
+ }else{
+  const rawBody=await req.text();
+  if(rawBody.length>7250000)return response({ok:false,error:"Файл больше 5 МБ"},413);
+  body=JSON.parse(rawBody);
+ }
  const guest=body.action==="guestSubmit"||body.action==="guestMine";
  const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
  if(typeof body.orderId!=="string"||!uuid.test(body.orderId))return response({ok:false,error:"Некорректный заказ"},400);
@@ -121,16 +131,15 @@ Deno.serve(async req=>{
  const bankCountry=guest?guestBankCountry:order.payment_method==="qr"?"VN":body.bankCountry;
  if(!guest&&order.payment_method!=="qr"&&!["RU","KZ"].includes(bankCountry))return response({ok:false,error:"Выберите страну банка"},400);
  if(!["bank_transfer","qr"].includes(order.payment_method))return response({ok:false,error:"Для заказа не выбран банковский перевод"},400);
- if(typeof body.base64!=="string"||body.base64.length>7200000||body.base64.length<100)return response({ok:false,error:"Некорректный файл"},400);
+ if(!uploadedFile&&(typeof body.base64!=="string"||body.base64.length>7200000||body.base64.length<100))return response({ok:false,error:"Некорректный файл"},400);
  const types:Record<string,string>={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
  if(guest)types["application/pdf"]="pdf";
  const ext=Object.hasOwn(types,body.mimeType)?types[body.mimeType]:null;
  if(!ext)return response({ok:false,error:guest?"Только PDF, JPG, PNG или WEBP":"Только JPG, PNG или WEBP"},400);
- let raw:string;
- try{raw=atob(body.base64);}catch{return response({ok:false,error:"Некорректный файл"},400);}
- if(raw.length>5242880)return response({ok:false,error:"Файл больше 5 МБ"},400);
- const bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
- const valid=ext==="pdf"?raw.startsWith("%PDF-"):ext==="png"?bytes[0]===137&&bytes[1]===80&&bytes[2]===78&&bytes[3]===71:ext==="jpg"?bytes[0]===255&&bytes[1]===216&&bytes[2]===255:bytes[0]===82&&bytes[1]===73&&bytes[2]===70&&bytes[3]===70&&String.fromCharCode(...bytes.slice(8,12))==="WEBP";
+ let bytes:Uint8Array;
+ try{bytes=uploadedFile?new Uint8Array(await uploadedFile.arrayBuffer()):Uint8Array.from(atob(body.base64),c=>c.charCodeAt(0));}catch{return response({ok:false,error:"Некорректный файл"},400);}
+ if(bytes.length>5242880)return response({ok:false,error:"Файл больше 5 МБ"},400);
+ const valid=ext==="pdf"?String.fromCharCode(...bytes.slice(0,5))==="%PDF-":ext==="png"?bytes[0]===137&&bytes[1]===80&&bytes[2]===78&&bytes[3]===71:ext==="jpg"?bytes[0]===255&&bytes[1]===216&&bytes[2]===255:bytes[0]===82&&bytes[1]===73&&bytes[2]===70&&bytes[3]===70&&String.fromCharCode(...bytes.slice(8,12))==="WEBP";
  if(!valid)return response({ok:false,error:"Файл не соответствует формату"},400);
  const digest=toHex(await crypto.subtle.digest("SHA-256",bytes));
  const path=order.id+"/"+digest+"."+ext;

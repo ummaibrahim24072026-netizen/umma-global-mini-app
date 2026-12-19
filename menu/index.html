@@ -1052,6 +1052,53 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   <button type="button" id="openCart" class="plain-btn" aria-expanded="false" aria-controls="checkout"><span data-i18n="Корзина">Корзина</span><span id="cartCount" class="messages-unread" hidden></span></button>
 </nav>
 </div>
+
+<style id="umma-mobile-checkout-v2">
+/* Keep the map and payment controls visible on short mobile screens. */
+#checkout[data-stage="checkout"] .checkout-form-scroll {flex:1 1 auto;padding:10px 12px 8px}
+#checkout[data-stage="checkout"] .checkout-progress {margin-bottom:10px}
+#checkout[data-stage="checkout"] .order-mode-options {grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#checkout[data-stage="checkout"] .order-mode-options label span {min-height:44px;justify-content:center;gap:4px;padding:6px 3px;font-size:13px;text-align:center;overflow-wrap:anywhere}
+#checkout[data-stage="checkout"] .order-mode-options label span::after {display:none}
+#checkout[data-stage="checkout"] .checkout-pay-footer {padding:6px 12px max(8px,env(safe-area-inset-bottom))}
+#checkout[data-stage="checkout"] .checkout-pay-footer #backToCart {min-height:32px;padding-block:4px;font-size:13px}
+#checkout[data-stage="checkout"] .checkout-pay-footer .receipt-lines {font-size:13px;margin-bottom:5px}
+#checkout[data-stage="checkout"] #deliveryMap {height:clamp(155px,29dvh,300px);margin-block:6px 9px;max-width:100%}
+#checkout[data-stage="checkout"] #deliveryPointState {font-size:13px;margin-bottom:4px}
+#checkout[data-stage="checkout"] #deliveryFields .field {margin:8px 0}
+#checkout[data-stage="checkout"] #deliveryLocate {margin:0;min-height:44px}
+#checkoutFxRow:not([hidden]),#checkoutRateRow:not([hidden]) {background:#fff8e6;color:#18585b;border-radius:8px;padding-inline:8px!important}
+#checkoutRateRow {font-size:12px}
+#checkoutRateSource {font-size:11px;color:#527575}
+#checkoutRateSource a {color:#007b83}
+#checkout[data-stage="receipt"] .checkout-body {padding:8px 12px 12px}
+.public-cafe-menu #checkout[data-stage="receipt"] #success:not([hidden]) .receipt-status {padding:10px 12px!important;gap:9px!important;border-radius:15px!important}
+.public-cafe-menu #checkout[data-stage="receipt"] #success:not([hidden]) .receipt-status-icon {width:38px!important;height:38px!important;flex-basis:38px!important;border-radius:12px!important}
+.public-cafe-menu #checkout[data-stage="receipt"] #success:not([hidden]) #orderState {font-size:15px!important}
+#checkout #success:not([hidden]) {display:flex;flex-direction:column;gap:8px}
+#checkout #success .receipt-summary {margin:0;padding:6px 10px;border-radius:12px}
+#checkout #success .receipt-total {padding:5px 0}
+#checkout #success #successTotal {font-size:21px}
+#checkout #success #receiptDetails {max-height:160px;overflow:auto;margin:0}
+#checkout #success #receiptDetails > div {padding-block:4px;font-size:13px}
+#checkout #success #receiptDetails .receipt-item-photo {width:28px;height:28px}
+#checkout #success .receipt-instructions {padding:9px 10px;margin:0;border-radius:12px}
+#checkout #success .receipt-instructions p {font-size:13px;line-height:1.4;margin:0 0 4px}
+#checkout #success #guestPayment:not([hidden]) {order:1;margin:0;padding:8px 10px;border-radius:12px}
+#checkout #success #guestTransferProof:not([hidden]) {order:2;margin:0}
+#checkout #success .receipt-instructions {order:3}
+#checkout #success #syncState {order:4;margin:0}
+#checkout #success #newOrder {order:5;min-height:44px;margin:0}
+#checkout #success #guestPayment .payment-qr {width:clamp(150px,40vw,210px);margin:3px auto 6px}
+#checkout #success #guestPayment .guest-hint,#checkout #success #paymentAccount {font-size:12px;line-height:1.4;margin:5px 0;overflow-wrap:anywhere}
+#checkout #success #guestPayment .bank-link {min-height:44px;margin:4px 0}
+#checkout #success #guestTransferProofHint,#checkout #success #guestTransferProofStatus {font-size:12px;line-height:1.4;margin:3px 0}
+#checkout #receiptDeliveryProgress:not([hidden]) {padding:8px;margin:4px 0;gap:4px}
+#checkout #receiptDeliveryProgress .receipt-delivery-steps {grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px}
+#checkout #receiptDeliveryProgress .receipt-delivery-steps li {font-size:11px;gap:4px;line-height:1.3}
+#checkout #receiptDeliveryProgress .receipt-delivery-mark {width:18px;height:18px;flex-basis:18px;font-size:10px}
+#checkout #success[data-payment="pending"]:has(#guestPayment:not([hidden])) #receiptDeliveryProgress .receipt-delivery-steps {display:none}
+</style>
 <dialog id="checkout" closedby="closerequest" aria-labelledby="checkoutTitle"><div class="checkout-header"><div class="customer-heading"><img src="logo/assets/umma-icon-192.png" alt="" width="42" height="42"><div class="customer-heading-copy"><span class="customer-heading-brand">UMMA CAFE</span><h2 id="checkoutTitle" tabindex="-1" data-i18n="Ваш заказ">Ваш заказ</h2><span id="checkoutCartSummary"></span></div></div><button type="button" class="close" id="closeCart" aria-label="Вернуться к меню" data-i18n-label="Вернуться к меню"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><div class="checkout-body">
 <div id="checkoutContent"><section id="cartStep"><div class="cart-scroll"><div id="cartItems"></div><button type="button" id="clearCart" class="cart-clear" hidden data-i18n="Очистить корзину">Очистить корзину</button><div id="ummaEmptyCart" class="umma-empty-cart" hidden>
   <div class="umma-empty-illustration" aria-hidden="true">
@@ -1108,7 +1155,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 <label><input type="radio" name="paymentMethod" value="usdt" disabled><span data-i18n="USDT">USDT</span></label>
 </div></fieldset></div><p id="checkoutPaymentNotice" class="guest-hint" role="status" hidden></p>
 <label class="field" hidden><span data-i18n="Где получить заказ?">Где получить заказ?</span><select id="tableNumber" aria-label="Где получить заказ?" data-i18n-label="Где получить заказ?"><option value="" data-i18n="У стойки выдачи">У стойки выдачи</option></select></label>
-</fieldset></div><div class="checkout-pay-footer"><button type="button" id="backToCart" class="plain-btn" data-i18n="Вернуться в корзину">Вернуться в корзину</button><div class="receipt-lines" id="checkoutAmounts" aria-live="polite"><div id="checkoutSubtotalRow" hidden><span data-i18n="Стоимость блюд">Стоимость блюд</span><strong id="checkoutSubtotal"></strong></div><div id="checkoutDeliveryRow" hidden><span data-i18n="Стоимость доставки">Стоимость доставки</span><strong id="checkoutDeliveryFee"></strong></div><div><span data-i18n="Итого">Итого</span><strong id="checkoutTotal"></strong></div><div id="checkoutFxRow" hidden><span data-i18n="К оплате">К оплате</span><strong id="checkoutFxAmount" dir="ltr"></strong></div></div><button class="primary" id="checkoutNext" type="button" data-i18n="Далее" hidden disabled>Далее</button><button class="primary" id="submit" type="submit" data-i18n="Перейти к оплате">Перейти к оплате</button></div></form></section></div>
+</fieldset></div><div class="checkout-pay-footer"><button type="button" id="backToCart" class="plain-btn" data-i18n="Вернуться в корзину">Вернуться в корзину</button><div class="receipt-lines" id="checkoutAmounts" aria-live="polite"><div id="checkoutSubtotalRow" hidden><span data-i18n="Стоимость блюд">Стоимость блюд</span><strong id="checkoutSubtotal"></strong></div><div id="checkoutDeliveryRow" hidden><span data-i18n="Стоимость доставки">Стоимость доставки</span><strong id="checkoutDeliveryFee"></strong></div><div><span data-i18n="Итого">Итого</span><strong id="checkoutTotal"></strong></div><div id="checkoutRateRow" hidden><span><span data-i18n="Курс">Курс</span> <small id="checkoutRateSource"></small></span><strong id="checkoutRateValue" dir="ltr"></strong></div><div id="checkoutFxRow" hidden><span data-i18n="К оплате">К оплате</span><strong id="checkoutFxAmount" dir="ltr"></strong></div></div><button class="primary" id="checkoutNext" type="button" data-i18n="Далее" hidden disabled>Далее</button><button class="primary" id="submit" type="submit" data-i18n="Перейти к оплате">Перейти к оплате</button></div></form></section></div>
 <div id="result" class="result" role="status" hidden></div><section id="success" class="success" hidden>
   <header class="receipt-status">
     <span class="receipt-status-icon" aria-hidden="true">
@@ -1151,7 +1198,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
     <p class="guest-hint" data-i18n="Сохраните QR и выберите его в приложении банка. Сумма и номер заказа уже указаны.">Сохраните QR и выберите его в приложении банка. Сумма и номер заказа уже указаны.</p>
   </div>
   <p id="paymentAccount" dir="ltr"></p>
-</section><section id="numberTransfer" class="receipt-lines" hidden><div class="transfer-amount"><span data-i18n="Сумма перевода">Сумма перевода</span><strong id="transferAmount"></strong></div><div id="transferRateRow" class="transfer-rate"><span><span data-i18n="Курс">Курс</span> <small>(Google Finance)</small></span><strong id="transferRate" dir="ltr"></strong></div><div id="transferBankRow"><span data-i18n="Банк">Банк</span><strong id="transferBank"></strong></div><div id="transferRecipientRow"><span data-i18n="Получатель">Получатель</span><strong id="transferRecipient"></strong></div><div id="transferNetworkRow" hidden><span data-i18n="Сеть">Сеть</span><strong id="transferNetwork" dir="ltr"></strong></div><div><span id="transferNumberLabel" data-i18n="Телефон для перевода">Телефон для перевода</span><strong id="transferNumber" dir="ltr"></strong></div><section class="ruble-bank-picker" aria-labelledby="copyTransferNumber">
+</section><section id="numberTransfer" class="receipt-lines" hidden><div class="transfer-amount"><span data-i18n="Сумма перевода">Сумма перевода</span><strong id="transferAmount"></strong></div><div id="transferRateRow" class="transfer-rate"><span><span data-i18n="Курс">Курс</span> </span><strong id="transferRate" dir="ltr"></strong></div><div id="transferBankRow"><span data-i18n="Банк">Банк</span><strong id="transferBank"></strong></div><div id="transferRecipientRow"><span data-i18n="Получатель">Получатель</span><strong id="transferRecipient"></strong></div><div id="transferNetworkRow" hidden><span data-i18n="Сеть">Сеть</span><strong id="transferNetwork" dir="ltr"></strong></div><div><span id="transferNumberLabel" data-i18n="Телефон для перевода">Телефон для перевода</span><strong id="transferNumber" dir="ltr"></strong></div><section class="ruble-bank-picker" aria-labelledby="copyTransferNumber">
 <button id="copyTransferNumber" type="button" class="plain-btn" data-i18n="Скопировать только номер">Скопировать только номер</button>
 <p id="rubleBankPickerTitle" data-i18n="Скопировать номер и открыть свой банк">Скопировать номер и открыть свой банк</p>
 <div id="rubleBankLinks" class="ruble-bank-links">
@@ -1170,7 +1217,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 </section><p id="syncState" class="guest-hint" role="status"></p><button type="button" id="newOrder" class="primary" data-i18n="Вернуться в меню">Вернуться к меню</button></section>
 </div></dialog>
 <script src="js/vendor/qrcode-generator.js?v=1"></script>
-<script src="js/maps/delivery-zone.js"></script><script src="js/maps/umma-maps.js?v=5"></script><script src="js/vendor/libphonenumber-1.13.17.min.js"></script><script src="js/cafe/delivery-phone.js?v=1"></script><script src="js/cafe/public-menu-delivery.js?v=17"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script><script src="js/cafe/public-menu-nearby.js?v=6"></script><script src="js/cafe/data-epoch.js?v=2"></script><script src="js/cafe/order-alerts.js?v=messages-hub-1"></script><script src="js/delivery/grab-tracking.js?v=grab-pickup-photo-1"></script><script src="js/cafe/order-inbox.js?v=grab-pickup-photo-1"></script><script src="js/cafe/public-menu-extras.js?v=proof-memory-recovery-1"></script><script src="js/delivery/green-evidence.js?v=1"></script>
+<script src="js/maps/delivery-zone.js"></script><script src="js/maps/umma-maps.js?v=5"></script><script src="js/vendor/libphonenumber-1.13.17.min.js"></script><script src="js/cafe/delivery-phone.js?v=1"></script><script src="js/cafe/public-menu-delivery.js?v=mobile-checkout-2"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script><script src="js/cafe/public-menu-nearby.js?v=6"></script><script src="js/cafe/data-epoch.js?v=2"></script><script src="js/cafe/order-alerts.js?v=messages-hub-1"></script><script src="js/delivery/grab-tracking.js?v=grab-pickup-photo-1"></script><script src="js/cafe/order-inbox.js?v=grab-pickup-photo-1"></script><script src="js/cafe/public-menu-extras.js?v=mobile-proof-2"></script><script src="js/delivery/green-evidence.js?v=1"></script>
 <script src="js/cafe/product-photo.js?v=samsa-variants-1"></script>
 <script src="js/cafe/combo-configurator.js?v=approximate-portion-1"></script>
 <script src="js/cafe/public-storefront.js?v=readable-catalog-1"></script>
@@ -1595,9 +1642,19 @@ function syncPaymentAvailability(){
 }
 const foreignMethods=new Set(['sber','kaspi','usdt','usd','eur']);
 let paymentOptions=null, optionsRequest=null;
-const paymentQuotes=new Map(), quoteRequests=new Map();
+const paymentQuotes=new Map(), quoteRequests=new Map(), quoteRetryAt=new Map();
+const quoteCacheKey='umma-checkout-fx-v2';
+try {
+ const cached=JSON.parse(localStorage.getItem(quoteCacheKey)||'{}');
+ for(const [method,quote] of Object.entries(cached)){
+  if(foreignMethods.has(method)&&method!=='usdt'&&Number.isFinite(quote.vndPerUnit)&&quote.vndPerUnit>0&&Date.now()-Date.parse(quote.quotedAt)<72*3600000)paymentQuotes.set(method,{...quote,expires:0});
+ }
+}catch{}
+function savePaymentQuotes(){
+ try{localStorage.setItem(quoteCacheKey,JSON.stringify(Object.fromEntries([...paymentQuotes].filter(([m])=>m!=='usdt'))));}catch{}
+}
 function guestEndpoint(params){
- return fetch(API+'cafe-guest-order?'+params,{cache:'no-store',signal:AbortSignal.timeout(15000)}).then(async response=>{
+ return fetch(API+'cafe-guest-order?'+params,{cache:'no-store',signal:AbortSignal.timeout(25000)}).then(async response=>{
   const data=await response.json();
   if(!response.ok||!data.ok)throw Error('Payment unavailable');
   return data;
@@ -1619,17 +1676,22 @@ function loadPaymentQuote(method){
  if(!foreignMethods.has(method)||method==='usdt'||quoteRequests.has(method))return;
  const quote=paymentQuotes.get(method);
  if(quote&&Date.now()<quote.expires)return;
- paymentQuotes.delete(method);
+ if(Date.now()<(quoteRetryAt.get(method)||0))return;
  const request=guestEndpoint('paymentQuote='+method).then(data=>{
   if(!Number.isFinite(data.vndPerUnit)||data.vndPerUnit<=0)throw Error('Invalid rate');
-  paymentQuotes.set(method,{...data,expires:Date.now()+60000});
- }).catch(()=>{}).finally(()=>{
+  paymentQuotes.set(method,{...data,expires:Date.now()+300000});savePaymentQuotes();quoteRetryAt.delete(method);
+ }).catch(()=>{quoteRetryAt.set(method,Date.now()+5000);}).finally(()=>{
   quoteRequests.delete(method);
   renderCheckoutAmounts();
  });
  quoteRequests.set(method,request);
  renderCheckoutAmounts();
 }
+setInterval(()=>{
+ if(document.hidden||!$('checkout').open||$('checkout').dataset.stage!=='checkout'||checkoutPage!=='payment')return;
+ const method=checkoutMethod()==='bank_transfer'?'sber':checkoutMethod();
+ if(method)loadPaymentQuote(method);
+},5000);
 let greenQuote=null,greenQuoteBusy=false,greenQuoteNextPoll=0;
 const greenText=(ru,en,vi)=>I.locale().startsWith('ru')?ru:I.locale().startsWith('vi')?vi:en;
 function greenDestination(fields){
@@ -1711,12 +1773,22 @@ function renderCheckoutAmounts(subtotal=specialCheckout?.offer_amount_vnd??total
  const method=checkoutMethod()==='bank_transfer'?'sber':checkoutMethod();
  const quote=paymentQuotes.get(method),foreign=foreignMethods.has(method);
  const loading=quoteRequests.has(method);
+ const validQuote=quote&&(method==='usdt'||Date.now()<quote.expires);
+ $('checkoutRateRow').hidden=!foreign||!quote;
+ if(foreign&&quote){
+  $('checkoutRateValue').textContent='1 '+quote.currency+' = '+new Intl.NumberFormat(I.locale(),{maximumFractionDigits:4}).format(quote.vndPerUnit)+' ₫';
+  const source=$('checkoutRateSource');source.replaceChildren();
+  if(quote.source==='ExchangeRate-API'){
+   const link=document.createElement('a');link.href='https://www.exchangerate-api.com';link.target='_blank';link.rel='noopener noreferrer';link.textContent='ExchangeRate-API';source.append(link);
+  }else if(quote.source)source.textContent=quote.source;
+  if(!validQuote)source.append(' · '+greenText('обновляем','updating','đang cập nhật'));
+ }
  $('checkoutFxRow').hidden=!foreign||!quote||amount===null;
  if(quote&&amount!==null)$('checkoutFxAmount').textContent='≈ '+window.ummaGuestExtras.formatForeign(window.ummaGuestExtras.convert(amount,quote),quote.currency);
  const notice=$('checkoutPaymentNotice');
  const courierCash=delivery&&method==='cash';
  const unavailable=paymentOptions&&(delivery?['sber','kaspi']:['sber','kaspi','usdt']).some(m=>!paymentOptions[m==='usdt'?'usdtRate':m]);
- const key=loading?'Получаем курс Google Finance…':foreign&&!quote?'Курс временно недоступен. Выберите другой способ оплаты.':
+ const key=foreign&&!validQuote?greenText('Обновляем курс автоматически…','Updating the exchange rate automatically…','Đang tự động cập nhật tỷ giá…'):
   courierCash?'Оплата наличными курьеру при получении.':unavailable?'Недоступные способы оплаты отмечены серым.':'';
  notice.hidden=!key;
  notice.textContent=key?t(key):'';
@@ -1730,7 +1802,7 @@ function renderCheckoutAmounts(subtotal=specialCheckout?.offer_amount_vnd??total
   notice.textContent=waitingGreen?greenText('Проверяем стоимость доставки. Цена появится автоматически.','We are checking the delivery fee. The price will update automatically.','Đang kiểm tra phí giao hàng. Phí sẽ tự động cập nhật.'):activeGreen?.quoteStatus==='error'?greenText('Не удалось запросить тариф. Повторите.','Quote request failed. Try again.','Không lấy được phí. Vui lòng thử lại.'):greenText('Укажите точку доставки — стоимость рассчитается автоматически.','Select a delivery point to calculate the fee automatically.','Chọn điểm giao hàng để tự động tính phí.');
  }
  $('submit').textContent=needsGreen?(retryGreen?t('Повторить'):waitingGreen?greenText('Ожидаем расчёта','Awaiting quote','Đang chờ báo giá'):greenText('Укажите место доставки','Select delivery location','Chọn địa điểm giao hàng')):t(pending?'Повторить':courierCash?'Оформить заказ':'Перейти к оплате');
- $('submit').disabled=busy||(needsGreen&&!retryGreen)||(!specialCheckout&&(!cart.size||(!pending&&(shortages()||(!needsGreen&&foreign&&(!quote||loading))))));
+ $('submit').disabled=busy||(needsGreen&&!retryGreen)||(!specialCheckout&&(!cart.size||(!pending&&(shortages()||(!needsGreen&&foreign&&!validQuote)))));
  if(!pending&&!specialCheckout&&(!checkoutMethod()||!paymentInputs.some(input=>input.checked&&!input.disabled)))$('submit').disabled=true;
  updateCheckoutWizard({needsGreen,retryGreen,waitingGreen,delivery,notice});
 }
@@ -1766,12 +1838,13 @@ function updateCheckoutWizard({needsGreen,retryGreen,waitingGreen,delivery,notic
   $('checkoutNext').dataset.i18n=key;
   $('checkoutNext').textContent=waitingGreen?greenText('Ожидаем расчёта','Awaiting quote','Đang chờ báo giá'):t(key);
   if(!needsGreen)notice.hidden=true;
-  $('checkoutFxRow').hidden=true;
+  $('checkoutFxRow').hidden=true;$('checkoutRateRow').hidden=true;
   $('submit').disabled=true;
  }
 }
 function setCheckoutPage(page){
  checkoutPage=page;
+ if(page==='payment'){for(const method of ['sber','kaspi'])loadPaymentQuote(method);} 
  $('checkoutStep').querySelector('.checkout-form-scroll').scrollTop=0;
  $('result').hidden=true;lastStatus=null;
  renderCheckoutAmounts();
@@ -2839,6 +2912,7 @@ async function submitSpecialCheckout(){
 }
 function checkoutStage(stage){
   $('checkout').dataset.stage=stage;
+  if(stage!=='checkout')window.ummaPublicDelivery?.releaseMap?.();
   if(stage==='cart'){lastStatus=null;$('result').hidden=true;}
   $('closeCart').hidden=stage==='cart';
   $('cartStep').hidden=stage!=='cart';
@@ -2926,6 +3000,7 @@ $('backToCart').onclick=()=>{
 function closeCart(){if(!busy)$('checkout').close();}
 $('checkout').addEventListener('close',()=>{
   if($('checkout').open)return;
+  window.ummaPublicDelivery?.releaseMap?.();
   try{localStorage.removeItem('umma-menu-proof-resume-v1');}catch{}
   dismissCartFeedback();
   document.body.style.overflow='';

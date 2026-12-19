@@ -46,7 +46,7 @@ async function proofImageSize(file,mime){
  return null;
 }
 async function prepareProof(file,mimeType){
- if(mimeType==='application/pdf')return {file,mimeType};
+ if(mimeType==='application/pdf'||file.size<=proofMaxBytes)return {file,mimeType};
  // Small ordinary screenshots do not need to be re-encoded; PDFs are never converted.
  if(typeof file.slice!=='function'||typeof file.slice(0,1).arrayBuffer!=='function'){
   if(file.size<=512*1024)return {file,mimeType};
@@ -107,7 +107,12 @@ function renderGuestProof(required,value,{API,t}){
  }
  const state=guestProofState;
  refresh(state);
- button.onclick=()=>{rememberProofOrder(value.id);input.click();};
+ button.onclick=()=>{
+  rememberProofOrder(value.id);
+  window.ummaPublicDelivery?.releaseMap?.();
+  try{if(typeof input.showPicker==='function')input.showPicker();else input.click();}
+  catch{try{input.click();}catch{state.message='Не удалось открыть файлы. Попробуйте ещё раз.';refresh(state);}}
+ };
  input.oncancel=()=>forgetProofOrder(value.id);
  input.onchange=async()=>{
   const file=input.files?.[0];
@@ -125,6 +130,17 @@ function renderGuestProof(required,value,{API,t}){
   refresh(state);
   try{
    const prepared=await prepareProof(file,mimeType);
+   if(prepared.file instanceof Blob){
+    const form=new FormData();
+    form.append('action','guestSubmit');
+    form.append('requestKey',value.requestKey);
+    form.append('orderId',value.id);
+    const blob=prepared.file.type===prepared.mimeType?prepared.file:new Blob([prepared.file],{type:prepared.mimeType});
+    form.append('file',blob,'receipt.'+(prepared.mimeType==='application/pdf'?'pdf':prepared.mimeType.split('/')[1]));
+    const res=await fetch(API+'cafe-transfer-proof',{method:'POST',body:form,signal:AbortSignal.timeout(45000)});
+    const result=await res.json();
+    if(!res.ok||!result.ok)throw Error('Receipt unavailable');
+   }else{
    const base64=await new Promise((resolve,reject)=>{
     const reader=new FileReader();
     reader.onload=()=>resolve(String(reader.result).split(',')[1]);
@@ -133,6 +149,7 @@ function renderGuestProof(required,value,{API,t}){
     reader.readAsDataURL(prepared.file);
    });
    await request('guestSubmit',{mimeType:prepared.mimeType,base64});
+   }
    state.sent=true;
   }catch{
    try{state.sent=(await request('guestMine')).proofs.length>0;}catch{}
@@ -162,6 +179,7 @@ function renderBankQr(payment){
   }
  }
  const data=canvas.toDataURL('image/png');
+ canvas.width=0;canvas.height=0;
  $('paymentQr').src=data;
  $('saveQr').href=data;
  $('saveQr').download='UMMA-'+order.orderNumber+'.png';
@@ -278,10 +296,11 @@ function renderNumberTransfer(value,waiting,t,previousOrderId){
  const ruble=payment.currency==='RUB', crypto=payment.currency==='USDT';
  const account=String((ruble?payment.phone:payment.account)??'').trim();
  $('transferAmount').textContent=formatForeign(ruble?payment.kopecks/100:payment.amount,payment.currency);
- $('transferRateRow').hidden=!ruble;
- if(ruble){
+ const rate=Number(payment.rate??payment.vndPerUnit);
+ $('transferRateRow').hidden=!(Number.isFinite(rate)&&rate>0);
+ if(Number.isFinite(rate)&&rate>0){
   const locale=window.ummaMenuI18n?.locale()||'ru';
-  $('transferRate').textContent='1 ₽ = '+new Intl.NumberFormat(locale,{maximumFractionDigits:8}).format(payment.rate)+' ₫';
+  $('transferRate').textContent='1 '+(ruble?'₽':payment.currency)+' = '+new Intl.NumberFormat(locale,{maximumFractionDigits:8}).format(rate)+' ₫';
  }
  $('transferBankRow').hidden=crypto;
  $('transferBank').textContent=payment.bankName||'';
