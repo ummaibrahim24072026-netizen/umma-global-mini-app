@@ -48,6 +48,22 @@
     (url.hostname==='cdn.allingo.vn'||url.hostname==='allingo.s3.ap-southeast-1.amazonaws.com'||url.hostname.endsWith('.grab.com')||url.hostname.endsWith('.grabtaxi.com'))?url.href:null;
   }catch{return null;}
  }
+ function proofPhotos(grab){
+  const history=Array.isArray(grab?.timeline)?grab.timeline:[];
+  const pickup=new Map(),delivered=new Map();
+  for(const event of history){
+   const target=['picked_up','to_destination'].includes(event?.stage)?pickup:event?.stage==='delivered'?delivered:null;
+   if(!target)continue;
+   for(const raw of Array.isArray(event.images)?event.images:[]){
+    const url=photoLink(raw);
+    if(!url)continue;
+    const parsed=new URL(url);
+    target.set(parsed.origin+parsed.pathname,url);
+   }
+  }
+  for(const key of pickup.keys()){if(delivered.has(key))pickup.set(key,delivered.get(key));delivered.delete(key);}
+  return {picked_up:[...pickup.values()],delivered:[...delivered.values()]};
+ }
  function renderDetails(data,locale){
   const frame=document.getElementById('grabAllingoMap');
   const panel=document.getElementById('grabTimeline');
@@ -182,10 +198,11 @@
   return root;
  }
  function trackingLink(view){
-  if(typeof view?.shareKey!=='string'||!/^[a-f0-9]{64}$/.test(view.shareKey))return carrierLink(view?.trackingUrl);
-  const url=new URL('delivery-tracking.html?v=umma-delivery-3',document.baseURI);
-  url.hash=new URLSearchParams({grab:view.shareKey}).toString();
-  return url.href;
+  // Use Grab's live tracking directly; the Allingo public tracking link is the
+  // fallback only when Grab has not supplied its own link.
+  return carrierLink(view?.trackingUrl)||allingoLink(view?.allingoUrl)||
+   (typeof view?.trackingId==='string'&&/^ALG-[a-z0-9-]{4,40}$/i.test(view.trackingId)
+    ?allingoLink('https://business.allingo.vn/track/'+view.trackingId):null);
  }
  function trackLabel(locale){
   return localize(['Отследить Grab Express','Track Grab Express','Theo dõi Grab Express'],locale);
@@ -204,8 +221,7 @@
   }
   const link=staffAddress?'<a class="kitchen-action" href="'+escape(staffAddress)+'" target="_blank" rel="noopener noreferrer">'+trackLabel('ru')+'</a>':'';
   const copy=address?'<button type="button" class="kitchen-action" data-grab-copy="'+escape(address)+'">Скопировать ссылку клиенту</button>':'';
-  const manage=['booked','assigned','arrived','picked_up','review','returning'].includes(view.stage)?
-   '<a class="kitchen-action" href="https://business.allingo.vn" target="_blank" rel="noopener noreferrer">Открыть Allingo</a>':'';
+  const manage='';
   return '<section class="umma-grab-staff"><p><strong>Grab Express'+id+'</strong> · '+title(view.stage,'ru')+'</p><div class="umma-grab-staff-actions">'+link+copy+manage+'<p role="status" data-grab-copy-status></p></div></section>';
  }
  document.addEventListener('click',async event=>{
@@ -219,5 +235,5 @@
    status.textContent=button.dataset.grabCopy;
   }
  });
- window.ummaGrabTracking={title,trackingLink,trackLabel,carrierLink,staffCard,allingoLink,renderDetails,photoGallery,photoLink,contactButton};
+ window.ummaGrabTracking={title,trackingLink,trackLabel,carrierLink,staffCard,allingoLink,renderDetails,photoGallery,photoLink,proofPhotos,contactButton};
 })();

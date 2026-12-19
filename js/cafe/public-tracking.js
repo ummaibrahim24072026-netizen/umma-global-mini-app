@@ -421,7 +421,16 @@ async function poll(){
   }
   if(!response.ok||!next.ok)throw Error('Tracking API unavailable');
   disconnected=false;statusKey='';connectionKey='';
-  if(grabTracking)next.state=next.stage;
+  if(grabTracking){
+   next.state=next.stage;
+   const official=window.ummaGrabTracking.trackingLink(next);
+   if(official){
+    stopped=true;stopRealtime();location.replace(official);return;
+   }
+   // Old UMMA tracking links never open a second, unofficial Grab map.
+   data=next;hideMap();connectionKey=({ru:'Ожидаем ссылку перевозчика',vi:'Đang chờ liên kết theo dõi',en:'Waiting for carrier tracking link'})[I.locale().slice(0,2)]||'Waiting for carrier tracking link';
+   labels();return;
+  }
   if(next.state==='picked_up'&&data?.state==='picked_up'&&!point(next)&&point(data)&&!isTerminal(next)){
    Object.assign(next,{latitude:data.latitude,longitude:data.longitude,updatedAt:data.updatedAt,positionFresh:false});
   }

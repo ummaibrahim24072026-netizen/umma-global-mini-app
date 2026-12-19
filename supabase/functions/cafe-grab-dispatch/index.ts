@@ -1,5 +1,5 @@
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.95.3';
-import {allingo, AllingoError, grabOptions, grabDriverPhone, grabProgress, grabQuote, grabTimeline} from '../_shared/allingo.ts';
+import {allingo, AllingoError, grabOptions, grabDriverPhone, grabProgress, grabQuote, grabTimeline, grabPhotoIdentity} from '../_shared/allingo.ts';
 
 const orderIdPattern=/^ord_[0-9a-f-]{36}$/i;
 type DB=ReturnType<typeof createClient>;
@@ -78,8 +78,13 @@ async function runJob(db:DB, job:Job, lease:string) {
     try{
       timeline=grabTimeline(await allingo('/orders/'+encodeURIComponent(providerId)+'/timeline'),timeline);
     }catch{ /* A timeline outage must not block a verified delivery status. */ }
-    const hasPickupPhoto=timeline.some(event=>event.stage==='picked_up'&&event.images.length);
-    const hasDeliveryPhoto=timeline.some(event=>event.stage==='delivered'&&event.images.length);
+    const pickupPhotos=new Set(timeline.filter(event=>['picked_up','to_destination'].includes(event.stage))
+      .flatMap(event=>event.images||[]).map(grabPhotoIdentity).filter(Boolean));
+    const hasPickupPhoto=pickupPhotos.size>0;
+    const hasDeliveryPhoto=timeline.some(event=>event.stage==='delivered'&&(event.images||[]).some(url=>{
+      const key=grabPhotoIdentity(url);
+      return key!==null&&!pickupPhotos.has(key);
+    }));
     const checkingPhotos=proofUntil!==null&&Date.parse(proofUntil)>Date.now()&&!(hasPickupPhoto&&hasDeliveryPhoto);
     const terminal=(progress.stage==='delivered'&&!checkingPhotos)||['cancelled','failed','returned'].includes(progress.stage);
     const positionAt=progress.latitude===null?null:

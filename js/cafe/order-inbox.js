@@ -2,18 +2,34 @@
 (()=>{'use strict';const storeKey='umma:order-inbox:v1';let data={states:{},messages:[],readAt:0},translate=x=>(window.ummaMenuI18n?.t||window.ummaI18n?.t||(s=>s))(x);
 // Polling and push can report the same milestone hours apart.
 const eventValue=value=>value==='green_delivered'?'delivered':value;
-const messageKey=(orderId,value)=>JSON.stringify([orderId,eventValue(value)]);
+const numericOrder=value=>/^\d{1,20}$/.test(String(value??''))?String(value):null;
+const messageOrder=message=>numericOrder(message.number)||String(message.orderId);
+const deliveryState=state=>Boolean(state?.grabDelivery||state?.greenOrder||state?.greenStage||state?.orderType==='delivery'||['waiting_courier','courier_assigned','picked_up','delivered'].includes(state?.delivery));
+const milestoneValue=(value,delivery)=>delivery&&value==='completed'?'delivered':eventValue(value);
+const messageKey=(orderId,value)=>JSON.stringify([String(orderId),value]);
 try{
  const saved=JSON.parse(localStorage.getItem(storeKey)||'null');
  if(saved?.states&&Array.isArray(saved.messages)){
+  const states={...saved.states};
+  const aliases=new Map(saved.messages.filter(m=>numericOrder(m.number)).map(m=>[String(m.orderId),numericOrder(m.number)]));
+  for(const [from,to] of aliases){
+   if(from===to||!states[from])continue;
+   const old=states[from],current=states[to];
+   states[to]=!current||Number(old._at||0)>Number(current._at||0)?{...current,...old}:{...old,...current};
+   delete states[from];
+  }
+  const deliveryIds=new Set(saved.messages.filter(m=>['waiting_courier','courier_assigned','picked_up','delivered','green_delivered','green_picked_up'].includes(m.value)).map(m=>messageOrder(m)));
   const unique=new Map();
   for(const message of saved.messages){
-   const key=messageKey(message.orderId,message.value);
+   const orderId=aliases.get(String(message.orderId))||messageOrder(message);
+   const value=milestoneValue(message.value,deliveryState(states[orderId])||deliveryIds.has(orderId));
+   const normalized={...message,orderId,value};
+   const key=messageKey(orderId,value);
    const previous=unique.get(key);
-   if(!previous||message.at<previous.at)unique.set(key,message);
+   if(!previous||message.at<previous.at)unique.set(key,normalized);
   }
-  data={...saved,messages:[...unique.values()].sort((a,b)=>a.at-b.at)};
-  if(data.messages.length!==saved.messages.length)localStorage.setItem(storeKey,JSON.stringify(data));
+  data={...saved,states,messages:[...unique.values()].sort((a,b)=>a.at-b.at)};
+  localStorage.setItem(storeKey,JSON.stringify(data));
  }
 }catch{}
 const inboxCopy={"ru": ["Мои сообщения", "Закрыть", "Здесь появятся обновления ваших заказов."], "en": ["Order updates", "Close", "Order updates will appear here."], "vi": ["Thông báo", "Đóng", "Thông tin cập nhật đơn hàng sẽ xuất hiện ở đây."], "ko": ["주문 알림", "닫기", "주문 업데이트가 여기에 표시됩니다."], "zh": ["订单消息", "关闭", "订单更新将在此显示。"], "de": ["Bestellmeldungen", "Schließen", "Hier erscheinen Neuigkeiten zu Ihren Bestellungen."], "fr": ["Mes notifications", "Fermer", "Les mises à jour de vos commandes apparaîtront ici."], "th": ["แจ้งเตือนคำสั่งซื้อ", "ปิด", "ข้อมูลอัปเดตคำสั่งซื้อจะแสดงที่นี่"], "ms": ["Kemas kini pesanan", "Tutup", "Kemas kini pesanan anda akan muncul di sini."], "id": ["Notifikasi pesanan", "Tutup", "Pembaruan pesanan Anda akan muncul di sini."], "ar": ["إشعارات الطلبات", "إغلاق", "ستظهر تحديثات طلباتك هنا."], "pt": ["Notificações", "Fechar", "As atualizações dos seus pedidos aparecerão aqui."]};
@@ -59,14 +75,16 @@ const deliveredPhotoCopy={
  en:['Order photo at handover','Photo could not load. Tap to retry.'],
  vi:['Ảnh đơn hàng khi giao','Không tải được ảnh. Nhấn để thử lại.'],
 };
-function grabProofMessage(grab,messages,id,copy,clock,language,stage){
- const tracking=window.ummaGrabTracking;
- const pickups=(Array.isArray(grab.timeline)?grab.timeline:[]).filter(event=>event?.stage===stage);
- const milestone=messages.find(message=>message.value===stage);
- const at=pickups.map(event=>Date.parse(event.at)).find(Number.isFinite)??milestone?.at;
+// Allingo includes previously uploaded pickup photos in the final delivery event.
+ // Compare the stable image path, not expiring URL signatures, and keep the
+ // latest valid URL. Pickup takes precedence over a repeated handover copy.
+ function grabProofPhotos(grab){return window.ummaGrabTracking?.proofPhotos(grab)||{picked_up:[],delivered:[]};}
+ function grabProofMessage(grab,messages,id,copy,clock,language,stage,proofs=grabProofPhotos(grab)){
+ const pickups=(Array.isArray(grab.timeline)?grab.timeline:[]).filter(event=>stage==='picked_up'?['picked_up','to_destination'].includes(event?.stage):event?.stage===stage);
+ const milestone=messages.find(message=>milestoneValue(message.value,true)===stage);
+ const at=pickups.map(event=>Date.parse(event.at)).filter(Number.isFinite).sort((a,b)=>a-b)[0]??milestone?.at;
  if(!Number.isFinite(at))return null;
- const urls=new Set(pickups.flatMap(event=>Array.isArray(event.images)?event.images:[])
-  .map(url=>tracking?.photoLink(url)).filter(Boolean));
+ const urls=proofs[stage]||[];
  const row=document.createElement('li');
  row.className='connect-chat-bubble umma-grab-proof '+(stage==='picked_up'?'umma-grab-pickup-message':'umma-grab-delivered-message');
  row.dataset.direction='staff';
@@ -79,7 +97,7 @@ function grabProofMessage(grab,messages,id,copy,clock,language,stage){
  const [label,error]=labels[language]||labels.en;
  const gallery=document.createElement('div');
  gallery.className='umma-grab-proof-grid';
- gallery.dataset.count=String(urls.size);
+ gallery.dataset.count=String(urls.length);
  for(const url of urls){
   const attachment=window.ummaConnectMedia?.inlineAttachment('photo',label,()=>url,error,{eager:true});
   if(attachment)gallery.append(attachment);
@@ -104,14 +122,16 @@ function orderProgress(messages,state,receipt,copy,greenCopy,language){
  const grabEvents=new Map();
  if(grab){
   const history=Array.isArray(grab.timeline)?grab.timeline:[];
+  const canonical=stage=>({to_pickup:'assigned',to_destination:'picked_up',at_destination:'picked_up'})[stage]||stage;
   for(const event of history){
-   if(!/^[a-z0-9_]{1,60}$/.test(event?.status||''))continue;
-   grabEvents.set('grab_'+event.status,event);
+   if(!/^[a-z0-9_]{1,60}$/.test(event?.status||'')||!event.stage||event.stage==='update')continue;
+   const stage=canonical(event.stage),key='grab_'+stage;
+   const prior=grabEvents.get(key);
+   if(!prior||Date.parse(event.at)<Date.parse(prior.at))grabEvents.set(key,{...event,stage,images:[]});
   }
-  const equivalent={assigned:['to_pickup'],picked_up:['to_destination','at_destination']};
-  const lastEvent=[...grabEvents.values()].at(-1);
-  if(grab.stage&&lastEvent?.stage!==grab.stage&&!equivalent[grab.stage]?.includes(lastEvent?.stage)){
-   grabEvents.set('grab_now',{stage:grab.stage});
+  if(grab.stage&&grab.stage!=='update'){
+   const stage=canonical(grab.stage),key='grab_'+stage;
+   if(!grabEvents.has(key))grabEvents.set(key,{stage});
   }
   for(const [key,event] of grabEvents)events.set(key,Date.parse(event.at));
  }
@@ -189,11 +209,7 @@ function orderTimeline(messages,state,receipt,copy,greenCopy,clock,id,language){
    time.textContent=clock.format(date);
    row.append(time);
   }
-  const event=grabEvents.get(key);
-  if(event){
-   const gallery=window.ummaGrabTracking?.photoGallery(event,name.textContent);
-   if(gallery)row.append(gallery);
-  }
+  // Grab photo proofs appear only in their individual chronological chat messages.
   timeline.append(row);
  }
 
@@ -351,8 +367,9 @@ function renderChatFeed(list,openOrderId){
   const state={status:receipt?.status,delivery:receipt?.deliveryStatus,payment:receipt?.paymentStatus,...data.states[id]};
   const grab=state.grabDelivery||receipt?.grabDelivery;
   if(grab){
+   const proofs=grabProofPhotos(grab);
    for(const stage of ['picked_up','delivered']){
-    const proof=grabProofMessage(grab,messages,id,copy,grabClock,language,stage);
+    const proof=grabProofMessage(grab,messages,id,copy,grabClock,language,stage,proofs);
     if(proof){const key=proof.row.dataset.proofKey;const existing=oldProofs.get(key);if(existing)proof.row=existing;pickupMessages.push(proof);}
    }
   }
@@ -489,8 +506,9 @@ function render(feedChanged=true){
 }
 function publish(order,t=null){
  if(t)translate=t;
- const id=String(order.orderNumber||order.number||order.id);
- const number=String(order.orderNumber||order.number||'');
+ const number=numericOrder(order.orderNumber)||numericOrder(order.number)||'';
+ const id=number||String(order.id||'');
+ if(!id)return;
  const at=Date.parse(order.eventAt)||Date.now();
  const event=order.eventId;
  data.events=data.events||[];
@@ -516,13 +534,14 @@ function publish(order,t=null){
   const value=event?order.changes?.[key]:next[key];
   if(value&&labels[value]&&(event||value!==old?.[key])&&(key!=='payment'||['paid','refunded'].includes(value)))changes.push(value);
  }
- const known=new Set(data.messages.filter(m=>m.orderId===id).map(m=>eventValue(m.value)));
+ const isDelivery=deliveryState(next)||deliveryState(old);
+ const known=new Set(data.messages.filter(m=>messageOrder(m)===id).map(m=>milestoneValue(m.value,isDelivery)));
  let added=0;
  for(const value of changes){
-  const milestone=eventValue(value);
+  const milestone=milestoneValue(value,isDelivery);
   if(known.has(milestone))continue;
   known.add(milestone);
-  data.messages.push({orderId:id,number,value,at});
+  data.messages.push({orderId:id,number,value:milestone,at});
   added++;
  }
  const stateChanged=!old||Object.keys(next).some(key=>key!=='_at'&&JSON.stringify(next[key])!==JSON.stringify(old[key]));

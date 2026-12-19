@@ -102,6 +102,12 @@ export function grabPhotoUrl(value:unknown) {
       (url.hostname==='cdn.allingo.vn'||url.hostname==='allingo.s3.ap-southeast-1.amazonaws.com'||url.hostname.endsWith('.grab.com')||url.hostname.endsWith('.grabtaxi.com'))?url.href:null;
   }catch{return null;}
 }
+export function grabPhotoIdentity(value:unknown){
+  const url=grabPhotoUrl(value);
+  if(!url)return null;
+  const parsed=new URL(url);
+  return parsed.origin+parsed.pathname;
+}
 type TimelineEntry={status:string;stage:string;label:string|null;at:string;images:string[]};
 export function grabTimeline(result:any,previous:TimelineEntry[]=[]){
   const events=Array.isArray(result?.events)?result.events:[];
@@ -111,7 +117,12 @@ export function grabTimeline(result:any,previous:TimelineEntry[]=[]){
     if(!/^[a-z0-9_]{1,60}$/.test(status)||typeof event.scanned_at!=='string'||!Number.isFinite(Date.parse(event.scanned_at)))continue;
     const existing=stages.get(status);
     const incoming=Array.isArray(event.images)?event.images.map(grabPhotoUrl).filter((url:unknown):url is string=>typeof url==='string'):[];
-    const images=[...new Set<string>([...(existing?.images||[]),...incoming])].slice(0,8);
+    const unique=new Map<string,string>();
+    for(const url of [...(existing?.images||[]),...incoming]){
+      const key=grabPhotoIdentity(url);
+      if(key)unique.set(key,url);
+    }
+    const images=[...unique.values()].slice(0,8);
     const at=new Date(event.scanned_at).toISOString();
     stages.set(status,{status,stage:knownStage(status)||'update',
       label:typeof event.status_name==='string'?event.status_name.trim().slice(0,100):null,
