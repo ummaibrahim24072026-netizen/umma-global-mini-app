@@ -6,25 +6,92 @@ import android.service.notification.*;
 import org.json.JSONObject;
 import java.security.MessageDigest;
 public class BankListener extends NotificationListenerService {
+ private static final Handler MAIN = new Handler(Looper.getMainLooper());
+ private static final long[] REBIND_DELAYS_MS = {0, 2_000, 8_000, 20_000};
  private static volatile BankListener active;
+ private static Runnable pendingRebind;
+
  static boolean connected(){return active!=null;}
+
  static void recover(Context context){
-  final BankListener listener=active;
-  if(listener!=null)new Handler(Looper.getMainLooper()).post(()->{if(active==listener)listener.scanVisible();});
-  else try{requestRebind(new ComponentName(context,BankListener.class));}catch(Exception e){UploadJob.status(context,"Переподключите доступ к уведомлениям в настройках UMMA Pay");}
+  Context app = context.getApplicationContext();
+  MAIN.post(() -> {
+   if (!Startup.accessGranted(app)) {
+    cancelRebind();
+    recoveryStatus(app, "Включите доступ к уведомлениям в настройках Android.");
+   } else if (active != null) {
+    active.scanVisible();
+   } else if (pendingRebind == null) {
+    scheduleRebind(app, 0);
+   }
+  });
  }
- public void onListenerConnected(){
-  active=this;getSharedPreferences("state",0).edit().putLong("listener_connected_at",System.currentTimeMillis()).apply();
-  scanVisible();UploadJob.sendNow(this);
+
+ private static void scheduleRebind(Context app, int attempt) {
+  pendingRebind = () -> {
+   pendingRebind = null;
+   if (active != null || !Startup.accessGranted(app)) return;
+   if (attempt == REBIND_DELAYS_MS.length) {
+    recoveryStatus(app, "Android не подключил службу после повторных попыток.");
+    return;
+   }
+   recoveryStatus(app, "Запрос подключения " + (attempt + 1) + " из " + REBIND_DELAYS_MS.length);
+   try {
+    requestRebind(new ComponentName(app, BankListener.class));
+   } catch (RuntimeException error) {
+    recoveryStatus(app, "Ошибка запроса подключения: " + error.getClass().getSimpleName());
+   }
+   if (active == null) scheduleRebind(app, attempt + 1);
+  };
+  MAIN.postDelayed(pendingRebind, attempt < REBIND_DELAYS_MS.length ? REBIND_DELAYS_MS[attempt] : 8_000);
  }
- public void onListenerDisconnected(){if(active==this)active=null;UploadJob.status(this,"Служба отключена Android, запрашиваем восстановление");recover(this);}
- public void onDestroy(){if(active==this)active=null;super.onDestroy();}
- public void onNotificationPosted(StatusBarNotification notification){capture(notification);}
+
+ private static void cancelRebind() {
+  if (pendingRebind == null) return;
+  MAIN.removeCallbacks(pendingRebind);
+  pendingRebind = null;
+ }
+
+ private static void recoveryStatus(Context context, String message) {
+  context.getSharedPreferences("state", MODE_PRIVATE).edit()
+    .putString("listener_recovery", message)
+    .putLong("listener_recovery_at", System.currentTimeMillis()).apply();
+ }
+
+ @Override public void onListenerConnected(){
+  active=this;
+  cancelRebind();
+  recoveryStatus(this, "Android подключил службу.");
+  scanVisible();
+  UploadJob.sendNow(this);
+ }
+
+ @Override public void onListenerDisconnected(){
+  if (active != null && active != this) return;
+  active=null;
+  recoveryStatus(this, "Android отключил службу. Восстанавливаем подключение.");
+  recover(this);
+ }
+
+ @Override public void onDestroy(){
+  if (active == this) {
+   active = null;
+   recoveryStatus(this, "Android остановил службу. Восстанавливаем подключение.");
+   recover(this);
+  }
+  super.onDestroy();
+ }
+
+ @Override public void onNotificationPosted(StatusBarNotification notification){
+  if (active == this) capture(notification);
+ }
  private void scanVisible(){
   try{StatusBarNotification[] visible=getActiveNotifications();int seen=0,accepted=0;
    if(visible!=null)for(StatusBarNotification notification:visible){if("com.VCB".equals(notification.getPackageName()))seen++;if(capture(notification))accepted++;}
    getSharedPreferences("state",0).edit().putLong("last_scan_at",System.currentTimeMillis()).putInt("visible_vcb",seen).putInt("matching_vcb",accepted).apply();
-  }catch(Exception e){UploadJob.status(this,"Не удалось перечитать уведомления. Выключите и включите доступ UMMA Pay.");}
+  }catch(RuntimeException error){
+   recoveryStatus(this, "Ошибка перечитывания: " + error.getClass().getSimpleName());
+  }
  }
  private boolean capture(StatusBarNotification s){
   if(s==null||!"com.VCB".equals(s.getPackageName())||(s.getNotification().flags&Notification.FLAG_GROUP_SUMMARY)!=0)return false;
