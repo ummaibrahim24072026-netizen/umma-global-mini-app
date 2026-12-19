@@ -176,11 +176,11 @@ console.log('PASS Grab Express guest and counter dispatch, fee cap, retry bindin
 
 const timeline=grabTimeline({events:[
  {status:'courier_to_origin',scanned_at:'2026-12-15T07:01:00Z',phone:'private'},
- {status:'picked_up',scanned_at:'2026-12-15T07:10:00Z',images:['https://cdn.allingo.vn/pod/fake/pickup.jpg','https://evil.example/pod.jpg']},
- {status:'completed',scanned_at:'2026-12-15T07:30:00Z',images:['https://cdn.allingo.vn/pod/fake/delivery.jpg']},
+ {status:'picked_up',scanned_at:'2026-12-15T07:10:00Z',images:['https://allingo.s3.ap-southeast-1.amazonaws.com/pod/fake/pickup.jpg','https://evil.example/pod.jpg','https://allingo.s3.ap-southeast-1.amazonaws.com.evil.example/pod.jpg']},
+ {status:'completed',scanned_at:'2026-12-15T07:30:00Z',images:['https://allingo.s3.ap-southeast-1.amazonaws.com/pod/fake/delivery.jpg']},
 ]});
 assert.deepEqual(timeline.map(e=>e.stage),['to_pickup','picked_up','delivered']);
-assert.deepEqual(timeline[1].images,['https://cdn.allingo.vn/pod/fake/pickup.jpg']);
+assert.deepEqual(timeline[1].images,['https://allingo.s3.ap-southeast-1.amazonaws.com/pod/fake/pickup.jpg']);
 assert.equal(timeline[0].phone,undefined);
 assert.deepEqual(grabTimeline({events:[]},timeline),timeline);
 assert.equal(grabProgress({delivery:{status:'courier_to_destination',driver_location:{lat:12.2,lng:109.1}}}).longitude,109.1);
@@ -309,6 +309,10 @@ assert.equal(feed.querySelectorAll('.grab-gallery img').length,2);
 assert.equal(feed.querySelectorAll(pickupSelector).length,1);
 assert.equal(feed.querySelectorAll(pickupSelector+' img').length,1);
 assert.equal(feed.querySelector('.umma-grab-contact'),null);
+assert.equal(feed.querySelectorAll('.umma-grab-delivered-message').length,1);
+assert.equal(feed.querySelector('.umma-grab-delivered-message img').src,timeline[2].images[0]);
+window.ummaOrderInbox.renderChatFeed(feed);
+assert.equal(feed.querySelectorAll('.umma-grab-delivered-message').length,1);
 inbox.window.close();
 console.log('PASS Grab order card stages and photos, contact authorization, stable Zalo, WhatsApp, SMS and call actions and removal after delivery.');
 console.log('PASS original Allingo map, real timeline stages, pickup and drop-off photos, URL validation and stable rendering.');

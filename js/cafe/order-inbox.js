@@ -54,22 +54,28 @@ const pickupPhotoCopy={
  en:['Order photo at pickup','Photo could not load. Tap to retry.'],
  vi:['Ảnh đơn hàng khi lấy hàng','Không tải được ảnh. Nhấn để thử lại.'],
 };
-function grabPickupMessage(grab,messages,id,copy,clock,language){
+const deliveredPhotoCopy={
+ ru:['Фото заказа при вручении','Фото не загрузилось. Нажмите, чтобы повторить.'],
+ en:['Order photo at handover','Photo could not load. Tap to retry.'],
+ vi:['Ảnh đơn hàng khi giao','Không tải được ảnh. Nhấn để thử lại.'],
+};
+function grabProofMessage(grab,messages,id,copy,clock,language,stage){
  const tracking=window.ummaGrabTracking;
- const pickups=(Array.isArray(grab.timeline)?grab.timeline:[]).filter(event=>event?.stage==='picked_up');
- const milestone=messages.find(message=>message.value==='picked_up');
+ const pickups=(Array.isArray(grab.timeline)?grab.timeline:[]).filter(event=>event?.stage===stage);
+ const milestone=messages.find(message=>message.value===stage);
  const at=pickups.map(event=>Date.parse(event.at)).find(Number.isFinite)??milestone?.at;
  if(!Number.isFinite(at))return null;
  const urls=new Set(pickups.flatMap(event=>Array.isArray(event.images)?event.images:[])
   .map(url=>tracking?.photoLink(url)).filter(Boolean));
  const row=document.createElement('li');
- row.className='connect-chat-bubble umma-grab-pickup-message';
+ row.className='connect-chat-bubble '+(stage==='picked_up'?'umma-grab-pickup-message':'umma-grab-delivered-message');
  row.dataset.direction='staff';
  row.dataset.timelineAt=String(at);
  const text=document.createElement('strong');
- text.textContent=copy.order+' №'+id+' · '+copy.picked_up;
+ text.textContent=copy.order+' №'+id+' · '+copy[stage];
  row.append(text);
- const [label,error]=pickupPhotoCopy[language]||pickupPhotoCopy.en;
+ const labels=stage==='picked_up'?pickupPhotoCopy:deliveredPhotoCopy;
+ const [label,error]=labels[language]||labels.en;
  for(const url of urls){
   const attachment=window.ummaConnectMedia?.inlineAttachment('photo',label,()=>url,error);
   if(attachment)row.append(attachment);
@@ -308,7 +314,7 @@ function renderChatFeed(list,openOrderId){
   preferences=new Map();
   stagePreferences.set(list,preferences);
  }
- for(const row of list.querySelectorAll(':scope > :is(.umma-chat-order-card,.umma-chat-day,.umma-grab-pickup-message)'))row.remove();
+ for(const row of list.querySelectorAll(':scope > :is(.umma-chat-order-card,.umma-chat-day,.umma-grab-pickup-message,.umma-grab-delivered-message)'))row.remove();
  let targetCard;
  const language=document.documentElement.lang.split('-')[0];
  const copy=chatCopy[language]||chatCopy.en;
@@ -339,8 +345,10 @@ function renderChatFeed(list,openOrderId){
   const state={status:receipt?.status,delivery:receipt?.deliveryStatus,payment:receipt?.paymentStatus,...data.states[id]};
   const grab=state.grabDelivery||receipt?.grabDelivery;
   if(grab){
-   const pickup=grabPickupMessage(grab,messages,id,copy,clock,language);
-   if(pickup)pickupMessages.push(pickup);
+   for(const stage of ['picked_up','delivered']){
+    const proof=grabProofMessage(grab,messages,id,copy,grabClock,language,stage);
+    if(proof)pickupMessages.push(proof);
+   }
   }
   const {timeline,status,finished,cancelled}=orderTimeline(messages,state,receipt,copy,greenCopy,grab?grabClock:clock,id,language);
   const card=document.createElement('li');

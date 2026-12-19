@@ -99,7 +99,7 @@ export function grabPhotoUrl(value:unknown) {
   try{
     const url=new URL(value);
     return url.protocol==='https:'&&!url.port&&!url.username&&!url.password&&url.pathname!=='/'&&
-      (url.hostname==='cdn.allingo.vn'||url.hostname.endsWith('.grab.com')||url.hostname.endsWith('.grabtaxi.com'))?url.href:null;
+      (url.hostname==='cdn.allingo.vn'||url.hostname==='allingo.s3.ap-southeast-1.amazonaws.com'||url.hostname.endsWith('.grab.com')||url.hostname.endsWith('.grabtaxi.com'))?url.href:null;
   }catch{return null;}
 }
 type TimelineEntry={status:string;stage:string;label:string|null;at:string;images:string[]};

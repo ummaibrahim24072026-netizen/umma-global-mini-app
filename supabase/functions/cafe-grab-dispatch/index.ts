@@ -73,7 +73,7 @@ async function runJob(db:DB, job:Job, lease:string) {
     let timeline=old?.timeline||[];
     // Photos can reach the timeline shortly after the courier confirms handover.
     const proofUntil=progress.stage==='delivered'
-      ?old?.proofUntil||new Date(Date.now()+10*60*1000).toISOString():null;
+      ?old?.proofUntil||new Date(Date.now()+24*60*60*1000).toISOString():null;
     try{
       timeline=grabTimeline(await allingo('/orders/'+encodeURIComponent(providerId)+'/timeline'),timeline);
     }catch{ /* A timeline outage must not block a verified delivery status. */ }
@@ -84,7 +84,7 @@ async function runJob(db:DB, job:Job, lease:string) {
     const positionAt=progress.latitude===null?null:
       old?.latitude===progress.latitude&&old?.longitude===progress.longitude&&old?.positionAt
         ?old.positionAt:new Date().toISOString();
-    await save({...progress,positionAt,timeline,proofUntil,checkingPhotos,canUseManual:manual},terminal,manual);
+    await save({...progress,positionAt,timeline,proofUntil,checkingPhotos,canUseManual:manual},terminal,manual,progress.stage==='delivered'&&checkingPhotos?300:60);
   } catch(error) {
     const code=error instanceof AllingoError?error.code:'provider_unavailable';
     // Once a POST may have succeeded, retry only its exact body with the same key.

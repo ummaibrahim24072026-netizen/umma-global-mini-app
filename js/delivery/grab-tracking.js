@@ -42,7 +42,7 @@
   try{
    const url=new URL(value);
    return url.protocol==='https:'&&!url.username&&!url.password&&!url.port&&url.pathname!=='/'&&
-    (url.hostname==='cdn.allingo.vn'||url.hostname.endsWith('.grab.com')||url.hostname.endsWith('.grabtaxi.com'))?url.href:null;
+    (url.hostname==='cdn.allingo.vn'||url.hostname==='allingo.s3.ap-southeast-1.amazonaws.com'||url.hostname.endsWith('.grab.com')||url.hostname.endsWith('.grabtaxi.com'))?url.href:null;
   }catch{return null;}
  }
  function renderDetails(data,locale){
