@@ -1314,6 +1314,78 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   min-height:44px;margin:0;padding:8px 12px;font-size:13px;box-shadow:none
 }
 </style>
+<style id="umma-qr-payment-polish">
+/* Visual refinement only: keep the QR flow and compact receipt layout intact. */
+#checkout[data-stage="receipt"]:has(#success:not([hidden]) #guestPayment:not([hidden])) {
+  border-radius:24px;
+  background:#f4fbfb;
+  box-shadow:0 18px 65px #075c6538;
+}
+#checkout[data-stage="receipt"]:has(#success:not([hidden]) #guestPayment:not([hidden])) .checkout-header {
+  background:linear-gradient(115deg,#009eac,#00b8c8);
+  border-bottom:1px solid #d6b66d;
+}
+#checkout[data-stage="receipt"]:has(#success:not([hidden]) #guestPayment:not([hidden])) #closeCart {
+  background:#fff;color:#007781;border:0;box-shadow:none;
+}
+#checkout[data-stage="receipt"] #success:has(#guestPayment:not([hidden])) {gap:8px}
+.public-cafe-menu #checkout[data-stage="receipt"] #success:has(#guestPayment:not([hidden])) .receipt-status {
+  background:#fffdf7!important;border:1px solid #eee0be!important;
+  border-radius:15px!important;padding:8px 10px!important;
+}
+.public-cafe-menu #checkout[data-stage="receipt"] #success:has(#guestPayment:not([hidden])) .receipt-status::before {
+  display:none;
+}
+.public-cafe-menu #checkout[data-stage="receipt"] #success:has(#guestPayment:not([hidden])) .receipt-status-icon {
+  background:#fff4db!important;border:0!important;border-radius:11px!important;color:#906819!important;
+}
+.public-cafe-menu #checkout[data-stage="receipt"] #success:has(#guestPayment:not([hidden])) #successNumber {
+  color:#007680!important;font-weight:750!important;
+}
+.public-cafe-menu #checkout[data-stage="receipt"] #success:has(#guestPayment:not([hidden])) #orderState {
+  color:#244c53!important;font-weight:750!important;
+}
+#checkout[data-stage="receipt"] #success:has(#guestPayment:not([hidden])) .receipt-summary,
+#checkout[data-stage="receipt"] #success:has(#guestPayment:not([hidden])) #guestPayment {
+  background:#fff;border:1px solid #dcefee;border-radius:16px;box-shadow:0 2px 9px #0c7b8610;
+}
+#checkout[data-stage="receipt"] #success:has(#guestPayment:not([hidden])) .receipt-summary {padding:8px 10px}
+#checkout #success:has(#guestPayment:not([hidden])) .qr-compact-amounts:not([hidden]) {
+  padding-bottom:7px;border-bottom:1px solid #e6f1f1;gap:5px 10px;
+}
+#checkout #success:has(#guestPayment:not([hidden])) .qr-compact-amounts strong {color:#244c53}
+#checkout[data-stage="receipt"] #success:has(#guestPayment:not([hidden])) .receipt-total {padding-top:6px}
+#checkout[data-stage="receipt"] #success:has(#guestPayment:not([hidden])) #successTotal {
+  color:#00717b;font-weight:850;letter-spacing:-.035em;font-size:clamp(20px,5.7vw,25px);font-variant-numeric:tabular-nums;
+}
+#checkout #success:has(#guestPayment:not([hidden])) #qrDetailsToggle:not([hidden]) {
+  border-radius:12px;background:#edf9f9;color:#00717b;padding-inline:8px;
+}
+#checkout[data-stage="receipt"] #success:has(#guestPayment:not([hidden])) #guestPayment {padding:9px 10px;gap:8px}
+#checkout #success #guestPayment .field select {
+  border:1px solid #c9e5e7;border-radius:12px;background:#f5fcfc;color:#244c53;
+}
+#checkout #success #guestPayment .payment-qr {
+  outline:1px solid #e5f0ef;outline-offset:0;border-radius:4px;
+}
+#checkout #success #guestPayment #saveQr {
+  border:1px solid #9adadd;background:#fff;color:#00717b;border-radius:12px;
+  box-shadow:0 2px 6px #00717b0a;
+}
+#checkout #success #paymentAccount {color:#52777c;padding-top:6px;border-top:1px solid #edf4f4}
+#checkout #success:has(#guestPayment:not([hidden])) #attachGuestTransferProof:not([hidden]) {
+  border-radius:13px;background:#008b99;border:0;color:#fff;box-shadow:0 3px 8px #008b9920;
+}
+#checkout #success[data-proof-sent]:has(#guestPayment:not([hidden])) #guestTransferProofStatus {
+  background:#e7f8f7;color:#006d74;border:1px solid #cce9e7;border-radius:13px;box-shadow:none;
+}
+@media(max-height:600px){
+  #checkout[data-stage="receipt"] #success:has(#guestPayment:not([hidden])) {gap:4px}
+  #checkout[data-stage="receipt"] #success:has(#guestPayment:not([hidden])) .receipt-summary,
+  #checkout[data-stage="receipt"] #success:has(#guestPayment:not([hidden])) #guestPayment {padding:6px 8px}
+  #checkout[data-stage="receipt"] #success:has(#guestPayment:not([hidden])) #guestPayment {gap:5px}
+}
+</style>
 <dialog id="checkout" closedby="closerequest" aria-labelledby="checkoutTitle"><div class="checkout-header"><div class="customer-heading"><img src="logo/assets/umma-icon-192.png" alt="" width="42" height="42"><div class="customer-heading-copy"><span class="customer-heading-brand">UMMA CAFE</span><h2 id="checkoutTitle" tabindex="-1" data-i18n="Ваш заказ">Ваш заказ</h2><span id="checkoutCartSummary"></span></div></div><button type="button" class="close" id="closeCart" aria-label="Вернуться к меню" data-i18n-label="Вернуться к меню"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><div class="checkout-body">
 <div id="checkoutContent"><section id="cartStep"><div class="cart-scroll"><div id="cartItems"></div><button type="button" id="clearCart" class="cart-clear" hidden data-i18n="Очистить корзину">Очистить корзину</button><div id="ummaEmptyCart" class="umma-empty-cart" hidden>
   <div class="umma-empty-illustration" aria-hidden="true">
