@@ -12,6 +12,11 @@
   let voiceEnabled=true,playback=Promise.resolve();
   let counterIssues=[],counterInteracted=false;
   const issueQueued=new Set(),issueAnnounced=new Set();
+  const paymentPhrase="Оплата принята.";
+  const atPaymentCounter=()=>!document.hidden&&document.body.dataset.workspace==="pos";
+  const paymentScope=()=>document.getElementById("posLocation")?.value||"";
+  let paymentLocation="",paymentBaseline=0,paymentStatuses=new Map();
+  const paymentNotices=new Map();
   try { voiceEnabled=localStorage.getItem(voiceKey)!=="off"; } catch {}
   const isKitchenQueue=()=>document.body.dataset.workspace==="kitchen";
   const speechEnabled=()=>isKitchenQueue()||voiceEnabled;
@@ -91,6 +96,48 @@
     return playback;
   }
 
+  async function playPaymentNotice(canPlay){
+    if(!canPlay()||audio?.state!=="running")return false;
+    beep(true,true);
+    await new Promise(resolve=>setTimeout(resolve,340));
+    return canPlay()?speak(paymentPhrase,true):false;
+  }
+
+  function flushPaymentNotices(){
+    if(!atPaymentCounter()||audio?.state!=="running"||paymentLocation!==paymentScope())return;
+    const location=paymentLocation;
+    for(const [id,expires] of paymentNotices){
+      paymentNotices.delete(id);
+      playback=playback.then(()=>playPaymentNotice(
+        ()=>atPaymentCounter()&&location===paymentScope()&&expires>=Date.now()
+      ));
+    }
+  }
+
+  function updateCounterPayments(next,location,requestedAt){
+    if(!atPaymentCounter()||location!==paymentScope())return;
+    if(location!==paymentLocation){
+      paymentLocation=location;
+      paymentBaseline=requestedAt;
+      paymentStatuses=new Map(next.map(order=>[order.id,order.payment_status]));
+      paymentNotices.clear();
+      return;
+    }
+    const now=Date.now();
+    for(const order of next){
+      const previous=paymentStatuses.get(order.id);
+      paymentStatuses.set(order.id,order.payment_status);
+      if(order.payment_status!=="paid"||previous==="paid")continue;
+      // Online orders can first become visible to the counter after payment.
+      const paidAt=Date.parse(order.paid_at);
+      if(previous==="pending"||(previous===undefined&&paidAt>=paymentBaseline&&paidAt>=now-60000)){
+        paymentNotices.set(order.id,now+60000);
+      }
+    }
+    for(const [id,expires] of paymentNotices)if(expires<now)paymentNotices.delete(id);
+    flushPaymentNotices();
+  }
+
   function announceCounterIssues(){
     const atCounter=()=>!document.hidden&&document.body.dataset.workspace==="pos";
     if(!atCounter()||(!counterInteracted&&!navigator.userActivation?.hasBeenActive))return;
@@ -155,7 +202,8 @@
     });
   }
   function unlockOnInteraction(){
-    if(canAnnounce()&&audio?.state!=="running")void unlockAudio();
+    if(canAnnounce()&&audio?.state!=="running")void unlockAudio().then(flushPaymentNotices);
+    else flushPaymentNotices();
     if(document.body.dataset.workspace==="pos"){
       counterInteracted=true;
       announceCounterIssues();
@@ -163,6 +211,18 @@
   }
   document.addEventListener("click",unlockOnInteraction);
   document.addEventListener("keydown",unlockOnInteraction);
+  document.getElementById("counterPaymentSound")?.addEventListener("click",async event=>{
+    const button=event.currentTarget,status=document.getElementById("counterPaymentSoundStatus");
+    button.disabled=true;
+    try{
+      await unlockAudio();
+      playback=playback.then(()=>playPaymentNotice(atPaymentCounter));
+      const spoken=await playback;
+      status.textContent=spoken?"Озвучка оплаты работает."
+        :audio?.state==="running"?"Звуковой сигнал работает. Голос недоступен на этом устройстве."
+        :"Не удалось включить звук. Проверьте настройки браузера.";
+    }finally{button.disabled=false;}
+  });
   document.getElementById("kitchenAudioTest")?.addEventListener("click",async event=>{
     const button=event.currentTarget,status=document.getElementById("kitchenAudioStatus");
     button.disabled=true;
@@ -247,5 +307,5 @@
   }
   const refreshVisible=()=>{if(!document.hidden&&visible())window.ummaKitchen?.refresh({silent:true});};
   document.addEventListener("umma:cafe-events",refreshVisible);document.addEventListener("visibilitychange",refreshVisible);window.addEventListener("online",refreshVisible);
-  window.ummaKitchenLive={update,notice,start,updateCounterIssues,speakCounterAlert};
+  window.ummaKitchenLive={update,notice,start,updateCounterIssues,speakCounterAlert,updateCounterPayments};
 })();

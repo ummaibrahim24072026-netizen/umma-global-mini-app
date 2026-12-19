@@ -1024,6 +1024,7 @@ async function refreshCounterOrders({afterMutation=false}={}){
  const current=()=>currentTab==='pos'&&locationId()===selected&&revision===counterOrdersRevision;
  orderFetch=selected;
  try{
+  const requestedAt=Date.now();
   const {orders}=await api('list',{includePaymentProof:true},'cafe-kitchen');
   if(!current()||busy||!Array.isArray(orders))return;
   counterOrders=orders.filter(order=>order.location_id===selected&&['pickup','dine_in','delivery'].includes(order.order_type)&&
@@ -1033,6 +1034,7 @@ async function refreshCounterOrders({afterMutation=false}={}){
   if($('counterStatus').dataset.offline){delete $('counterStatus').dataset.offline;counterStatus('');}
   renderCounterOrders();
   if(counterView==='sale')paymentFields();
+  window.ummaKitchenLive?.updateCounterPayments(counterOrders,selected,requestedAt);
   window.ummaKitchenLive?.update(counterOrders);
   const open=payOrder,latest=counterOrders.find(order=>order.id===open?.id);
   if(latest&&counterEditPaymentReload===latest.id){
