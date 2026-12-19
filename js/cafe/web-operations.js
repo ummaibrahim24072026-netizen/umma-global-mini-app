@@ -2556,13 +2556,13 @@ window.addEventListener('online',refreshCounterOrders);
 document.addEventListener('visibilitychange',refreshStock);
 window.addEventListener('online',refreshStock);
 setInterval(()=>{
- if(Date.now()-lastStockFetchAt >= (cart.size?5000:15000))void refreshStock();
+ if(cart.size||Date.now()-lastStockFetchAt>=15000)void refreshStock();
 },5000);
 setInterval(()=>{
  // Do not slow payment verification. If Realtime is unavailable, retain
  // the original five-second fallback for incoming orders.
  const delay=window.ummaFulfillmentRealtime?.ready()&&counterView!=='payment'?10000:5000;
- if(Date.now()-lastCounterFetchAt>=delay)void refreshCounterOrders({background:true});
+ if(delay===5000||Date.now()-lastCounterFetchAt>=delay)void refreshCounterOrders({background:true});
 },5000);
 document.addEventListener('umma:fulfillment-realtime',()=>{
  void refreshCounterOrders();
