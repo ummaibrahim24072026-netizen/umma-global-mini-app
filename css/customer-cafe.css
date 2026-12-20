@@ -1985,3 +1985,41 @@
   #customerProfile #customerChatSettings .chat-setting-row {padding:5px 0}
   #customerProfile .profile-cafe-links {padding:6px 8px}
 }
+
+/* The cafe picture, name and address are one map link. Keep the review action separate. */
+#customerProfile .profile-cafe-links {
+  grid-template-columns:minmax(0,1fr);
+  gap:7px;
+}
+#customerProfile .profile-cafe-map {
+  display:flex;align-items:center;gap:10px;min-width:0;
+  text-decoration:none;color:var(--umma-brand-night);border-radius:11px;
+}
+#customerProfile .profile-cafe-photo {
+  display:block;flex:none;inline-size:64px;block-size:64px;object-fit:cover;
+  object-position:50% 26%;border-radius:11px;border:1px solid #c5dfe0;background:#e5f6f6;
+}
+#customerProfile .profile-cafe-photo[hidden] {display:none}
+#customerProfile .profile-cafe-map .location {flex:1;gap:4px}
+#customerProfile .profile-cafe-address {color:#087982;font-size:12px;line-height:1.25}
+#customerProfile .profile-cafe-map:focus-visible {outline:2px solid var(--umma-brand-strong);outline-offset:3px}
+#customerProfile .profile-cafe-map:hover .profile-cafe-address {text-decoration:underline}
+@container umma-profile (min-height:620px) and (min-width:310px) {
+  #customerProfile:not([data-compact-profile]) .profile-cafe-photo {inline-size:72px;block-size:72px}
+  #customerProfile:not([data-compact-profile]) .profile-cafe-address {font-size:13px}
+}
+@container umma-profile (max-height:670px) {
+  #customerProfile .profile-cafe-links {grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:7px}
+  #customerProfile .profile-cafe-map {gap:6px}
+  #customerProfile .profile-cafe-photo {inline-size:48px;block-size:54px;border-radius:9px}
+  #customerProfile .profile-cafe-address {font-size:11px}
+}
+#customerProfile[data-compact-profile] .profile-cafe-links {grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:6px}
+#customerProfile[data-compact-profile] .profile-cafe-map {gap:6px}
+#customerProfile[data-compact-profile] .profile-cafe-photo {inline-size:46px;block-size:52px}
+#customerProfile[data-compact-profile] .profile-cafe-address {font-size:11px}
+
+@container umma-profile (max-height:600px) {
+  #customerProfile .profile-cafe-links {padding-block:4px}
+}
+#customerProfile[data-compact-profile] .profile-cafe-links {padding-block:4px}

@@ -521,7 +521,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   .public-cafe-menu #checkout #success[data-cash-pending="true"] #paymentState:before{flex-basis:36px;width:36px;height:36px}
   .public-cafe-menu #checkout #success[data-cash-pending="true"] #receiptHint{margin-left:45px!important}
 }
-</style><script defer src="js/core/screen-awake.js?v=profile-screen-1"></script><link rel="stylesheet" href="css/interface-polish.css?v=palette-1"><link rel="stylesheet" href="css/cafe-connect.css?v=proof-grid-1"><link rel="stylesheet" href="css/connect-video-circles.css?v=chat-photo-5"><script defer src="js/core/pwa-registration.js?v=1"></script><link rel="stylesheet" href="css/customer-cafe.css?v=profile-unified-1"><link rel="stylesheet" href="css/connect-calls.css?v=call-stability-1"><link rel="stylesheet" href="css/delivery-chat.css?v=courier-web-alerts-1">
+</style><script defer src="js/core/screen-awake.js?v=profile-screen-1"></script><link rel="stylesheet" href="css/interface-polish.css?v=palette-1"><link rel="stylesheet" href="css/cafe-connect.css?v=proof-grid-1"><link rel="stylesheet" href="css/connect-video-circles.css?v=chat-photo-5"><script defer src="js/core/pwa-registration.js?v=1"></script><link rel="stylesheet" href="css/customer-cafe.css?v=profile-cafe-location-1"><link rel="stylesheet" href="css/connect-calls.css?v=call-stability-1"><link rel="stylesheet" href="css/delivery-chat.css?v=courier-web-alerts-1">
 <style id="umma-receipt-status-v49">
 /* Critical payment status styling: last in head to beat stale theme rules. */
 #checkout[data-stage="receipt"] .checkout-header {
@@ -967,7 +967,11 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
     </label>
     </div>
     <div class="profile-cafe-links">
-    <div id="location" class="location"><strong>HALAL UMMA</strong><span data-i18n="Нячанг">Нячанг</span></div>
+    <a id="profileCafeMap" class="profile-cafe-map" href="https://www.google.com/maps/search/?api=1&amp;query=12.2814294%2C109.2020884&amp;query_place_id=ChIJ_frwDBpncDERwN-JH5kp4OY" target="_blank" rel="noopener noreferrer">
+      <!-- Facade from the public HALAL UMMA photo gallery at heynhatrang.com/places/halal-umma-nha-trang/. -->
+      <img id="profileCafePhoto" class="profile-cafe-photo" src="assets/cafe/halal-umma-facade.webp" alt="" width="64" height="64" decoding="async">
+      <span id="location" class="location"><strong id="profileCafeName">HALAL UMMA</strong><span class="profile-cafe-address" dir="ltr"><span id="profileCafeAddress">15 Nguyễn Biểu, Nha Trang, Khánh Hòa</span> <span aria-hidden="true">↗</span></span></span>
+    </a>
     <a id="googleReviewLink" class="plain-btn google-review-link" href="https://search.google.com/local/writereview?placeid=ChIJ_frwDBpncDERwN-JH5kp4OY" target="_blank" rel="noopener noreferrer" data-i18n="Оставить отзыв в Google Maps">Оставить отзыв в Google Maps</a>
     </div>
   </div>
@@ -3760,6 +3764,19 @@ async function fetchCatalog(timeout){
  if(!data?.ok||!Array.isArray(data.products))throw new Error('Invalid catalog response');
  return data;
 }
+// Use the verified business identity (not an ambiguous street-name search).
+function profileCafeMapUrl(loc){
+ const primary=loc.id==='e22788bd-4734-4b3a-911e-ba103d52617a';
+ const lat=Number(loc.latitude),lng=Number(loc.longitude);
+ const valid=loc.latitude!=null&&loc.longitude!=null&&loc.latitude!==''&&loc.longitude!==''&&
+  Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180;
+ const query=primary?'12.2814294,109.2020884':valid?`${lat},${lng}`:[loc.name,loc.address,loc.city,loc.country].filter(Boolean).join(', ');
+ const url=new URL('https://www.google.com/maps/search/');
+ url.searchParams.set('api','1');
+ url.searchParams.set('query',query);
+ if(primary)url.searchParams.set('query_place_id','ChIJ_frwDBpncDERwN-JH5kp4OY');
+ return url.href;
+}
 async function load(){
  if(loadingCatalog||busy)return;
  clearTimeout(catalogRetryTimer);
@@ -3787,7 +3804,10 @@ async function load(){
   window.ummaPublicDelivery?.setCafe(loc);
   window.ummaNearbyCafe?.setLocations(locations,locationId);
   if(loc?.address){
-   $('location').innerHTML='<strong>'+esc(loc.name)+'</strong><a dir="ltr" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(loc.address)+'" target="_blank" rel="noopener">'+esc(loc.address)+' ↗</a>';
+   $('profileCafeName').textContent=loc.name||'HALAL UMMA';
+   $('profileCafeAddress').textContent=loc.address;
+   $('profileCafeMap').href=profileCafeMapUrl(loc);
+   $('profileCafePhoto').hidden=loc.id!=='e22788bd-4734-4b3a-911e-ba103d52617a';
    delete $('pickupAddress').dataset.i18n;
    $('pickupAddress').dir='ltr';
    $('pickupAddress').textContent=loc.address;
