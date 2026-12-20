@@ -90,7 +90,7 @@ function knownStage(code:string){
 }
 export function grabDriverPhone(value:unknown) {
   if(typeof value!=='string'||value.length>35)return null;
-  const phone=value.replace(/[().\s-]/g,'');
+  const phone=value.trim().replace(/^tel:/i,'').replace(/[().\s-]/g,'');
   if(/^0[0-9]{9,10}$/.test(phone))return '+84'+phone.slice(1);
   return /^\+[1-9][0-9]{7,14}$/.test(phone)?phone:null;
 }
@@ -148,7 +148,7 @@ export function grabProgress(order:any) {
     try{
       const url=new URL(value);
       return url.protocol==='https:'&&!url.port&&!url.username&&!url.password&&url.pathname!=='/'&&
-        (url.hostname==='grab.com'||url.hostname.endsWith('.grab.com')||url.hostname==='grb.to'||url.hostname==='business.allingo.vn');
+        (url.hostname==='grab.com'||url.hostname.endsWith('.grab.com')||url.hostname==='grb.to');
     }catch{return false;}
   })||null;
   const trackingId=typeof order?.track_id==='string'&&/^ALG-[A-Z0-9-]{4,40}$/i.test(order.track_id)?order.track_id:null;

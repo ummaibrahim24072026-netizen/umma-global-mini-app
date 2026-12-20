@@ -215,7 +215,7 @@ const officialGrab='https://express.grab.com/track/fixture';
 const publicLink=new URL(ui.window.ummaGrabTracking.trackingLink({shareKey:'a'.repeat(64),trackingUrl:officialGrab,allingoUrl:tracking.allingoUrl}));
 assert.equal(publicLink.href,officialGrab);
 assert.equal(ui.window.ummaGrabTracking.trackingLink({shareKey:'a'.repeat(64)}),null);
-assert.equal(ui.window.ummaGrabTracking.trackingLink({trackingUrl:'https://fake.grab.com.invalid/a',allingoUrl:tracking.allingoUrl}),tracking.allingoUrl);
+assert.equal(ui.window.ummaGrabTracking.trackingLink({trackingUrl:'https://fake.grab.com.invalid/a',allingoUrl:tracking.allingoUrl}),null);
 const staffCard=new JSDOM(ui.window.ummaGrabTracking.staffCard({trackingUrl:officialGrab}));
 assert.equal(staffCard.window.document.querySelector('a').href,officialGrab);
 assert.equal(staffCard.window.document.querySelector('[data-grab-copy]').dataset.grabCopy,officialGrab);
@@ -245,7 +245,7 @@ for(const from of ['customer','staff']){
  page.window.close();
 }
 assert.equal(grabDriverPhone('091 234 5678'),'+84912345678');
-assert.equal(grabDriverPhone('tel:+84912345678'),null);
+assert.equal(grabDriverPhone('tel:+84912345678'),'+84912345678');
 const inboxJs=await readFile(new URL('../js/cafe/order-inbox.js',import.meta.url),'utf8');
 const inbox=new JSDOM('<!doctype html><html lang="ru"><body><ol id="feed"></ol></body></html>',{
  runScripts:'outside-only',url:'https://umma.example/menu/',
@@ -304,6 +304,18 @@ await new Promise(resolve=>setTimeout(resolve,0));
 assert.ok(internationalContact.querySelector('a[href="tel:+14155550123"]'));
 assert.equal(internationalContact.querySelector('a[href*="zalo.me"]'),null);
 internationalContact.remove();
+const fallbackContact=window.ummaGrabTracking.contactButton({...inboxOrder.grabDelivery,trackingUrl:officialGrab},'en');
+let cafeDraft;
+window.ummaCustomerConnect={openDraft:text=>{cafeDraft=text;}};
+window.document.body.append(fallbackContact);
+window.fetch=async()=>Response.json({ok:true,phone:null});
+fallbackContact.querySelector('button').click();
+await new Promise(resolve=>setTimeout(resolve,0));
+assert.equal(fallbackContact.querySelector('a').href,officialGrab);
+assert.equal(fallbackContact.querySelector('a[href^="tel:"]'),null);
+fallbackContact.querySelector('button:last-child').click();
+assert.match(cafeDraft,/contact the Grab courier/);
+fallbackContact.remove();
 
 inboxOrder.status='completed';
 const duplicateTimeline=timeline.map(event=>event.stage==='delivered'?{...event,images:[timeline[1].images[0]+'?signature=renewed',...event.images]}:event);

@@ -67,7 +67,7 @@ async function runJob(db:DB, job:Job, lease:string) {
     const rank=ranks.indexOf(progress.stage);
     if(old?.stage==='delivered'){progress.stage='delivered';progress.latitude=null;progress.longitude=null;}
     else if(rank>=0 && rank<ranks.indexOf(old?.stage)) progress.stage=old.stage;
-    progress.trackingUrl ||= old?.trackingUrl || null;
+    progress.trackingUrl ||= grabProgress({delivery:{partner_track_link:old?.trackingUrl}}).trackingUrl;
     progress.allingoUrl ||= old?.allingoUrl || null;
     progress.trackingId ||= old?.trackingId || null;
     const manual=progress.stage==='cancelled';
@@ -114,12 +114,22 @@ function driverPhone(providerId:string){
   if(previous&&previous.expires>now)return previous.result;
   for(const [key,entry] of driverRequests)if(entry.expires<=now)driverRequests.delete(key);
   if(driverRequests.size>=100)throw new Error('grab_driver_lookup_busy');
-  const result=allingo('/orders/'+encodeURIComponent(providerId)+'/driver')
-    .then(response=>grabDriverPhone(response?.driver?.phone))
-    .catch(error=>{
-      if(error instanceof AllingoError&&error.status===404)return null;
-      throw error;
-    });
+  const orderPath='/orders/'+encodeURIComponent(providerId);
+  const result=(async()=>{
+    try{
+      const response=await allingo(orderPath+'/driver');
+      const phone=grabDriverPhone(response?.driver?.phone)||grabDriverPhone(response?.phone);
+      if(phone)return phone;
+    }catch(error){
+      if(!(error instanceof AllingoError)||error.status!==404)throw error;
+    }
+    const order=await allingo(orderPath);
+    return grabDriverPhone(order?.delivery?.driver?.phone);
+  })().catch(error=>{
+    if(driverRequests.get(providerId)?.result===result)driverRequests.delete(providerId);
+    if(error instanceof AllingoError&&error.status===404)return null;
+    throw error;
+  });
   driverRequests.set(providerId,{expires:now+20000,result});
   return result;
 }

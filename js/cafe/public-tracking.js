@@ -373,7 +373,7 @@ function labels(){
   ?window.ummaGrabTracking.title(data.stage,I.locale()):label?t(label):'';
  const carrier=$('grabCarrierLink');
  if(carrier&&grabTracking){
-  const link=window.ummaGrabTracking.carrierLink(data?.trackingUrl)||window.ummaGrabTracking.allingoLink(data?.allingoUrl);
+  const link=window.ummaGrabTracking.trackingLink(data);
   carrier.hidden=!link||isTerminal(data)||(Boolean(point(data))&&Date.now()-Date.parse(data.updatedAt)<60000);
   if(link)carrier.href=link;else carrier.removeAttribute('href');
   const lang=I.locale().toLowerCase().slice(0,2);
