@@ -51,8 +51,15 @@ Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response("ok", { headers:corsHeaders });
   if (req.method === 'GET' || req.method === 'HEAD') {
     const secret=Deno.env.get('TELEGRAM_BOT_TOKEN');
-    if(!secret)return response({ok:false,error:'Server configuration error'},500);
-    return qrDownloadResponse(req,secret);
+    const supabaseUrl=Deno.env.get('SUPABASE_URL'),serviceKey=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+    if(!secret||!supabaseUrl||!serviceKey)return response({ok:false,error:'Server configuration error'},500);
+    const db=createClient(supabaseUrl,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
+    return qrDownloadResponse(req,secret,async (number,qr)=>{
+      const {data:order,error}=await db.from('cafe_orders')
+        .select('id,order_number,location_id,payment_method,payment_status,status,total_vnd,currency')
+        .eq('location_id',QR_LOCATION).eq('order_number',number).maybeSingle();
+      return !error && !!order && paymentFor(order)?.qrPayload===qr;
+    });
   }
   if (req.method !== "POST") return response({ ok:false, error:"Method not allowed" }, 405);
   try {

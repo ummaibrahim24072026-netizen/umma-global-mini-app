@@ -13,7 +13,7 @@ function tlv(tag: string, value: string): string {
   return tag + String(value.length).padStart(2, '0') + value;
 }
 export function paymentFor(order: any) {
-  if (order.location_id !== QR_LOCATION || order.payment_method !== 'qr' || order.payment_status !== 'pending' || order.status === 'cancelled' || order.currency !== 'VND') return null;
+  if (order.location_id !== QR_LOCATION || order.payment_method !== 'qr' || order.payment_status !== 'pending' || ['cancelled','completed'].includes(order.status) || order.currency !== 'VND') return null;
   const amount = Number(order.total_vnd);
   const number = String(order.order_number);
   if (!Number.isSafeInteger(amount) || amount <= 0 || amount > 9999999999999 || !/^[0-9A-Za-z-]{1,30}$/.test(number)) return null;
