@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {JSDOM} from 'jsdom';
+const read=p=>readFileSync(p,'utf8');
+const id='05ee743b-8ae7-4260-800a-b192011a7597',sku='UMMA-CAFE-VINAIGRETTE';
+const dish={id,sku,name_ru:'Салат Винегрет',name_en:'Vinaigrette Salad',price_vnd:50000,weight_value:200,weight_unit:'g',stockManaged:true,available:9};
+const hidden={...dish,id:'44b0cf42-5fe1-4cad-b7f5-6ce95687a9db',sku:'UMMA-CAFE-GARLIC-SAUCE',name_ru:'Чесночный соус'};
+const dom=new JSDOM(read('menu/index.html'),{url:'https://qa.invalid/menu/',runScripts:'dangerously',pretendToBeVisual:true,beforeParse(w){
+ w.localStorage.setItem('umma-menu-language','ru');w.AbortSignal=AbortSignal;w.CSS={escape:value=>value};
+ w.HTMLDialogElement.prototype.show=w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
+ w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'));};
+ w.HTMLCanvasElement.prototype.getContext=()=>({fillRect(){},set fillStyle(v){}});
+ w.HTMLElement.prototype.scrollIntoView=()=>{};
+ for(const p of ['js/cafe/public-menu-i18n.js','js/vendor/qrcode-generator.js','js/cafe/public-menu-extras.js']) w.eval(read(p));
+ w.fetch=async()=>new Response(JSON.stringify({ok:true,products:[dish,hidden],locations:[{id:'e22788bd-4734-4b3a-911e-ba103d52617a',name:'HALAL UMMA'}]}));
+}});
+const w=dom.window,d=w.document;
+await new Promise(r=>setTimeout(r,50));
+const add=d.querySelector('[data-change="1"][data-id="'+id+'"]');
+assert.ok(add,'vinaigrette appears in the customer menu');
+assert.equal(add.disabled,false,'vinaigrette can be ordered when stock is positive');
+assert.equal(d.querySelector('[data-change="1"][data-id="'+hidden.id+'"]'),null,'other hidden dishes stay hidden');
+add.click();assert.equal(d.getElementById('cartCount').textContent,'1');
+d.getElementById('openCart').click();assert.match(d.getElementById('cartItems').textContent,/Винегрет/);
+const legacy=read('js/cafe/cafe.js').match(/const hiddenCustomerSkus = new Set\(\[(.*?)\]/)?.[1];
+assert.ok(legacy);assert.doesNotMatch(legacy,/UMMA-CAFE-VINAIGRETTE/);
+w.close();
+console.log('PASS: vinaigrette visible, add to cart, other hidden items preserved, native menu unhidden.');

@@ -522,7 +522,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   .public-cafe-menu #checkout #success[data-cash-pending="true"] #paymentState:before{flex-basis:36px;width:36px;height:36px}
   .public-cafe-menu #checkout #success[data-cash-pending="true"] #receiptHint{margin-left:45px!important}
 }
-</style><script defer src="js/core/screen-awake.js?v=profile-screen-1"></script><link rel="stylesheet" href="css/interface-polish.css?v=palette-1"><link rel="stylesheet" href="css/cafe-connect.css?v=proof-grid-1"><link rel="stylesheet" href="css/connect-video-circles.css?v=chat-photo-5"><script defer src="js/core/pwa-registration.js?v=1"></script><link rel="stylesheet" href="css/customer-cafe.css?v=split-phone-2"><link rel="stylesheet" href="css/connect-calls.css?v=call-stability-1"><link rel="stylesheet" href="css/delivery-chat.css?v=courier-web-alerts-1">
+</style><script defer src="js/core/screen-awake.js?v=profile-screen-1"></script><link rel="stylesheet" href="css/interface-polish.css?v=palette-1"><link rel="stylesheet" href="css/cafe-connect.css?v=proof-grid-1"><link rel="stylesheet" href="css/connect-video-circles.css?v=chat-photo-5"><script defer src="js/core/pwa-registration.js?v=1"></script><link rel="stylesheet" href="css/customer-cafe.css?v=compact-profile-1"><link rel="stylesheet" href="css/connect-calls.css?v=call-stability-1"><link rel="stylesheet" href="css/delivery-chat.css?v=courier-web-alerts-1">
 <style id="umma-receipt-status-v49">
 /* Critical payment status styling: last in head to beat stale theme rules. */
 #checkout[data-stage="receipt"] .checkout-header {
@@ -920,7 +920,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   <a href="staff.html" data-i18n="Вход для сотрудников">Вход для сотрудников</a>
 </footer></main>
 <dialog id="customerProfile" class="customer-section" closedby="closerequest" aria-labelledby="profileTitle">
-  <div class="checkout-header"><div class="customer-heading"><span class="customer-heading-logo" aria-hidden="true"></span><div class="customer-heading-copy"><span class="customer-heading-brand">UMMA CAFE</span><h2 id="profileTitle" tabindex="-1" autofocus data-i18n="Профиль">Профиль</h2></div></div><form method="dialog" hidden><button class="close" aria-label="Закрыть" data-i18n-label="Закрыть">×</button></form></div>
+  <div class="checkout-header"><div class="customer-heading"><span class="customer-heading-logo" aria-hidden="true"></span><div class="customer-heading-copy"><span class="customer-heading-brand">UMMA CAFE</span><h2 id="profileTitle" tabindex="-1" autofocus data-i18n="Профиль">Профиль</h2></div></div><form method="dialog" class="profile-close-form"><button class="close" aria-label="Закрыть" data-i18n-label="Закрыть">×</button></form></div>
   <div class="checkout-body profile-body">
     <div class="profile-avatar-editor">
       <div class="profile-avatar-preview" aria-hidden="true">
@@ -937,22 +937,27 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
         <label for="profileDisplayName" data-i18n="Имя или ник">Имя или ник</label>
         <div class="profile-name-controls">
           <input id="profileDisplayName" type="text" dir="auto" maxlength="60" autocomplete="nickname">
-          <button id="saveProfileName" type="submit" class="plain-btn" data-i18n="Сохранить имя" disabled>Сохранить имя</button>
+          <button id="saveProfileName" type="submit" class="plain-btn" data-i18n="Сохранить" aria-label="Сохранить имя" data-i18n-label="Сохранить имя" disabled>Сохранить</button>
         </div>
         <p id="profileNameStatus" role="status"></p>
       </form>
       <form id="profilePhoneForm" class="profile-name-form">
-        <label for="profileDeliveryPhone" data-i18n="Телефон для доставки">Телефон для доставки</label>
+        <div class="profile-field-heading">
+          <label for="profileDeliveryPhone" data-i18n="Телефон для доставки">Телефон для доставки</label>
+          <button id="saveProfilePhone" type="submit" class="plain-btn" data-i18n="Сохранить" aria-label="Сохранить номер" data-i18n-label="Сохранить номер" disabled>Сохранить</button>
+        </div>
         <div class="delivery-phone-row profile-phone-row">
           <select id="profilePhoneCountry" dir="ltr" autocomplete="tel-country-code" aria-label="Код страны телефона"></select>
           <input id="profileDeliveryPhone" type="tel" dir="ltr" autocomplete="tel-national" inputmode="tel" maxlength="32" placeholder="Номер телефона">
         </div>
-        <button id="saveProfilePhone" type="submit" class="plain-btn" data-i18n="Сохранить номер" disabled>Сохранить номер</button>
         <p id="profilePhoneStatus" role="status"></p>
       </form>
     </div>
+    <div class="profile-settings">
+    <div class="profile-settings-nav">
     <div class="language-control"><label for="menuLanguage" data-i18n="Язык">Язык</label><select id="menuLanguage" aria-label="Выбрать язык" data-i18n-label="Выбрать язык"></select></div>
     <button type="button" id="openChatSettings" class="plain-btn" aria-haspopup="dialog" data-i18n="Настройки чата">Настройки чата</button>
+    </div>
     <label class="profile-screen-setting">
       <span>
         <strong id="profileScreenAwakeLabel" data-i18n="Не выключать экран">Не выключать экран</strong>
@@ -961,8 +966,11 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
       </span>
       <input id="profileScreenAwake" type="checkbox" role="switch" aria-labelledby="profileScreenAwakeLabel" aria-describedby="profileScreenAwakeHint profileScreenAwakeStatus" disabled>
     </label>
+    <div class="profile-cafe-links">
     <div id="location" class="location"><strong>HALAL UMMA</strong><span data-i18n="Нячанг">Нячанг</span></div>
     <a id="googleReviewLink" class="plain-btn google-review-link" href="https://search.google.com/local/writereview?placeid=ChIJ_frwDBpncDERwN-JH5kp4OY" target="_blank" rel="noopener noreferrer" data-i18n="Оставить отзыв в Google Maps">Оставить отзыв в Google Maps</a>
+    </div>
+    </div>
   </div>
 </dialog>
 <dialog id="replyNotificationsSetup" class="cafe-offers-setup" aria-labelledby="cafeOffersTitle" aria-describedby="cafeOffersHint">
@@ -1606,14 +1614,13 @@ const locationId='e22788bd-4734-4b3a-911e-ba103d52617a';
 const hiddenCustomerSkus=new Set([
  'UMMA-CAFE-BREAKFAST-SYRNIKI','UMMA-CAFE-BREAKFAST-OATMEAL','UMMA-CAFE-BREAKFAST-PANCAKES',
  'UMMA-CAFE-PLOV-HALF','UMMA-CAFE-SHURPA-HALF',
- 'UMMA-CAFE-VINAIGRETTE','UMMA-CAFE-GARLIC-SAUCE','UMMA-CAFE-DAMLAMA-VEG',
+ 'UMMA-CAFE-GARLIC-SAUCE','UMMA-CAFE-DAMLAMA-VEG',
 ]);
 // The availability feed can omit SKUs when the menu metadata is unavailable.
 const hiddenCustomerProductIds=new Set([
  '3ff41d23-5245-44e7-89e0-6b728b1302fe',
  '8410b92d-7cb5-42c8-97ac-05ce22f3ea2a', // Oatmeal
  '369dd1db-6897-42b1-b527-e5a942002572', // Pancakes
- '05ee743b-8ae7-4260-800a-b192011a7597', // Vinaigrette
  '44b0cf42-5fe1-4cad-b7f5-6ce95687a9db', // Garlic sauce
  'b2a5b854-7441-4595-8084-97022a705944', // Vegetable damlama
 ]);

@@ -1717,3 +1717,141 @@
 }
 .phone-country-picker[data-disabled="true"] {opacity:.55}
 .phone-country-picker[data-disabled="true"] select {cursor:default}
+
+/* Profile: one compact screen, with scroll only as a safety fallback for
+   keyboards, zoom, long addresses, and exceptionally small viewports. */
+.public-cafe-menu #customerProfile.customer-section[open] {
+  --section-gutter:max(10px,env(safe-area-inset-left),env(safe-area-inset-right));
+  height:calc(100dvh - var(--customer-dock-height,80px) - env(safe-area-inset-top) - var(--customer-keyboard-inset,0px));
+  inset-block-end:calc(var(--customer-dock-height,80px) + var(--customer-keyboard-inset,0px));
+  border-radius:18px;
+}
+.public-cafe-menu #customerProfile.customer-section[open] > .checkout-header {
+  padding:6px 12px;
+  gap:8px;
+}
+.public-cafe-menu #customerProfile.customer-section[open] .customer-heading-logo {
+  width:36px;height:36px;
+}
+.public-cafe-menu #customerProfile.customer-section[open] .customer-heading h2 {
+  font-size:20px;line-height:1.15;
+}
+#customerProfile .profile-close-form {margin:0;flex:none}
+.public-cafe-menu #customerProfile.customer-section[open] > .checkout-header .close {
+  width:40px;height:40px;min-width:40px;min-height:40px;font-size:24px;
+}
+#customerProfile .profile-body {
+  display:grid;grid-template-columns:minmax(0,1fr);align-content:start;
+  gap:6px;padding:4px 10px max(8px,env(safe-area-inset-bottom));box-sizing:border-box;
+}
+#customerProfile .profile-avatar-editor {
+  grid-template-columns:48px minmax(0,1fr);
+  gap:4px 8px;padding:8px;border-radius:12px;
+}
+#customerProfile .profile-avatar-preview {width:48px;height:48px}
+#customerProfile .profile-avatar-preview svg {width:24px;height:24px}
+#customerProfile .profile-avatar-actions {
+  display:grid;grid-template-columns:minmax(0,1fr);gap:4px;
+}
+#customerProfile .profile-avatar-actions:has(#removeProfileAvatar:not([hidden])) {
+  grid-template-columns:repeat(2,minmax(0,1fr));
+}
+#customerProfile .profile-avatar-actions button {
+  min-height:40px;min-block-size:40px;padding:4px 6px;font-size:12px;line-height:1.2;border-radius:10px;
+}
+#customerProfile .profile-name-form {
+  gap:3px;padding-top:4px;margin:0;
+}
+#customerProfile .profile-field-heading {
+  display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;
+}
+#customerProfile .profile-field-heading label {
+  min-width:0;font-size:13px;line-height:1.2;overflow-wrap:anywhere;
+}
+#customerProfile .profile-field-heading button {
+  flex:none;min-height:36px;padding:4px 10px;font-size:12px;line-height:1.2;border-radius:10px;
+}
+#customerProfile .profile-body #profileDisplayName,
+#customerProfile #profilePhoneForm :is(.phone-country-picker,#profileDeliveryPhone) {
+  box-sizing:border-box;width:100%;height:40px;min-height:40px;margin:0;border:1px solid #acd3cc;border-radius:10px;background:#fff;padding-block:4px;
+}
+#customerProfile #profilePhoneForm .phone-country-picker {padding:0}
+#customerProfile :is(#profileAvatarStatus,#profileNameStatus,#profilePhoneStatus) {
+  font-size:11px;line-height:1.2;margin:0;overflow-wrap:anywhere;
+}
+#customerProfile .profile-settings {
+  display:grid;grid-template-columns:minmax(0,1fr);gap:6px;align-content:start;
+}
+#customerProfile .language-control {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);
+  align-items:center;padding:3px 8px;gap:6px;border-radius:12px;
+}
+#customerProfile .language-control select {
+  min-height:40px;max-width:100%;padding:4px 7px;border-radius:10px;
+}
+#customerProfile #openChatSettings {
+  min-height:40px;padding:5px 8px;font-size:13px;line-height:1.2;border-radius:10px;
+}
+#customerProfile .profile-screen-setting {
+  padding:6px 8px;gap:6px;border-radius:12px;
+}
+#customerProfile .profile-screen-setting strong {font-size:13px;line-height:1.2}
+#customerProfile .profile-screen-setting small {
+  font-size:11px;line-height:1.2;margin-top:2px;
+}
+#customerProfile .profile-cafe-links {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:stretch;
+}
+#customerProfile .location {
+  min-width:0;display:flex;flex-direction:column;justify-content:center;gap:2px;
+  padding:6px 8px;margin:0;font-size:12px;line-height:1.2;border-radius:10px;overflow-wrap:anywhere;
+}
+#customerProfile .location a {font-size:11px;line-height:1.2}
+#customerProfile .google-review-link {
+  min-height:40px;padding:5px 8px;margin:0;font-size:12px;line-height:1.2;
+  display:flex;align-items:center;justify-content:center;text-align:center;white-space:normal;overflow-wrap:anywhere;border-radius:10px;
+}
+/* Recover the dock's space on shorter displays; the visible close button
+   returns to the menu. The dock reappears in chat settings and on close. */
+@media (max-height:720px) {
+  .public-cafe-menu #customerProfile.customer-section[open]:not([inert]) {
+    inset-block-end:var(--customer-keyboard-inset,0px);
+    height:calc(100dvh - env(safe-area-inset-top) - var(--customer-keyboard-inset,0px));
+    z-index:21;
+  }
+  .public-cafe-menu:has(#customerProfile[open]:not([inert])) #customerDock {
+    visibility:hidden;
+  }
+}
+@media (max-height:520px) and (min-width:600px) {
+  #customerProfile .profile-body {grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+}
+
+.public-cafe-menu #customerProfile .profile-name-controls {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:stretch;
+}
+.public-cafe-menu #customerProfile .profile-name-controls button {
+  min-height:40px;padding:4px 9px;font-size:12px;line-height:1.2;border-radius:10px;
+}
+.public-cafe-menu #customerProfile .profile-field-heading button,
+.public-cafe-menu #customerProfile :is(#chooseProfileAvatar,#removeProfileAvatar,#openChatSettings,.google-review-link) {
+  border-radius:10px;
+}
+#customerProfile .profile-body {gap:4px;padding-top:2px}
+#customerProfile .profile-settings {gap:4px}
+
+#customerProfile .profile-settings-nav {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-items:stretch;
+}
+#customerProfile .profile-settings-nav .language-control {
+  grid-template-columns:minmax(0,1fr);gap:1px;padding:3px 6px;
+}
+#customerProfile .profile-settings-nav .language-control label {
+  font-size:11px;line-height:1.15;
+}
+#customerProfile .profile-settings-nav .language-control select {
+  min-height:36px;width:100%;font-size:16px;
+}
+#customerProfile .profile-settings-nav #openChatSettings {
+  height:100%;white-space:normal;overflow-wrap:anywhere;
+}
