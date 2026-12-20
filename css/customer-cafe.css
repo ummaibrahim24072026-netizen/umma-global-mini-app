@@ -751,7 +751,7 @@
   max-width: 100%;
   font-size: 16px;
 }
-#customerProfile :is(#openChatSettings, .google-review-link) {
+#customerProfile .google-review-link {
   width: 100%;
   min-height: 48px;
   border-color: var(--umma-brand-line);
@@ -1807,24 +1807,20 @@
   display:grid;grid-template-columns:minmax(0,1fr);gap:0;padding:0 9px;align-content:start;
 }
 #customerProfile .profile-settings-nav {
-  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:6px;
+  display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:0;
 }
 #customerProfile .profile-settings-nav .language-control {
-  display:grid;grid-template-columns:minmax(0,1fr);align-items:center;
-  padding:5px 0;gap:2px;border:0;background:transparent;border-radius:0;
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:center;
+  padding:5px 0;gap:8px;border:0;background:transparent;border-radius:0;
 }
 #customerProfile .profile-settings-nav .language-control label {
-  color:#496f72;font-size:11px;line-height:1.2;
+  color:var(--umma-brand-night);font-size:13px;font-weight:650;line-height:1.2;
 }
 #customerProfile .profile-settings-nav .language-control select {
   min-height:36px;max-width:100%;width:100%;padding:4px 8px;
   font-size:16px;border-radius:9px;border:1px solid #c5dfe0;background:#fff;
 }
-.public-cafe-menu #customerProfile #openChatSettings {
-  min-height:40px;margin:5px 0;padding:5px 9px;border:1px solid #d4ecec;
-  border-radius:10px;background:#edf9f9;color:#007e88;font-weight:650;
-  font-size:13px;line-height:1.2;text-align:center;white-space:normal;overflow-wrap:anywhere;
-}
+
 #customerProfile .profile-screen-setting {
   display:grid;grid-template-columns:minmax(0,1fr) auto;
   align-items:center;padding:7px 0;gap:8px;border:0;border-top:1px solid #e3eeee;
@@ -1871,12 +1867,6 @@
   }
   #customerProfile:not([data-compact-profile]) .profile-settings-nav .language-control label {font-size:14px;font-weight:650;color:var(--umma-brand-night)}
   #customerProfile:not([data-compact-profile]) .profile-settings-nav .language-control select {min-height:40px}
-  .public-cafe-menu #customerProfile:not([data-compact-profile]) #openChatSettings {
-    display:flex;justify-content:space-between;align-items:center;min-height:46px;
-    text-align:start;margin:0;padding:8px 2px;border:0;border-top:1px solid #e3eeee;
-    border-radius:0;background:transparent;color:var(--umma-brand-night);font-size:14px;
-  }
-  #customerProfile:not([data-compact-profile]) #openChatSettings::after {content:"";width:8px;height:8px;flex:none;border-top:2px solid #158890;border-right:2px solid #158890;transform:rotate(45deg);margin-inline-end:5px}
   #customerProfile:not([data-compact-profile]) .profile-screen-setting {padding:9px 0}
   #customerProfile:not([data-compact-profile]) .profile-screen-setting strong {font-size:14px}
   #customerProfile:not([data-compact-profile]) .profile-screen-setting small {font-size:12px}
@@ -1960,4 +1950,38 @@
 
 .public-cafe-menu #customerProfile .profile-body :is(#chooseProfileAvatar,#removeProfileAvatar,#menuLanguage,#googleReviewLink) {
   border-radius:10px;
+}
+
+/* Profile preferences: one continuous settings card, without a second dialog. */
+#customerProfile #customerChatSettings .chat-settings-notifications {
+  border:0;border-radius:0;background:transparent;
+}
+#customerProfile #customerChatSettings .chat-setting-row {
+  min-height:44px;padding:6px 0;gap:8px;border:0;border-top:1px solid #e3eeee;
+  border-radius:0;box-shadow:none;background:transparent;color:var(--umma-brand-night);
+  font-size:13px;line-height:1.2;
+}
+#customerProfile #customerChatSettings .chat-setting-copy strong {display:block;font-weight:650}
+#customerProfile #customerChatSettings .chat-setting-copy small {
+  margin-top:2px;font-size:11px;line-height:1.25;color:var(--umma-brand-muted);
+}
+#customerProfile #customerChatSettings [role=status]:empty {display:none}
+#customerProfile #customerChatSettings [role=status]:not(:empty) {
+  margin:4px 0;font-size:11px;line-height:1.2;color:#087982;overflow-wrap:anywhere;
+}
+@container umma-profile (min-height:620px) and (min-width:310px) {
+  #customerProfile:not([data-compact-profile]) #customerChatSettings .chat-setting-row {
+    min-height:48px;padding:8px 0;font-size:14px;
+  }
+  #customerProfile:not([data-compact-profile]) #customerChatSettings .chat-setting-copy small {font-size:12px}
+}
+@container umma-profile (max-height:600px) {
+  #customerProfile .profile-body {gap:5px;padding-block:2px 5px}
+  #customerProfile .profile-avatar-editor {padding:7px;gap:4px 7px;grid-template-columns:42px minmax(0,1fr)}
+  #customerProfile .profile-avatar-preview {width:42px;height:42px}
+  #customerProfile .profile-name-form {padding-top:3px}
+  #customerProfile .profile-settings-nav .language-control {padding:3px 0}
+  #customerProfile .profile-screen-setting {padding:5px 0}
+  #customerProfile #customerChatSettings .chat-setting-row {padding:5px 0}
+  #customerProfile .profile-cafe-links {padding:6px 8px}
 }

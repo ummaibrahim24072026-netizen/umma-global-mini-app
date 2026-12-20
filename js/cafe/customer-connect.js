@@ -57,12 +57,12 @@ const chatTitles={ru:'Чат UMMA',en:'UMMA Chat',vi:'Trò chuyện UMMA'};
 const connectHost=document.getElementById('customerConnectHost');
 const inMessages=publicChat&&!!connectHost;
 const chatTitle=()=>publicChat?(chatTitles[lang()]||chatTitles.en):t(0);
-const profileSettingsButton=document.getElementById('openChatSettings');
-const settingsDialog=document.getElementById('customerChatSettings');
+const customerProfile=document.getElementById('customerProfile');
+const profileSettings=document.getElementById('customerChatSettings');
 const settingsCopy={
- ru:['Акции и новые блюда','Получать новости и предложения кафе','Push-уведомления кафе','Получать сообщения, уведомления о заказах и входящих звонках, даже когда приложение закрыто. Чтобы ответить на звонок, необходимо открыть приложение.'],
- en:['Offers and new dishes','Get news and offers from the cafe','Cafe push notifications','Receive messages, order updates and incoming call alerts even when the app is closed. Open the app to answer a call.'],
- vi:['Ưu đãi và món mới','Nhận tin tức và ưu đãi từ quán','Thông báo đẩy của quán','Nhận tin nhắn, thông báo đơn hàng và cuộc gọi đến ngay cả khi ứng dụng đã đóng. Mở ứng dụng để trả lời cuộc gọi.']
+ ru:['Акции и новые блюда','Новости и предложения кафе','Push-уведомления кафе','Сообщения, заказы и звонки, даже вне приложения. Для ответа на звонок откройте его.'],
+ en:['Offers and new dishes','Cafe news and offers','Cafe push notifications','Messages, orders and call alerts, even when closed. Open the app to answer calls.'],
+ vi:['Ưu đãi và món mới','Tin tức và ưu đãi từ quán','Thông báo đẩy của quán','Tin nhắn, đơn hàng và cuộc gọi, kể cả khi đóng ứng dụng. Mở ứng dụng để trả lời.']
 };
 const hubTitle=()=>({ru:'Чат с UMMA',en:'Chat with UMMA',vi:'Chat với UMMA'})[lang()]||'Chat with UMMA';
 const button=el('button',inMessages?hubTitle():chatTitle(),'umma-connect-button');
@@ -92,6 +92,7 @@ function refresh(){
    state=next;
    renderSetup();
    syncPushButton();
+   if(customerProfile?.open)dialog?.updateProfileSettings?.();
    if(dialog?.open){renderThread();await markRead();}
    else badge();
    if(navigator.onLine!==false)connectionStatus.textContent='';
@@ -421,7 +422,7 @@ function renderSetup(){
 async function run(fn,feedback=status,showProgress=true){
  if(busy)return;
  busy=true;await refreshing;
- const buttons=[...(dialog?.querySelectorAll('button')||[]),...(settingsDialog?.querySelectorAll('button[role=switch]')||[]),setupButton,later];
+ const buttons=[...(dialog?.querySelectorAll('button')||[]),...(profileSettings?.querySelectorAll('button[role=switch]')||[]),setupButton,later];
  buttons.forEach(b=>b.disabled=true);feedback.textContent=showProgress?t(17):'';
  try{await fn();}catch(e){feedback.textContent=e.message||t(16);}
  finally{
@@ -618,7 +619,7 @@ function build(){
   hero.append(heroIcon,heroText,close);
   dialog.append(hero,el('small',t(11)));
  }
- const settingsStatus=settingsDialog?.querySelector('[role=status]')||status;
+ const settingsStatus=profileSettings?.querySelector('[role=status]')||status;
  const join=el('button',t(3),'primary');join.type='button';const content=el('div');join.hidden=!!token;content.hidden=!token;
  join.onclick=()=>run(async()=>{await connect();update();state=await api('preferences',{language:lang()});status.textContent='';});
  promotions=el('input');promotions.type='checkbox';const check=label(t(5),promotions);check.className='connect-check';
@@ -721,7 +722,7 @@ function build(){
   },status,!publicChat).finally(()=>sending(false));
  };
  if(publicChat){
-  if(settingsDialog){
+  if(profileSettings){
    const [offersTitle,offersHint,pushTitle,pushHint]=settingsCopy[lang()]||settingsCopy.en;
    const notificationText=(title,hint,id)=>{
     const text=el('span',null,'chat-setting-copy');
@@ -746,7 +747,7 @@ function build(){
    pushSwitch.append(notificationText(pushTitle,pushHint,'customerChatPush'),el('span',null,'chat-setting-track'));
    pushSwitch.onclick=()=>state?.client?.pushEnabled&&hasBrowserPush!==false&&window.Notification?.permission==='granted'
     ?disablePush():enablePush(settingsStatus,false);
-   settingsDialog.querySelector('.chat-settings-notifications').replaceChildren(check,pushSwitch);
+   profileSettings.querySelector('.chat-settings-notifications').replaceChildren(check,pushSwitch);
   }
   content.className='connect-chat-content';
   const wallpaper=el('div',null,'connect-chat-wallpaper');
@@ -793,19 +794,24 @@ function build(){
    }
   }else button.focus();
  });
+ function updateProfileSettings(){
+  if(!promotions.disabled)promotions.checked=state?.client?.promotions===true;
+  const subscribed=state?.client?.pushEnabled===true&&window.Notification?.permission==='granted';
+  pushSwitch?.setAttribute('aria-checked',String(subscribed&&hasBrowserPush!==false));
+ }
  function update(){
   join.hidden=publicChat||!!token;
   content.hidden=!publicChat&&!token;
   if(publicChat)content.insertBefore(status,form);
   if(name)name.value=state?.client?.name||'';
-  promotions.checked=state?.client?.promotions===true;
-  const subscribed=state?.client.pushEnabled===true&&window.Notification?.permission==='granted';
+  updateProfileSettings();
+  const subscribed=state?.client?.pushEnabled===true&&window.Notification?.permission==='granted';
   off.hidden=!state?.client.pushEnabled;
   if(publicChat)syncPushButton();else push.hidden=subscribed;
-  pushSwitch?.setAttribute('aria-checked',String(subscribed&&hasBrowserPush!==false));
   renderThread();
  }
  dialog.update=update;
+ dialog.updateProfileSettings=updateProfileSettings;
  dialog.releaseDraft=()=>composer.clear();
 }
 async function open(){
@@ -869,18 +875,21 @@ button.addEventListener('click',inspectBrowserPush);
   return alreadyPresent||draft.length<=field.maxLength;
  }};
 window.addEventListener('umma:order-feed-change',()=>{if(dialog?.open)renderThread();badge();});
-if(profileSettingsButton&&settingsDialog)profileSettingsButton.onclick=async()=>{
- if(settingsDialog.open)return;
+async function openProfileSettings(){
+ if(!customerProfile?.open||!profileSettings)return;
  if(!dialog)build();
- dialog.update();
- settingsDialog.querySelector('[role=status]').textContent='';
- settingsDialog.show();
- window.dispatchEvent(new Event('umma:chat-settings-open'));
- settingsDialog.querySelector('h2').focus({preventScroll:true});
- await refresh();
- if(settingsDialog.open)dialog?.update();
-};
-window.addEventListener('umma-menu:languagechange',()=>{if(dialog&&!dialog.open){dialog.releaseDraft();window.ummaConnectMedia.releaseAlbums(list);dialog.remove();dialog=null;}else if(dialog){window.ummaConnectMedia.releaseAlbums(list);list.replaceChildren();renderThread();}badge();renderSetup();});
+ profileSettings.querySelector('[role=status]').textContent='';
+ dialog.updateProfileSettings();
+ await Promise.all([refresh(),inspectBrowserPush()]);
+ if(customerProfile.open)dialog?.updateProfileSettings?.();
+}
+if(customerProfile&&profileSettings){
+ new MutationObserver(()=>{
+  if(customerProfile.open)void openProfileSettings();
+ }).observe(customerProfile,{attributes:true,attributeFilter:['open']});
+ if(customerProfile.open)void openProfileSettings();
+}
+window.addEventListener('umma-menu:languagechange',()=>{if(dialog&&!dialog.open){dialog.releaseDraft();window.ummaConnectMedia.releaseAlbums(list);dialog.remove();dialog=null;}else if(dialog){window.ummaConnectMedia.releaseAlbums(list);list.replaceChildren();renderThread();}if(customerProfile?.open)void openProfileSettings();badge();renderSetup();});
 navigator.serviceWorker?.addEventListener('message',e=>{
  if(e.data?.type==='UMMA_CONNECT_PUSH')void refresh();
  if(e.data?.type==='UMMA_OPEN_CONNECT'){
