@@ -328,6 +328,7 @@ assert.equal(feed.querySelectorAll(pickupSelector).length,1);
 assert.equal(feed.querySelectorAll(pickupSelector+' img').length,1);
 assert.equal(feed.querySelector('.umma-grab-contact'),null);
 assert.equal(feed.querySelectorAll('.umma-grab-delivered-message').length,1);
+await new Promise(resolve=>setTimeout(resolve,0));
 assert.equal(feed.querySelector('.umma-grab-delivered-message img').src,timeline[2].images[0]);
 assert.equal(feed.querySelectorAll('.umma-grab-delivered-message img').length,1);
 assert.equal(feed.querySelectorAll('.umma-grab-proof-grid img').length,2);
