@@ -34,7 +34,7 @@
   try{
    const url=new URL(value);
    return url.protocol==='https:'&&!url.username&&!url.password&&!url.port&&url.pathname!=='/'&&
-    (url.hostname==='grab.com'||url.hostname.endsWith('.grab.com')||url.hostname==='grb.to'||url.hostname==='business.allingo.vn')?url.href:null;
+    (url.hostname==='grab.com'||url.hostname.endsWith('.grab.com')||url.hostname==='grb.to')?url.href:null;
   }catch{return null;}
  }
  function allingoLink(value){
@@ -138,8 +138,30 @@
   }
   return gallery;
  }
+ function contactFallback(actions,view,locale,message){
+  actions.textContent=message;
+  const url=trackingLink(view);
+  if(url){
+   const link=document.createElement('a');
+   link.className='umma-chat-order-action';
+   link.href=url;
+   link.target='_blank';
+   link.rel='noopener noreferrer';
+   link.textContent=localize(['Открыть доставку в Grab','Open delivery in Grab','Mở đơn giao trên Grab'],locale);
+   actions.append(link);
+  }
+  const chat=window.ummaCustomerConnect;
+  if(typeof chat?.openDraft==='function'){
+   const cafe=document.createElement('button');
+   cafe.type='button';
+   cafe.className='umma-chat-order-action';
+   cafe.textContent=localize(['Написать в кафе','Message the cafe','Nhắn cho quán'],locale);
+   cafe.onclick=()=>chat.openDraft(localize(['Помогите связаться с курьером Grab по моему заказу.','Please help me contact the Grab courier for my order.','Vui lòng giúp tôi liên hệ tài xế Grab cho đơn hàng của tôi.'],locale));
+   actions.append(cafe);
+  }
+ }
  function contactButton(view,locale){
-  if(!['assigned','arrived','picked_up','pickup_retry','handover_retry'].includes(view.stage)||
+  if(!['assigned','to_pickup','arrived','picked_up','to_destination','at_destination','pickup_retry','handover_retry'].includes(view.stage)||
     typeof view.shareKey!=='string'||!/^[a-f0-9]{64}$/.test(view.shareKey))return null;
   const root=document.createElement('div');
   root.className='umma-grab-contact';
@@ -161,9 +183,9 @@
     const data=await response.json();
     if(!root.isConnected)return;
     if(!response.ok||!data.ok){
-     actions.textContent=response.status===404
+     contactFallback(actions,view,locale,response.status===404
       ?localize(['Связь по этому заказу уже недоступна.','Contact for this order is no longer available.','Không còn liên hệ được qua đơn này.'],locale)
-      :localize(['Не удалось получить контакты. Попробуйте ещё раз.','Could not load contact details. Try again.','Không lấy được số liên hệ. Vui lòng thử lại.'],locale);
+      :localize(['Не удалось получить контакты. Попробуйте ещё раз.','Could not load contact details. Try again.','Không lấy được số liên hệ. Vui lòng thử lại.'],locale));
      return;
     }
     if(typeof data.phone==='string'&&/^\+[1-9][0-9]{7,14}$/.test(data.phone)){
@@ -190,19 +212,15 @@
      }
      button.hidden=true;
      actions.querySelector('a')?.focus();
-    }else actions.textContent=localize(['Grab пока не передал номер курьера.','Grab has not provided the courier’s number yet.','Grab chưa cung cấp số của tài xế.'],locale);
+    }else contactFallback(actions,view,locale,localize(['Номер курьера пока недоступен.','The courier’s number is currently unavailable.','Hiện chưa có số của tài xế.'],locale));
    }catch{
-    if(root.isConnected)actions.textContent=localize(['Не удалось получить контакты. Попробуйте ещё раз.','Could not load contact details. Try again.','Không lấy được số liên hệ. Vui lòng thử lại.'],locale);
+    if(root.isConnected)contactFallback(actions,view,locale,localize(['Не удалось получить контакты. Попробуйте ещё раз.','Could not load contact details. Try again.','Không lấy được số liên hệ. Vui lòng thử lại.'],locale));
    }finally{button.disabled=false;}
   };
   return root;
  }
  function trackingLink(view){
-  // Use Grab's live tracking directly; the Allingo public tracking link is the
-  // fallback only when Grab has not supplied its own link.
-  return carrierLink(view?.trackingUrl)||allingoLink(view?.allingoUrl)||
-   (typeof view?.trackingId==='string'&&/^ALG-[a-z0-9-]{4,40}$/i.test(view.trackingId)
-    ?allingoLink('https://business.allingo.vn/track/'+view.trackingId):null);
+  return carrierLink(view?.trackingUrl);
  }
  function trackLabel(locale){
   return localize(['Отследить Grab Express','Track Grab Express','Theo dõi Grab Express'],locale);
@@ -212,14 +230,10 @@
   const address=trackingLink(view);
   const escape=value=>String(value).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
   const id=typeof view.trackingId==='string'&&/^ALG-[A-Z0-9-]+$/i.test(view.trackingId)?' · '+view.trackingId:'';
-  let staffAddress=address;
-  if(address){
-   const url=new URL(address,document.baseURI);
-   if(url.origin===location.origin&&url.pathname.endsWith('/delivery-tracking.html')){
-    url.searchParams.set('from','staff');staffAddress=url.href;
-   }
-  }
-  const link=staffAddress?'<a class="kitchen-action" href="'+escape(staffAddress)+'" target="_blank" rel="noopener noreferrer">'+trackLabel('ru')+'</a>':'';
+  const staffAddress=address||allingoLink(view.allingoUrl)||
+   allingoLink(view.trackingUrl)||allingoLink('https://business.allingo.vn/track/'+view.trackingId);
+  const link=staffAddress?'<a class="kitchen-action" href="'+escape(staffAddress)+'" target="_blank" rel="noopener noreferrer">'+
+   (address?trackLabel('ru'):'Открыть Allingo')+'</a>':'';
   const copy=address?'<button type="button" class="kitchen-action" data-grab-copy="'+escape(address)+'">Скопировать ссылку клиенту</button>':'';
   const manage='';
   return '<section class="umma-grab-staff"><p><strong>Grab Express'+id+'</strong> · '+title(view.stage,'ru')+'</p><div class="umma-grab-staff-actions">'+link+copy+manage+'<p role="status" data-grab-copy-status></p></div></section>';

@@ -411,7 +411,7 @@ function renderChatFeed(list,openOrderId){
   const courier=!grab&&!cancelled&&receipt?.dispatchMode==='inhouse'&&receipt?.id&&receipt.requestKey
    ?courierChip(receipt,copy.courierChat,card,list,!!pickupStage):null;
   if(grab&&!finished&&!cancelled){
-   const key=JSON.stringify([id,grab.shareKey,grab.stage,language]);
+   const key=JSON.stringify([id,grab.shareKey,grab.stage,trackingUrl,language]);
    const contact=priorContacts.get(key)||window.ummaGrabTracking?.contactButton(grab,language);
    if(contact){currentContacts.set(key,contact);actions.push(contact);}
   }
