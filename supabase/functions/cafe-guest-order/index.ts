@@ -87,6 +87,9 @@ async function receiptFor(db: ReturnType<typeof createClient>, orderId: string) 
    name_ru:product_name_ru,name_en:product_name_en,name_vi:product_name_vi,quantity,unitPriceVnd:unit_price_vnd,lineTotalVnd:line_total_vnd,comboComponents:combo_components,
   })),
   isGreenSm:!data.grab_delivery&&data.order_type==='delivery'&&data.dispatch_mode==='manual'&&data.requires_prepayment&&data.customer_telegram_id==null&&data.courier_telegram_id==null,
+  // Expose only the customer-facing delivery class, never courier identity.
+  dispatchMode:data.order_type==='delivery'&&!data.grab_delivery&&!data.green_sm_stage&&
+   (data.dispatch_mode==='nearest'||data.courier_telegram_id!=null)?'inhouse':null,
   grabDelivery:data.grab_delivery,
   ...(data.grab_delivery?{deliveryStatus:data.delivery_status}:{}),
   greenSmStage:data.grab_delivery?null:data.green_sm_stage,greenSmTrackingUrl:data.green_sm_tracking_url,
