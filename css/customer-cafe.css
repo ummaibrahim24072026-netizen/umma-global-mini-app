@@ -1672,7 +1672,7 @@
 /* Country calling code and national subscriber number remain distinct on all phone widths. */
 #profilePhoneForm .profile-phone-row {
   display:grid;
-  grid-template-columns:minmax(0, 1fr) minmax(0, 1.35fr);
+  grid-template-columns:clamp(104px, 36%, 128px) minmax(0, 1fr);
   gap:6px;
   align-items:stretch;
 }
@@ -1684,3 +1684,36 @@
 }
 #profilePhoneForm .profile-phone-row select { font-size:14px; text-overflow:ellipsis; }
 #profilePhoneForm #saveProfilePhone { justify-self:stretch; }
+
+/* Compact visible flag and calling code, with the real native select on top. */
+.phone-country-picker {
+  position:relative; min-width:0; display:flex; align-items:center;
+  box-sizing:border-box; min-height:40px; border:1px solid #acd3cc;
+  border-radius:10px; background:#fff; color:var(--umma-brand-ink,#163d3e);
+}
+.phone-country-display {
+  display:flex; width:100%; box-sizing:border-box; align-items:center; gap:6px;
+  padding:0 9px; pointer-events:none; white-space:nowrap; direction:ltr;
+}
+.phone-country-flag {font-size:21px; line-height:1; flex:none; font-family:"Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji",sans-serif}
+.phone-country-code {font-size:15px;font-weight:600;flex:1;line-height:1.2}
+.phone-country-display::after {
+  content:""; flex:none; width:7px;height:7px; border-right:1.5px solid currentColor;
+  border-bottom:1.5px solid currentColor; transform:rotate(45deg) translateY(-2px);
+}
+#customerProfile #profilePhoneForm .phone-country-picker,
+#customerProfile #profilePhoneForm #profileDeliveryPhone {
+  min-height:44px; border-radius:10px; border:1px solid #acd3cc; background:#fff;
+}
+#checkout #deliveryFields .delivery-phone-row .phone-country-picker select,
+#customerProfile #profilePhoneForm .phone-country-picker select {
+  position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;
+  opacity:0;cursor:pointer;padding:0;border:0;
+}
+.phone-country-picker:focus-within,
+#customerProfile #profilePhoneForm #profileDeliveryPhone:focus-visible,
+#checkout #deliveryFields #deliveryPhone:focus-visible {
+  outline:2px solid #00b8c8; outline-offset:1px;
+}
+.phone-country-picker[data-disabled="true"] {opacity:.55}
+.phone-country-picker[data-disabled="true"] select {cursor:default}

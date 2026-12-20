@@ -9,6 +9,11 @@
   };
   const label = (ru, en, vi) => ({ru, en, vi})[(window.ummaMenuI18n || window.ummaI18n)?.language || document.documentElement.lang] || en;
 
+  // Regional-indicator emoji work in the native Android country picker without
+  // fetching any flag images or sending the customer's country to a third party.
+  const flagFor = country => /^[A-Z]{2}$/.test(country)
+    ? String.fromCodePoint(...[...country].map(letter => 0x1F1E6 + letter.charCodeAt(0) - 65)) : '';
+
   function attach(input) {
     if (!input || input.deliveryPhone) return;
     // Public checkout and profile share a real two-part field; keep the older
@@ -25,6 +30,27 @@
       row.append(select, area);
     }
 
+    let picker, flag, callingCode;
+    if (split) {
+      picker = document.createElement('div');
+      picker.className = 'phone-country-picker';
+      const display = document.createElement('span');
+      display.className = 'phone-country-display';
+      display.setAttribute('aria-hidden','true');
+      flag = document.createElement('span');flag.className = 'phone-country-flag';
+      callingCode = document.createElement('span');callingCode.className = 'phone-country-code';
+      display.append(flag,callingCode);
+      select.before(picker);
+      picker.append(display,select);
+    }
+    function syncBadge() {
+      if (!picker) return;
+      const country = select.value || 'VN';
+      picker.dataset.country = country;
+      flag.textContent = flagFor(country);
+      callingCode.textContent = '+' + getCountryCallingCode(country);
+    }
+
     function render() {
       const locale = document.documentElement.lang || 'en';
       let display;
@@ -34,8 +60,9 @@
       const names = getCountries().map(code => [code, display.of(code) || code])
         .sort((a, b) => a[1].localeCompare(b[1], locale));
       select.replaceChildren(...names.map(([code, name]) =>
-        new Option('+' + getCountryCallingCode(code) + ' · ' + name, code)));
+        new Option((split ? flagFor(code) + ' ' : '') + '+' + getCountryCallingCode(code) + ' · ' + name, code)));
       select.value = selected;
+      syncBadge();
       select.setAttribute('aria-label', label('Код страны телефона', 'Phone country code', 'Mã quốc gia của số điện thoại'));
       input.placeholder = split ? label('Номер телефона', 'Phone number', 'Số điện thoại') : '+' + getCountryCallingCode(selected);
     }
@@ -52,6 +79,7 @@
       if (phone.country) select.value = phone.country;
       if (split && phone.country) input.value = phone.nationalNumber;
       if (!split) input.placeholder = '+' + getCountryCallingCode(select.value);
+      syncBadge();
     }
 
     function setPhoneValue(value, country = 'VN') {
@@ -63,6 +91,7 @@
         select.value = phone.country;
         input.value = phone.nationalNumber;
       } else syncCountry();
+      syncBadge();
     }
     input.setPhoneValue = setPhoneValue;
     input.normalizedPhone = () => {
@@ -75,10 +104,14 @@
       if (!split) input.placeholder = '+' + getCountryCallingCode(select.value);
       // A country change is also a user edit for profile save and delivery prefill.
       input.dispatchEvent(new Event('input', {bubbles:true}));
+      syncBadge();
     });
     window.addEventListener('umma-menu:languagechange', render);
     window.addEventListener('umma:languagechange', render);
-    const syncDisabled = () => { select.disabled = input.disabled; };
+    const syncDisabled = () => {
+      select.disabled = input.disabled;
+      if (picker) picker.dataset.disabled = String(input.disabled);
+    };
     new MutationObserver(syncDisabled).observe(input, {attributes: true, attributeFilter: ['disabled']});
     syncDisabled();
     render();
