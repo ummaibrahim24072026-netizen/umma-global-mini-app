@@ -2023,3 +2023,47 @@
   #customerProfile .profile-cafe-links {padding-block:4px}
 }
 #customerProfile[data-compact-profile] .profile-cafe-links {padding-block:4px}
+
+/* Native language dropdown with a readable flag/name preview, matching the phone selector. */
+#customerProfile .profile-language-picker {
+  position:relative;min-width:0;width:100%;
+}
+#customerProfile .profile-language-display {display:none}
+#customerProfile .profile-language-picker.is-enhanced {
+  display:flex;align-items:center;min-height:36px;box-sizing:border-box;
+  border:1px solid #c5dfe0;border-radius:10px;background:#fff;
+  color:var(--umma-brand-night);
+}
+#customerProfile .profile-language-picker.is-enhanced .profile-language-display {
+  display:flex;align-items:center;gap:6px;width:100%;min-width:0;
+  box-sizing:border-box;padding:3px 8px;pointer-events:none;
+}
+#customerProfile .profile-language-flag {
+  display:grid;place-items:center;flex:none;inline-size:27px;block-size:23px;
+  border-radius:5px;background:#edf7f7;font-size:21px;line-height:1;
+  font-family:"Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji",sans-serif;
+}
+#customerProfile .profile-language-name {
+  flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.15;
+  font-size:14px;font-weight:650;color:var(--umma-brand-night);
+}
+#customerProfile .profile-language-display::after {
+  content:"";flex:none;width:7px;height:7px;border-right:1.5px solid currentColor;
+  border-bottom:1.5px solid currentColor;transform:rotate(45deg) translateY(-2px);
+  margin-inline-end:2px;
+}
+#customerProfile .profile-language-picker.is-enhanced #menuLanguage {
+  position:absolute;inset:0;width:100%;height:100%;min-height:0;padding:0;
+  margin:0;opacity:0;cursor:pointer;border:0;
+}
+#customerProfile .profile-language-picker:focus-within {
+  outline:2px solid #00b8c8;outline-offset:1px;
+}
+@container umma-profile (min-height:620px) and (min-width:310px) {
+  #customerProfile:not([data-compact-profile]) .profile-language-picker.is-enhanced {min-height:40px}
+  #customerProfile:not([data-compact-profile]) .profile-language-name {font-size:15px}
+}
+@media(max-width:350px) {
+  #customerProfile .profile-language-picker.is-enhanced .profile-language-display {padding-inline:6px;gap:5px}
+  #customerProfile .profile-language-name {font-size:13px}
+}

@@ -411,6 +411,34 @@ Object.assign(copy,{
 Object.assign(copy,{"Уточнение для курьера":{"en":"Delivery instructions","vi":"Ghi chú cho tài xế","ko":"배달 요청사항","zh":"配送备注","de":"Lieferhinweise","fr":"Instructions de livraison","th":"หมายเหตุสำหรับคนส่ง","ms":"Arahan penghantaran","id":"Petunjuk pengiriman","ar":"تعليمات التوصيل","pt":"Instruções de entrega"},"Дом, подъезд, этаж, квартира":{"en":"Building, entrance, floor, flat","vi":"Tòa nhà, lối vào, tầng, căn hộ","ko":"건물, 입구, 층, 호수","zh":"楼栋、入口、楼层、房号","de":"Gebäude, Eingang, Etage, Wohnung","fr":"Bâtiment, entrée, étage, appartement","th":"อาคาร ทางเข้า ชั้น ห้อง","ms":"Bangunan, pintu masuk, tingkat, unit","id":"Gedung, pintu masuk, lantai, unit","ar":"المبنى، المدخل، الطابق، الشقة","pt":"Prédio, entrada, andar, apartamento"},"Уточните дом или ориентир для курьера.":{"en":"Add a building or landmark for the driver.","vi":"Thêm tòa nhà hoặc địa điểm nhận hàng.","ko":"건물 또는 랜드마크를 입력하세요.","zh":"请填写楼栋或地标。","de":"Gebäude oder Orientierungspunkt angeben.","fr":"Précisez le bâtiment ou un repère.","th":"ระบุอาคารหรือจุดสังเกต","ms":"Nyatakan bangunan atau tanda tempat.","id":"Tambahkan gedung atau patokan.","ar":"أضف المبنى أو معلمًا قريبًا.","pt":"Indique um prédio ou ponto de referência."},"Определяем адрес…":{"en":"Finding address…","vi":"Đang tìm địa chỉ…","ko":"주소 확인 중…","zh":"正在查找地址…","de":"Adresse wird ermittelt…","fr":"Recherche de l’adresse…","th":"กำลังค้นหาที่อยู่…","ms":"Mencari alamat…","id":"Mencari alamat…","ar":"جارٍ تحديد العنوان…","pt":"A procurar endereço…"}});
 function t(key,params={}){return String(language==='ru'?key:copy[key]?.[language]||copy[key]?.en||key).replace(/\{(\w+)\}/g,(_,k)=>String(params[k]??''));}
 function field(p,key){const specific=p[key+'_'+language];if(specific)return specific;if(language==='ru')return p[key+'_ru']||p[key+'_en']||p[key+'_vi']||'';if(language==='en'||language==='vi')return p[key+'_'+language]||p[key+'_en']||p[key+'_ru']||'';const source=p[key+'_ru'];return copy[source]?.[language]||p[key+'_en']||source||'';}
-function staticText(){document.documentElement.setAttribute('translate','no');document.documentElement.classList.add('notranslate');document.documentElement.lang=language;document.documentElement.dir=language==='ar'?'rtl':'ltr';document.title=t('Меню кафе')+' · UMMA Cafe';document.querySelector('meta[name=description]')?.setAttribute('content',t('Наше меню')+' · HALAL UMMA · Nha Trang');for(const node of document.querySelectorAll('[data-i18n]'))node.textContent=t(node.dataset.i18n);for(const node of document.querySelectorAll('[data-i18n-placeholder]'))node.placeholder=t(node.dataset.i18nPlaceholder);for(const node of document.querySelectorAll('[data-i18n-label]'))node.setAttribute('aria-label',t(node.dataset.i18nLabel));for(const node of document.querySelectorAll('[data-i18n-alt]'))node.alt=t(node.dataset.i18nAlt);const select=document.getElementById('menuLanguage');if(select)select.value=language;}
-window.ummaMenuI18n={t,field,languages,staticText,number:n=>new Intl.NumberFormat(languages[language][1]).format(n),locale:()=>languages[language][1],get language(){return language;},setLanguage(code){if(!Object.hasOwn(languages,code))return false;language=code;try{localStorage.setItem('umma-menu-language',code);}catch{}staticText();window.dispatchEvent(new CustomEvent('umma-menu:languagechange'));return true;}};
+// The flags are familiar locale markers, not a statement about a guest's nationality.
+const languageCountries={ru:'RU',en:'GB',vi:'VN',ko:'KR',zh:'CN',de:'DE',fr:'FR',th:'TH',ms:'MY',id:'ID',ar:'SA',pt:'PT'};
+function languageFlag(code){
+ const country=languageCountries[code];
+ return country?String.fromCodePoint(...[...country].map(ch=>127397+ch.charCodeAt(0))):'';
+}
+function syncLanguagePicker(){
+ const select=document.getElementById('menuLanguage');
+ if(!select)return;
+ select.value=language;
+ const flag=document.getElementById('profileLanguageFlag');
+ const name=document.getElementById('profileLanguageName');
+ if(flag)flag.textContent=languageFlag(language);
+ if(name){name.textContent=languages[language][0];name.lang=language;}
+}
+function initLanguagePicker(){
+ const select=document.getElementById('menuLanguage');
+ if(!select)return;
+ select.replaceChildren(...Object.entries(languages).map(([code,[label]])=>{
+  const option=document.createElement('option');
+  option.value=code;option.textContent=languageFlag(code)+' '+label;
+  option.lang=code;option.dir='auto';return option;
+ }));
+ select.onchange=event=>window.ummaMenuI18n.setLanguage(event.target.value);
+ syncLanguagePicker();
+ const picker=document.getElementById('profileLanguagePicker');
+ if(picker&&document.getElementById('profileLanguageFlag')&&document.getElementById('profileLanguageName'))picker.classList.add('is-enhanced');
+}
+function staticText(){document.documentElement.setAttribute('translate','no');document.documentElement.classList.add('notranslate');document.documentElement.lang=language;document.documentElement.dir=language==='ar'?'rtl':'ltr';document.title=t('Меню кафе')+' · UMMA Cafe';document.querySelector('meta[name=description]')?.setAttribute('content',t('Наше меню')+' · HALAL UMMA · Nha Trang');for(const node of document.querySelectorAll('[data-i18n]'))node.textContent=t(node.dataset.i18n);for(const node of document.querySelectorAll('[data-i18n-placeholder]'))node.placeholder=t(node.dataset.i18nPlaceholder);for(const node of document.querySelectorAll('[data-i18n-label]'))node.setAttribute('aria-label',t(node.dataset.i18nLabel));for(const node of document.querySelectorAll('[data-i18n-alt]'))node.alt=t(node.dataset.i18nAlt);syncLanguagePicker();}
+window.ummaMenuI18n={t,field,languages,staticText,initLanguagePicker,number:n=>new Intl.NumberFormat(languages[language][1]).format(n),locale:()=>languages[language][1],get language(){return language;},setLanguage(code){if(!Object.hasOwn(languages,code))return false;language=code;try{localStorage.setItem('umma-menu-language',code);}catch{}staticText();window.dispatchEvent(new CustomEvent('umma-menu:languagechange'));return true;}};
 })();

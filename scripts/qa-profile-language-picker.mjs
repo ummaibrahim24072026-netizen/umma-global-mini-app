@@ -1,0 +1,30 @@
+import {readFileSync} from 'node:fs';
+import {JSDOM} from 'jsdom';
+import assert from 'node:assert/strict';
+const dom=new JSDOM(readFileSync('menu/index.html','utf8'),{url:'https://qa.invalid/menu/',runScripts:'outside-only'});
+const w=dom.window,d=w.document;
+w.localStorage.setItem('umma-menu-language','vi');
+w.eval(readFileSync('js/cafe/public-menu-i18n.js','utf8'));
+const I=w.ummaMenuI18n,select=d.getElementById('menuLanguage'),flag=d.getElementById('profileLanguageFlag'),name=d.getElementById('profileLanguageName');
+I.initLanguagePicker();
+assert.ok(d.getElementById('profileLanguagePicker').classList.contains('is-enhanced'));
+assert.equal(select.options.length,12);
+assert.equal(select.value,'vi');
+assert.equal(flag.textContent,'🇻🇳');
+assert.equal(name.textContent,'Tiếng Việt');
+const expected={ru:'🇷🇺',en:'🇬🇧',vi:'🇻🇳',ko:'🇰🇷',zh:'🇨🇳',de:'🇩🇪',fr:'🇫🇷',th:'🇹🇭',ms:'🇲🇾',id:'🇮🇩',ar:'🇸🇦',pt:'🇵🇹'};
+for(const [code,icon] of Object.entries(expected)){
+ select.value=code;select.dispatchEvent(new w.Event('change',{bubbles:true}));
+ assert.equal(I.language,code);assert.equal(w.localStorage.getItem('umma-menu-language'),code);
+ assert.equal(flag.textContent,icon);assert.equal(name.textContent,I.languages[code][0]);
+ assert.equal(select.selectedOptions[0].textContent,icon+' '+I.languages[code][0]);
+ assert.equal(d.documentElement.dir,code==='ar'?'rtl':'ltr');
+}
+assert.equal(select.options.length,12);
+I.setLanguage('ru');
+select.value='en';I.staticText();assert.equal(select.value,'ru');assert.equal(flag.textContent,'🇷🇺');
+I.initLanguagePicker();assert.equal(select.options.length,12);
+assert.equal(d.querySelector('label[for=menuLanguage]').textContent,'Язык');
+assert.equal(select.getAttribute('aria-label'),'Выбрать язык');
+w.close();
+console.log('PASS: language flags, all 12 choices, native name, selection, saved preference, RTL, restore.');
