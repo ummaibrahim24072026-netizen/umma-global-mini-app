@@ -147,8 +147,54 @@
 }
 
 .storefront-market-offer summary {
-  padding-block: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  max-inline-size: 100%;
+  min-block-size: 44px;
+  padding: 6px 13px;
+  border: 1px solid var(--umma-brand-line-strong);
+  border-radius: 999px;
+  background: var(--umma-brand-pale);
+  color: var(--umma-brand-strong);
+  font-weight: 650;
+  list-style: none;
   cursor: pointer;
+}
+
+.storefront-market-offer summary::-webkit-details-marker {
+  display: none;
+}
+
+.storefront-market-offer summary::after {
+  content: '';
+  flex: none;
+  inline-size: 7px;
+  block-size: 7px;
+  margin-block-start: -3px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.storefront-market-offer details[open] > summary::after {
+  margin-block-start: 3px;
+  transform: rotate(225deg);
+}
+
+.storefront-market-offer summary:is(:hover, :active),
+.storefront-market-offer details[open] > summary {
+  border-color: var(--umma-brand-primary);
+  background: var(--umma-brand-tint);
+}
+
+.storefront-market-offer summary:focus-visible {
+  outline-offset: 2px;
+}
+
+.storefront-market-offer details > :not(summary) {
+  margin-block-start: 8px;
 }
 
 .public-cafe-menu #cafePage {
@@ -298,6 +344,17 @@
   gap: 8px;
   min-height: 49px;
   background: var(--storefront-gold);
+}
+
+.public-cafe-menu #cafePage #marketSections .storefront-tile {
+  background: #fff;
+}
+
+.public-cafe-menu #cafePage #marketSections .storefront-tile[aria-pressed="true"] {
+  border-color: var(--umma-brand-primary);
+  box-shadow: inset 0 0 0 1px var(--umma-brand-primary);
+  color: var(--umma-brand-text);
+  text-shadow: none;
 }
 
 .public-cafe-menu #cafePage #marketSections .storefront-tile img {
