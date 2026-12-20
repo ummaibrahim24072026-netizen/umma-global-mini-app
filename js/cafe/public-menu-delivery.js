@@ -13,16 +13,19 @@ const isDelivery=()=>$('orderType').value==='delivery';
 const carrierDelivery=()=>cafe?.name==='HALAL UMMA';
 const phone=$('deliveryPhone');
 let autoPhone='',phoneEdited=false;
+function applyPhone(value){
+ if(phone.setPhoneValue)phone.setPhoneValue(value);else phone.value=value;
+ autoPhone=phone.value;
+}
 phone.addEventListener('input',()=>{phoneEdited=true;});
 function syncPhone(){
  if(!isDelivery()||$('customerFields').disabled||phoneEdited||phone.value!==autoPhone)return;
- autoPhone=window.ummaMenuProfilePhone?.()||'';
- phone.value=autoPhone;
+ applyPhone(window.ummaMenuProfilePhone?.()||'');
 }
 window.addEventListener('umma-menu:profile-phone-change',syncPhone);
 function resetPhone(){
  phoneEdited=false;
- autoPhone=phone.value=isDelivery()?(window.ummaMenuProfilePhone?.()||''):'';
+ applyPhone(isDelivery()?(window.ummaMenuProfilePhone?.()||''):'');
 }
 function text(key){statusKey=key;$('deliveryPointState').removeAttribute('data-i18n');$('deliveryPointState').textContent=t(key);}
 window.addEventListener('umma-menu:languagechange',()=>text(statusKey));
@@ -185,6 +188,7 @@ window.ummaPublicDelivery={
  point:()=>point?{...point}:null,destinationAddress,
  fields(){if($('orderType').value!=='delivery')return {};if(!point)throw Error(t('Выберите точку доставки на карте.'));const address=destinationAddress();if(!address){syncDetails();details.reportValidity();throw Error(t(resolvingAddress?locatingAddress:coordinateOnly));}return {orderType:'delivery',address,phone:phone.deliveryPhone?.() ?? phone.value.trim(),...point};},
  resetPhone,
+ restorePhone(value){applyPhone(value);phoneEdited=Boolean(value);},
  reset(){cancelAddress();autoAddress=addressField.value=details.value='';exactAddress=false;resetPhone();point=null;generation++;if(marker){marker.remove();marker=null;}mode();text('Выберите точку доставки на карте.');notifyPoint();},
 };
 })();

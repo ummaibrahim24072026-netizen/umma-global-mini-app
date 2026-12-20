@@ -522,7 +522,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   .public-cafe-menu #checkout #success[data-cash-pending="true"] #paymentState:before{flex-basis:36px;width:36px;height:36px}
   .public-cafe-menu #checkout #success[data-cash-pending="true"] #receiptHint{margin-left:45px!important}
 }
-</style><script defer src="js/core/screen-awake.js?v=profile-screen-1"></script><link rel="stylesheet" href="css/interface-polish.css?v=palette-1"><link rel="stylesheet" href="css/cafe-connect.css?v=proof-grid-1"><link rel="stylesheet" href="css/connect-video-circles.css?v=chat-photo-5"><script defer src="js/core/pwa-registration.js?v=1"></script><link rel="stylesheet" href="css/customer-cafe.css?v=umma-delivery-3"><link rel="stylesheet" href="css/connect-calls.css?v=call-stability-1"><link rel="stylesheet" href="css/delivery-chat.css?v=courier-web-alerts-1">
+</style><script defer src="js/core/screen-awake.js?v=profile-screen-1"></script><link rel="stylesheet" href="css/interface-polish.css?v=palette-1"><link rel="stylesheet" href="css/cafe-connect.css?v=proof-grid-1"><link rel="stylesheet" href="css/connect-video-circles.css?v=chat-photo-5"><script defer src="js/core/pwa-registration.js?v=1"></script><link rel="stylesheet" href="css/customer-cafe.css?v=split-phone-1"><link rel="stylesheet" href="css/connect-calls.css?v=call-stability-1"><link rel="stylesheet" href="css/delivery-chat.css?v=courier-web-alerts-1">
 <style id="umma-receipt-status-v49">
 /* Critical payment status styling: last in head to beat stale theme rules. */
 #checkout[data-stage="receipt"] .checkout-header {
@@ -943,10 +943,11 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
       </form>
       <form id="profilePhoneForm" class="profile-name-form">
         <label for="profileDeliveryPhone" data-i18n="Телефон для доставки">Телефон для доставки</label>
-        <div class="profile-name-controls">
-          <input id="profileDeliveryPhone" type="tel" dir="ltr" autocomplete="tel" maxlength="32" pattern="[+0-9 \(\)\-]{8,32}">
-          <button id="saveProfilePhone" type="submit" class="plain-btn" data-i18n="Сохранить номер" disabled>Сохранить номер</button>
+        <div class="delivery-phone-row profile-phone-row">
+          <select id="profilePhoneCountry" dir="ltr" autocomplete="tel-country-code" aria-label="Код страны телефона"></select>
+          <input id="profileDeliveryPhone" type="tel" dir="ltr" autocomplete="tel-national" inputmode="tel" maxlength="32" placeholder="Номер телефона">
         </div>
+        <button id="saveProfilePhone" type="submit" class="plain-btn" data-i18n="Сохранить номер" disabled>Сохранить номер</button>
         <p id="profilePhoneStatus" role="status"></p>
       </form>
     </div>
@@ -1427,7 +1428,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   <div class="checkout-note" id="pickupInfo" hidden>
     <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 10c0 5-7 10-7 10s-7-5-7-10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.2"/></svg>
     <span id="pickupAddress">HALAL UMMA</span>
-  </div><section id="deliveryFields" hidden><p id="deliveryPointState" class="guest-hint" role="status" data-i18n="Выберите точку доставки на карте.">Выберите точку доставки на карте.</p><div class="delivery-map-actions"><button type="button" id="deliveryLocate" class="plain-btn" data-i18n="Моё местоположение">Моё местоположение</button><button type="button" id="deliveryMapOpen" hidden class="plain-btn" data-i18n="Указать на карте">Указать на карте</button></div><div id="deliveryMap" hidden></div><label class="field"><span data-i18n="Адрес доставки">Адрес доставки</span><textarea id="deliveryAddress" rows="2" readonly aria-describedby="deliveryPointState" data-i18n-placeholder="Выберите точку доставки на карте."></textarea></label><label class="field"><span data-i18n="Уточнение для курьера">Уточнение для курьера</span><input id="deliveryDetails" maxlength="80" autocomplete="off" data-i18n-placeholder="Дом, подъезд, этаж, квартира"></label><label class="field" for="deliveryPhone"><span data-i18n="Телефон для доставки">Телефон для доставки</span><input id="deliveryPhone" type="tel" autocomplete="tel" maxlength="32" disabled></label></section>
+  </div><section id="deliveryFields" hidden><p id="deliveryPointState" class="guest-hint" role="status" data-i18n="Выберите точку доставки на карте.">Выберите точку доставки на карте.</p><div class="delivery-map-actions"><button type="button" id="deliveryLocate" class="plain-btn" data-i18n="Моё местоположение">Моё местоположение</button><button type="button" id="deliveryMapOpen" hidden class="plain-btn" data-i18n="Указать на карте">Указать на карте</button></div><div id="deliveryMap" hidden></div><label class="field"><span data-i18n="Адрес доставки">Адрес доставки</span><textarea id="deliveryAddress" rows="2" readonly aria-describedby="deliveryPointState" data-i18n-placeholder="Выберите точку доставки на карте."></textarea></label><label class="field"><span data-i18n="Уточнение для курьера">Уточнение для курьера</span><input id="deliveryDetails" maxlength="80" autocomplete="off" data-i18n-placeholder="Дом, подъезд, этаж, квартира"></label><div class="field delivery-phone-field"><label for="deliveryPhone" data-i18n="Телефон для доставки">Телефон для доставки</label><div class="delivery-phone-row"><select id="deliveryPhoneCountry" dir="ltr" autocomplete="tel-country-code" aria-label="Код страны телефона" disabled></select><input id="deliveryPhone" type="tel" dir="ltr" autocomplete="tel-national" inputmode="tel" maxlength="32" placeholder="Номер телефона" disabled></div></div></section>
   </div>
   <div id="checkoutPayment">
     <div id="checkoutModeSummary" hidden><strong id="checkoutModeSummaryName"></strong><small id="checkoutModeSummaryAddress"></small><button type="button" id="editCheckoutMode" aria-controls="checkoutReceiving" data-i18n="Изменить" hidden>Изменить</button></div>
@@ -1511,12 +1512,12 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 </section><p id="syncState" class="guest-hint" role="status"></p><button type="button" id="newOrder" class="primary" data-i18n="Вернуться в меню">Вернуться к меню</button></section>
 </div></dialog>
 <script src="js/vendor/qrcode-generator.js?v=1"></script>
-<script src="js/maps/delivery-zone.js"></script><script src="js/maps/umma-maps.js?v=5"></script><script src="js/vendor/libphonenumber-1.13.17.min.js"></script><script src="js/cafe/delivery-phone.js?v=2"></script><script src="js/cafe/public-menu-delivery.js?v=19"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script><script src="js/cafe/public-menu-nearby.js?v=6"></script><script src="js/cafe/data-epoch.js?v=2"></script><script src="js/cafe/order-alerts.js?v=messages-hub-1"></script><script src="js/delivery/grab-tracking.js?v=grab-contact-2"></script><script src="js/cafe/order-inbox.js?v=grab-contact-2"></script><script src="js/cafe/public-menu-extras.js?v=umma-delivery-3"></script><script src="js/delivery/green-evidence.js?v=1"></script>
+<script src="js/maps/delivery-zone.js"></script><script src="js/maps/umma-maps.js?v=5"></script><script src="js/vendor/libphonenumber-1.13.17.min.js"></script><script src="js/cafe/delivery-phone.js?v=3"></script><script src="js/cafe/public-menu-delivery.js?v=20"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script><script src="js/cafe/public-menu-nearby.js?v=6"></script><script src="js/cafe/data-epoch.js?v=2"></script><script src="js/cafe/order-alerts.js?v=messages-hub-1"></script><script src="js/delivery/grab-tracking.js?v=grab-contact-2"></script><script src="js/cafe/order-inbox.js?v=grab-contact-2"></script><script src="js/cafe/public-menu-extras.js?v=umma-delivery-3"></script><script src="js/delivery/green-evidence.js?v=1"></script>
 <script src="js/cafe/product-photo.js?v=samsa-variants-1"></script>
 <script src="js/cafe/combo-configurator.js?v=approximate-portion-1"></script>
 <script src="js/cafe/public-storefront.js?v=readable-catalog-1"></script>
 <script src="js/cafe/public-menu-avatar.js?v=4"></script>
-<script src="js/cafe/public-menu-profile-name.js?v=3"></script>
+<script src="js/cafe/public-menu-profile-name.js?v=4"></script>
 <!-- Voice ordering is temporarily disabled. Load js/cafe/voice-order.js?v=4 to enable it. -->
 <script src="js/cafe/menu-audience.js?v=2"></script>
 <link rel="stylesheet" href="css/cafe-assortment.css?v=7">
@@ -3960,7 +3961,7 @@ try{
    paymentInputs.find(input=>input.value===(saved.paymentMethod==='bank_transfer'?'sber':saved.paymentMethod)).checked=true;
   }
   $('deliveryAddress').value=saved.address||'';
-  $('deliveryPhone').value=saved.phone||'';
+  window.ummaPublicDelivery?.restorePhone?.(saved.phone||'');
   $('orderType').dispatchEvent(new Event('change'));
  }
 }catch{}
@@ -4113,7 +4114,7 @@ $('cafePage').addEventListener('click',event=>{
 });
 window.addEventListener('umma-menu:languagechange',()=>{if(['ready','empty'].includes(menuState)){renderCategories();renderProducts();}renderLoadState();renderTables();renderCart();renderReceiptLinks();renderSuccess();if(lastStatus&&!$('result').hidden)status(lastStatus.key,lastStatus.error,lastStatus.suffix);});
 I.staticText();renderTables();renderSuccess();void syncDeliveryButton();
-const voiceContext=()=>({orderType:$('orderType').value,table:$('tableNumber').value,payment:document.querySelector('[name=paymentMethod]:checked')?.value,address:$('deliveryAddress').value,phone:$('deliveryPhone')?.value,delivery:window.ummaPublicDelivery?.point?.()||$('deliveryPointState').textContent});
+const voiceContext=()=>({orderType:$('orderType').value,table:$('tableNumber').value,payment:document.querySelector('[name=paymentMethod]:checked')?.value,address:$('deliveryAddress').value,phone:$('deliveryPhone')?.normalizedPhone?.()||$('deliveryPhone')?.value,delivery:window.ummaPublicDelivery?.point?.()||$('deliveryPointState').textContent});
 window.ummaMenuVoice=window.UmmaVoiceOrder?.create({
  id:'menuVoice',host:$('voiceOrderHost'),reviewHost:$('voiceReviewHost'),language:()=>I.language,name,money,total,image:safeImage,
  products:()=>products.filter(p=>visibleDish(p)&&stockLeft(p)>0),

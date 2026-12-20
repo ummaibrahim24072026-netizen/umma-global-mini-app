@@ -1668,3 +1668,19 @@
 #checkout[data-stage="receipt"] #success[data-delivery-compact] #newOrder {min-height:42px;margin:0}
 #checkout[data-stage="receipt"] #success[data-delivery-compact] #receiptHint:empty,
 #checkout[data-stage="receipt"] #success[data-delivery-compact] #syncState:empty {display:none}
+
+/* Country calling code and national subscriber number remain distinct on all phone widths. */
+#profilePhoneForm .profile-phone-row {
+  display:grid;
+  grid-template-columns:minmax(0, 1fr) minmax(0, 1.35fr);
+  gap:6px;
+  align-items:stretch;
+}
+#profilePhoneForm .profile-phone-row :is(select,input) {
+  box-sizing:border-box; width:100%; min-width:0; min-height:44px; margin:0;
+  padding:8px 10px; border:1px solid var(--umma-brand-line);
+  background:var(--umma-brand-canvas); color:var(--umma-brand-night);
+  font-size:16px;
+}
+#profilePhoneForm .profile-phone-row select { font-size:14px; text-overflow:ellipsis; }
+#profilePhoneForm #saveProfilePhone { justify-self:stretch; }

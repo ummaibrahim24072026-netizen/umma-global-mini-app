@@ -10,47 +10,71 @@
   const label = (ru, en, vi) => ({ru, en, vi})[(window.ummaMenuI18n || window.ummaI18n)?.language || document.documentElement.lang] || en;
 
   function attach(input) {
-    if (!input) return;
-    const select = document.createElement('select');
+    if (!input || input.deliveryPhone) return;
+    // Public checkout and profile share a real two-part field; keep the older
+    // staff/Telegram markup compatible without changing its layout.
+    const splitRow = input.closest('.delivery-phone-row');
+    const split = Boolean(splitRow);
+    const select = splitRow?.querySelector('select') || document.createElement('select');
     select.className = 'delivery-phone-country';
-    const area = input.closest('label');
-    const row = document.createElement('div');
-    row.className = 'delivery-phone-row';
-    area.before(row);
-    if(input.id==='deliveryPhone'){
-      const group=document.createElement('div');group.className='field delivery-phone-field';
-      row.replaceWith(group);area.classList.remove('field');
-      row.append(select,input);group.append(area,row);
-    }else row.append(select, area);
+    if (!split) {
+      const area = input.closest('label');
+      const row = document.createElement('div');
+      row.className = 'delivery-phone-row';
+      area.before(row);
+      row.append(select, area);
+    }
 
     function render() {
       const locale = document.documentElement.lang || 'en';
-      const display = new Intl.DisplayNames([locale], {type: 'region'});
+      let display;
+      try { display = new Intl.DisplayNames([locale], {type:'region'}); }
+      catch { display = new Intl.DisplayNames(['en'], {type:'region'}); }
       const selected = select.value || 'VN';
-      const names = getCountries().map(code => [code, display.of(code)])
+      const names = getCountries().map(code => [code, display.of(code) || code])
         .sort((a, b) => a[1].localeCompare(b[1], locale));
       select.replaceChildren(...names.map(([code, name]) =>
-        new Option(input.id==='deliveryPhone' ? '+' + getCountryCallingCode(code) + ' · ' + name : name + ' (+' + getCountryCallingCode(code) + ')', code, code === 'VN')));
+        new Option('+' + getCountryCallingCode(code) + ' · ' + name, code)));
       select.value = selected;
       select.setAttribute('aria-label', label('Код страны телефона', 'Phone country code', 'Mã quốc gia của số điện thoại'));
-      input.placeholder = '+' + getCountryCallingCode(selected);
-    }
-
-    function syncCountry() {
-      if (!/^\s*(\+|00)/.test(input.value)) return;
-      const code = normalize(input.value)?.country;
-      if (code) {
-        select.value = code;
-        input.placeholder = '+' + getCountryCallingCode(code);
-      }
+      input.placeholder = split ? label('Номер телефона', 'Phone number', 'Số điện thoại') : '+' + getCountryCallingCode(selected);
     }
 
     const clearError = () => input.setCustomValidity('');
+    function syncCountry() {
+      const explicit = /^\s*(\+|00)/.test(input.value);
+      if (!explicit && !split) return;
+      const phone = normalize(input.value, select.value);
+      if (!phone) return;
+      // Autofill sometimes drops the '+' from a complete international number.
+      // Strip a calling code only when the parser confirms the identical E.164 number.
+      if (!explicit && input.value.replace(/\D/g,'') !== phone.countryCallingCode + phone.nationalNumber) return;
+      if (phone.country) select.value = phone.country;
+      if (split && phone.country) input.value = phone.nationalNumber;
+      if (!split) input.placeholder = '+' + getCountryCallingCode(select.value);
+    }
+
+    function setPhoneValue(value, country = 'VN') {
+      clearError();
+      select.value = getCountries().includes(country) ? country : 'VN';
+      input.value = String(value || '').trim();
+      const phone = normalize(input.value, select.value);
+      if (phone && split && phone.country) {
+        select.value = phone.country;
+        input.value = phone.nationalNumber;
+      } else syncCountry();
+    }
+    input.setPhoneValue = setPhoneValue;
+    input.normalizedPhone = () => {
+      const phone = normalize(input.value, select.value);
+      return phone && (!split || phone.country) ? phone.number : null;
+    };
     input.addEventListener('input', () => { clearError(); syncCountry(); });
     select.addEventListener('change', () => {
       clearError();
-      input.placeholder = '+' + getCountryCallingCode(select.value);
-      input.focus();
+      if (!split) input.placeholder = '+' + getCountryCallingCode(select.value);
+      // A country change is also a user edit for profile save and delivery prefill.
+      input.dispatchEvent(new Event('input', {bubbles:true}));
     });
     window.addEventListener('umma-menu:languagechange', render);
     window.addEventListener('umma:languagechange', render);
@@ -61,8 +85,8 @@
     syncCountry();
     input.deliveryPhone = () => {
       if (!input.value.trim() && !input.required) return '';
-      const phone = normalize(input.value, select.value);
-      if (phone) return phone.number;
+      const number = input.normalizedPhone();
+      if (number) return number;
       const hint = label('Проверьте код страны и номер телефона.', 'Check the country code and phone number.', 'Kiểm tra mã quốc gia và số điện thoại.');
       input.setCustomValidity(hint);
       input.reportValidity();
@@ -71,5 +95,5 @@
   }
 
   window.ummaDeliveryPhone = {normalize};
-  for (const id of ['deliveryPhone', 'cafeCustomerPhone', 'posDeliveryPhone']) attach(document.getElementById(id));
+  for (const id of ['deliveryPhone', 'profileDeliveryPhone', 'cafeCustomerPhone', 'posDeliveryPhone']) attach(document.getElementById(id));
 })();

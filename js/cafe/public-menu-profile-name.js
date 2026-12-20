@@ -4,7 +4,7 @@
   const $ = id => document.getElementById(id);
   const t = window.ummaMenuI18n.t;
 
-  function bindField({key, form, field, save, status, messages, onSave}) {
+  function bindField({key, form, field, save, status, messages, onSave, phone = false}) {
     const input = $(field);
     const button = $(save);
     const feedback = $(status);
@@ -14,23 +14,36 @@
     try {
       savedValue = localStorage.getItem(key)?.trim().slice(0, input.maxLength) ?? null;
     } catch {}
-    input.value = savedValue ?? '';
+    if (phone && input.setPhoneValue) {
+      input.setPhoneValue(savedValue ?? '');
+      // Canonicalize older formatted numbers without losing the original if invalid.
+      const canonical = input.normalizedPhone();
+      if (canonical && canonical !== savedValue) {
+        savedValue = canonical;
+        try { localStorage.setItem(key, canonical); } catch {}
+      }
+    } else input.value = savedValue ?? '';
+    const comparableValue = () => phone && input.normalizedPhone ? (input.normalizedPhone() || input.value.trim()) : input.value.trim();
 
     function renderStatus() {
       feedback.textContent = statusKey ? t(statusKey) : '';
     }
 
     input.addEventListener('input', () => {
-      button.disabled = input.value.trim() === (savedValue ?? '');
+      button.disabled = comparableValue() === (savedValue ?? '');
       statusKey = '';
       renderStatus();
     });
     $(form).addEventListener('submit', event => {
       event.preventDefault();
-      const value = input.value.trim().slice(0, input.maxLength);
+      let value;
+      try { value = phone && input.deliveryPhone ? input.deliveryPhone() : input.value.trim().slice(0, input.maxLength); }
+      catch { return; }
       try {
         localStorage.setItem(key, value);
-        savedValue = input.value = value;
+        savedValue = value;
+        if (phone && input.setPhoneValue && value) input.setPhoneValue(value);
+        else if (!phone || !input.setPhoneValue) input.value = value;
         button.disabled = true;
         statusKey = value ? messages.saved : messages.removed;
       } catch {
@@ -54,7 +67,7 @@
     },
   });
   window.ummaMenuProfilePhone = bindField({
-    key: 'umma-menu-profile-delivery-phone', form: 'profilePhoneForm', field: 'profileDeliveryPhone',
+    key: 'umma-menu-profile-delivery-phone', form: 'profilePhoneForm', field: 'profileDeliveryPhone', phone:true,
     save: 'saveProfilePhone', status: 'profilePhoneStatus',
     messages: {
       saved: 'Номер сохранён.', removed: 'Номер удалён.',
