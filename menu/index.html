@@ -522,7 +522,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   .public-cafe-menu #checkout #success[data-cash-pending="true"] #paymentState:before{flex-basis:36px;width:36px;height:36px}
   .public-cafe-menu #checkout #success[data-cash-pending="true"] #receiptHint{margin-left:45px!important}
 }
-</style><script defer src="js/core/screen-awake.js?v=profile-screen-1"></script><link rel="stylesheet" href="css/interface-polish.css?v=palette-1"><link rel="stylesheet" href="css/cafe-connect.css?v=proof-grid-1"><link rel="stylesheet" href="css/connect-video-circles.css?v=chat-photo-5"><script defer src="js/core/pwa-registration.js?v=1"></script><link rel="stylesheet" href="css/customer-cafe.css?v=compact-profile-1"><link rel="stylesheet" href="css/connect-calls.css?v=call-stability-1"><link rel="stylesheet" href="css/delivery-chat.css?v=courier-web-alerts-1">
+</style><script defer src="js/core/screen-awake.js?v=profile-screen-1"></script><link rel="stylesheet" href="css/interface-polish.css?v=palette-1"><link rel="stylesheet" href="css/cafe-connect.css?v=proof-grid-1"><link rel="stylesheet" href="css/connect-video-circles.css?v=chat-photo-5"><script defer src="js/core/pwa-registration.js?v=1"></script><link rel="stylesheet" href="css/customer-cafe.css?v=profile-design-2"><link rel="stylesheet" href="css/connect-calls.css?v=call-stability-1"><link rel="stylesheet" href="css/delivery-chat.css?v=courier-web-alerts-1">
 <style id="umma-receipt-status-v49">
 /* Critical payment status styling: last in head to beat stale theme rules. */
 #checkout[data-stage="receipt"] .checkout-header {
@@ -931,14 +931,14 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
         <input id="profileAvatarFile" type="file" accept="image/*" hidden>
         <button id="chooseProfileAvatar" type="button" class="plain-btn">Добавить фото</button>
         <button id="removeProfileAvatar" type="button" class="plain-btn" data-i18n="Удалить фото" hidden>Удалить фото</button>
+        <p id="profileAvatarStatus" role="status"></p>
       </div>
-      <p id="profileAvatarStatus" role="status"></p>
       <form id="profileNameForm" class="profile-name-form">
-        <label for="profileDisplayName" data-i18n="Имя или ник">Имя или ник</label>
-        <div class="profile-name-controls">
-          <input id="profileDisplayName" type="text" dir="auto" maxlength="60" autocomplete="nickname">
+        <div class="profile-field-heading">
+          <label for="profileDisplayName" data-i18n="Имя или ник">Имя или ник</label>
           <button id="saveProfileName" type="submit" class="plain-btn" data-i18n="Сохранить" aria-label="Сохранить имя" data-i18n-label="Сохранить имя" disabled>Сохранить</button>
         </div>
+        <input id="profileDisplayName" type="text" dir="auto" maxlength="60" autocomplete="nickname">
         <p id="profileNameStatus" role="status"></p>
       </form>
       <form id="profilePhoneForm" class="profile-name-form">
@@ -966,10 +966,10 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
       </span>
       <input id="profileScreenAwake" type="checkbox" role="switch" aria-labelledby="profileScreenAwakeLabel" aria-describedby="profileScreenAwakeHint profileScreenAwakeStatus" disabled>
     </label>
+    </div>
     <div class="profile-cafe-links">
     <div id="location" class="location"><strong>HALAL UMMA</strong><span data-i18n="Нячанг">Нячанг</span></div>
     <a id="googleReviewLink" class="plain-btn google-review-link" href="https://search.google.com/local/writereview?placeid=ChIJ_frwDBpncDERwN-JH5kp4OY" target="_blank" rel="noopener noreferrer" data-i18n="Оставить отзыв в Google Maps">Оставить отзыв в Google Maps</a>
-    </div>
     </div>
   </div>
 </dialog>
@@ -1525,7 +1525,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 <script src="js/cafe/combo-configurator.js?v=approximate-portion-1"></script>
 <script src="js/cafe/public-storefront.js?v=readable-catalog-1"></script>
 <script src="js/cafe/public-menu-avatar.js?v=4"></script>
-<script src="js/cafe/public-menu-profile-name.js?v=4"></script>
+<script src="js/cafe/public-menu-profile-name.js?v=4"></script><script src="js/cafe/profile-layout.js?v=1"></script>
 <!-- Voice ordering is temporarily disabled. Load js/cafe/voice-order.js?v=4 to enable it. -->
 <script src="js/cafe/menu-audience.js?v=2"></script>
 <link rel="stylesheet" href="css/cafe-assortment.css?v=7">

@@ -41,5 +41,18 @@ assert.equal(delivery.value,'');assert.equal(dc.value,'VN');assert.throws(()=>de
 input(delivery,'84901234567');assert.equal(delivery.value,'901234567');assert.equal(delivery.deliveryPhone(),'+84901234567');
 w.ummaMenuI18n.language='vi';d.documentElement.lang='vi';w.dispatchEvent(new w.Event('umma-menu:languagechange'));
 assert.equal(dc.value,'VN');assert.equal(delivery.placeholder,'Số điện thoại');
+// Density is based on the measured available height, not the phone model.
+const dialog=$('customerProfile');dialog.open=true;
+assert.ok(dialog.querySelector('.profile-close-form button'));
+let available=480;
+Object.defineProperty(dialog,'clientHeight',{get:()=>available});
+Object.defineProperty(dialog,'scrollHeight',{get:()=>dialog.hasAttribute('data-compact-profile')?450:620});
+w.requestAnimationFrame=fn=>w.setTimeout(fn,0);
+w.eval(read('js/cafe/profile-layout.js'));
+await new Promise(r=>setTimeout(r,20));
+assert.equal(dialog.hasAttribute('data-compact-profile'),true,'compact layout when the comfortable one overflows');
+available=700;w.dispatchEvent(new w.Event('resize'));
+await new Promise(r=>setTimeout(r,20));
+assert.equal(dialog.hasAttribute('data-compact-profile'),false,'restore comfortable spacing when it fits');
 w.close();
 console.log('PASS: split profile/delivery phone, country selections, migration, autofill, invalid input, manual override, retry, clearing, localization, and E.164 submission.');
