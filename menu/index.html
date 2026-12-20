@@ -609,7 +609,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   background: var(--umma-brand-primary);
   color: #fff;
 }
-</style><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/public-storefront.css?v=market-outline-1"><link rel="stylesheet" href="css/cafe-extras.css?v=compact-dish-1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"><style id="umma-special-banner-v3">
+</style><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/public-storefront.css?v=market-cafe-layout-1"><link rel="stylesheet" href="css/cafe-extras.css?v=compact-dish-1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"><style id="umma-special-banner-v3">
 .public-cafe-menu #cafePage #cafeSections > .storefront-special-banner {
   grid-column: 1 / -1;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
@@ -904,7 +904,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 <div id="products" class="cafe-products" aria-label="Меню кафе" data-i18n-label="Меню кафе"><div class="message" role="status" data-i18n="Загружаем меню…">Загружаем меню…</div></div>
 <p id="marketShowcaseNotice" class="message" role="status" data-i18n="Витрина · заказ пока недоступен" hidden>Витрина · заказ пока недоступен</p>
 <div id="marketSections" class="storefront-sections" role="group" aria-label="Каталог" data-i18n-label="Каталог" hidden></div>
-<div id="marketProducts" class="cafe-products" hidden></div>
+<div id="marketProducts" class="cafe-products" aria-label="Каталог" data-i18n-label="Каталог" hidden></div>
 <section id="marketOpening" class="storefront-market-opening" hidden>
   <h2 data-i18n="Готовим каталог">Готовим каталог</h2>
   <p data-i18n="Здесь появятся продукты для дома с ценами и наличием.">Здесь появятся продукты для дома с ценами и наличием.</p>
@@ -1526,7 +1526,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 <script src="js/maps/delivery-zone.js"></script><script src="js/maps/umma-maps.js?v=5"></script><script src="js/vendor/libphonenumber-1.13.17.min.js"></script><script src="js/cafe/delivery-phone.js?v=4"></script><script src="js/cafe/public-menu-delivery.js?v=20"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script><script src="js/cafe/public-menu-nearby.js?v=6"></script><script src="js/cafe/data-epoch.js?v=2"></script><script src="js/cafe/order-alerts.js?v=messages-hub-1"></script><script src="js/delivery/grab-tracking.js?v=grab-contact-2"></script><script src="js/cafe/order-inbox.js?v=grab-contact-2"></script><script src="js/cafe/public-menu-extras.js?v=umma-delivery-3"></script><script src="js/delivery/green-evidence.js?v=1"></script>
 <script src="js/cafe/product-photo.js?v=samsa-variants-1"></script>
 <script src="js/cafe/combo-configurator.js?v=approximate-portion-1"></script>
-<script src="js/cafe/public-storefront.js?v=market-showcase-1"></script>
+<script src="js/cafe/public-storefront.js?v=market-cafe-layout-1"></script>
 <script src="js/cafe/public-menu-avatar.js?v=4"></script>
 <script src="js/cafe/public-menu-profile-name.js?v=4"></script><script src="js/cafe/profile-layout.js?v=1"></script>
 <!-- Voice ordering is temporarily disabled. Load js/cafe/voice-order.js?v=4 to enable it. -->
@@ -1568,7 +1568,7 @@ else window.addEventListener('resize', syncMenuHeaderHeight);
 document.querySelector('.dock-menu').onclick=event=>{
   event.preventDefault();
   $('menuHeading').focus({preventScroll:true});
-  $('products').scrollIntoView({block:'start'});
+  $(marketStorefront?.active?'marketProducts':'products').scrollIntoView({block:'start'});
 };
 let shareFeedbackTimer;
 $('shareMenu').addEventListener('click',async()=>{
@@ -3991,6 +3991,7 @@ if(freshBatchRemaining>0)setTimeout(renderFreshBatch,freshBatchRemaining);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)renderFreshBatch();});
 const marketStorefront=window.ummaPublicStorefront?.create({
  endpoint:API+'cafe-web-storefront', t, name, description, money, num, photo:safeImage,
+ matchesSearch:(product,value)=>matchesMenuSearch(product,menuSearchTerms(value)),
  onSwitch(active){
   window.ummaMenuAudience?.interest?.('app',active?'market':'cafe');
   $('products').hidden=active;
