@@ -1971,6 +1971,7 @@ if(storefrontPanel){
  const fields=form.elements;
  const visibilityForm=$('webStorefrontVisibility'),comboForm=$('webComboForm');
  const comboFields=comboForm.elements,visibilityFields=visibilityForm.elements;
+ const marketModeForm=$('webMarketSalesMode');
  const components=$('webComboComponents');
  const configure=$('webComboConfigEnabled');
  const configPanel=$('webComboConfig');
@@ -2060,6 +2061,13 @@ if(storefrontPanel){
   status.textContent='Сохранено.';
   return true;
  }
+
+ if(marketModeForm)marketModeForm.onsubmit=event=>{
+  event.preventDefault();
+  return saveStorefrontSettings(marketModeForm,'marketSalesMode',{
+   salesEnabled:marketModeForm.elements.salesMode.value==='sale',
+  });
+ };
 
  visibilityFields.section.onchange=fillVisibility;
  visibilityForm.onsubmit=async event=>{
@@ -2163,6 +2171,7 @@ if(storefrontPanel){
   if(!locationId||!storefrontPanel.open)return;
   const request=++revision;
   form.hidden=visibilityForm.hidden=comboForm.hidden=true;
+  if(marketModeForm)marketModeForm.hidden=true;
   if(analytics)analytics.hidden=true;
   retry.hidden=true;
   status.textContent='Загружаем разделы…';
@@ -2183,6 +2192,10 @@ if(storefrontPanel){
    fillCombo();
    form.hidden=!data.products.length;
    visibilityForm.hidden=!data.visibility;
+   if(marketModeForm&&typeof data.marketSalesEnabled==='boolean'){
+    marketModeForm.elements.salesMode.value=data.marketSalesEnabled?'sale':'showcase';
+    marketModeForm.hidden=false;
+   }
    comboForm.hidden=!Array.isArray(data.combos)||(!dishes.length&&!combos.length);
    if(analytics){analytics.hidden=comboForm.hidden;void loadComboAnalytics();}
    status.textContent=data.products.length?'':'Нет активных блюд.';

@@ -17,6 +17,29 @@ const headers={
 };
 const reply=(data:unknown,status=200)=>new Response(JSON.stringify(data),{headers,status});
 
+const marketWarehouse=(db:any,locationId:string)=>db.from('market_warehouses')
+ .select('id,sales_enabled,locations!inner(id)').eq('location_id',locationId)
+ .eq('is_active',true).eq('locations.is_active',true)
+ .order('id').limit(1).maybeSingle();
+
+const marketCategoryFields='id,name_ru,name_en,name_vi';
+const marketProductFields='id,category_id,name_ru,name_en,name_vi,description_ru,description_en,description_vi,image_url,weight_value,weight_unit';
+
+async function marketShowcase(db:any,warehouseId:string) {
+ const [categories,offers]=await Promise.all([
+  db.from('categories').select(marketCategoryFields).eq('category_type','market').eq('is_active',true).order('sort_order'),
+  db.from('market_offers')
+   .select(`warehouse_id,variant_id,price_vnd,variant:market_product_variants!inner(sale_mode,measure,fixed_quantity,composition,storage_conditions,product:products!inner(${marketProductFields}))`)
+   .eq('warehouse_id',warehouseId).eq('is_listed',true).eq('variant.is_active',true)
+   .eq('variant.product.is_active',true).eq('variant.product.product_type','market').order('variant_id'),
+ ]);
+ if(categories.error||offers.error)throw categories.error||offers.error;
+ const categoryIds=new Set(categories.data.map(({id}:any)=>id));
+ return reply({ok:true,sales_enabled:false,categories:categories.data,offers:offers.data
+  .filter(({variant}:any)=>categoryIds.has(variant.product.category_id))
+  .map(({variant,...offer}:any)=>({...offer,...variant,units:[]}))});
+}
+
 function validCombo(data: any) {
  if(!data||typeof data.nameRu!=='string'||!data.nameRu.trim()||
    [data.nameRu,data.nameEn,data.nameVi].some(name=>typeof name!=='string'||name.length>120)||
@@ -38,11 +61,10 @@ Deno.serve(async req=>{
  try{
   if(req.method==='GET'){
    if(new URL(req.url).searchParams.has('marketCatalog')){
-    const {data:warehouse,error:warehouseError}=await db.from('market_warehouses')
-      .select('id').eq('location_id',location).eq('is_active',true).eq('sales_enabled',true)
-      .order('id').limit(1).maybeSingle();
+    const {data:warehouse,error:warehouseError}=await marketWarehouse(db,location);
     if(warehouseError)throw warehouseError;
-    if(!warehouse)return reply({ok:true,categories:[],offers:[]});
+    if(!warehouse)return reply({ok:true,sales_enabled:false,categories:[],offers:[]});
+    if(!warehouse.sales_enabled)return await marketShowcase(db,warehouse.id);
     const {data,error}=await db.rpc('market_catalog',{p_warehouse:warehouse.id});
     if(error||!data?.ok)throw error||Error('Market catalog unavailable');
     const categories=data.categories.map(({id,name_ru,name_en,name_vi}:any)=>({id,name_ru,name_en,name_vi}));
@@ -53,7 +75,7 @@ Deno.serve(async req=>{
      composition:offer.composition,storage_conditions:offer.storage_conditions,
      units:offer.units.map(({quantity,price_vnd,expires_on}:any)=>({quantity,price_vnd,expires_on})),
     }));
-    return reply({ok:true,categories,offers});
+    return reply({ok:true,sales_enabled:true,categories,offers});
    }
    const [assignments,visibility]=await Promise.all([
     db.rpc('cafe_web_section_catalog',{p_location:location}),
@@ -68,7 +90,7 @@ Deno.serve(async req=>{
   if(raw.length>2_800_000)return reply({ok:false,error:'Слишком большой запрос'},413);
   let body;
   try{body=JSON.parse(raw);}catch{return reply({ok:false,error:'Некорректный запрос'},400);}
-  if(!body||!['storefrontList','storefrontSave','storefrontVisibility','comboSave','comboPhoto','comboAnalytics'].includes(body.action)||typeof body.locationId!=='string'||!uuid.test(body.locationId))
+  if(!body||!['storefrontList','marketSalesMode','storefrontSave','storefrontVisibility','comboSave','comboPhoto','comboAnalytics'].includes(body.action)||typeof body.locationId!=='string'||!uuid.test(body.locationId))
     return reply({ok:false,error:'Выберите кафе'},400);
   if(body.action!=='comboPhoto'&&raw.length>48000)return reply({ok:false,error:'Слишком большой запрос'},413);
   let actor;
@@ -113,16 +135,31 @@ Deno.serve(async req=>{
 
   const productQuery=()=>db.from('products').select('id,name_ru,sku').eq('product_type','cafe').eq('is_active',true).eq('catalog_preview',false)
    .or('sku.is.null,sku.not.like.UMMA-COMBO-*');
+  const canManageMarket=user.role==='super_admin'&&locationId===location;
+  if(body.action==='marketSalesMode'){
+   if(!canManageMarket)return reply({ok:false,error:'Нет доступа к настройкам UMMA Market'},403);
+   if(typeof body.salesEnabled!=='boolean')return reply({ok:false,error:'Выберите режим UMMA Market'},400);
+   const {data:warehouse,error}=await marketWarehouse(db,locationId);
+   if(error)throw error;
+   if(!warehouse)return reply({ok:false,error:'Точка UMMA Market недоступна'},404);
+   const result=await db.from('market_warehouses').update({sales_enabled:body.salesEnabled})
+    .eq('id',warehouse.id).eq('location_id',locationId).eq('is_active',true).select('sales_enabled').maybeSingle();
+   if(result.error)throw result.error;
+   if(!result.data)return reply({ok:false,error:'Точка UMMA Market недоступна'},404);
+   return reply({ok:true,marketSalesEnabled:result.data.sales_enabled});
+  }
   if(body.action==='storefrontList'){
-   const [products,assignments,visibility,combos]=await Promise.all([
+   const [products,assignments,visibility,combos,market]=await Promise.all([
     productQuery().order('name_ru'),
     db.from('cafe_web_sections').select(placementFields).eq('location_id',locationId).order('section').order('product_id'),
     db.from('cafe_web_section_visibility').select('section,enabled').eq('location_id',locationId),
     db.from('cafe_combos').select('product_id,persons,configuration,product:products(name_ru,name_en,name_vi,image_url,price_vnd,is_active),components:cafe_combo_components!cafe_combo_components_combo_id_fkey(product_id,portions,weight_g,dish:products(name_ru))').eq('location_id',locationId).order('product_id'),
+    canManageMarket?marketWarehouse(db,locationId):{data:null,error:null},
    ]);
-   if(products.error||assignments.error||visibility.error||combos.error)
-    throw products.error||assignments.error||visibility.error||combos.error;
+   if(products.error||assignments.error||visibility.error||combos.error||market.error)
+    throw products.error||assignments.error||visibility.error||combos.error||market.error;
    return reply({ok:true,products:products.data,assignments:assignments.data,combos:combos.data,
+    marketSalesEnabled:market.data?.sales_enabled,
     visibility:{...sectionDefaults,...Object.fromEntries(visibility.data.map(row=>[row.section,row.enabled]))}});
   }
 

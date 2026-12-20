@@ -19,6 +19,7 @@
     const page = document.getElementById('cafePage');
     const intro = document.getElementById('marketIntro');
     const opening = document.getElementById('marketOpening');
+    const showcaseNotice = document.getElementById('marketShowcaseNotice');
     const searchToggle = document.getElementById('searchToggle');
     const cafeButton = switcher.querySelector('[data-storefront=cafe]');
     let catalog, category = 'all', search = '', active = false, loadingSections = false, loadingMarket = false;
@@ -41,7 +42,8 @@
 
     function render() {
       if (!active) return;
-      const offers = (catalog?.offers || []).filter(available);
+      const showcase = catalog?.sales_enabled === false;
+      const offers = (catalog?.offers || []).filter(showcase ? offer => offer.product?.id : available);
       const current = (catalog?.categories || []).filter(item =>
         offers.some(offer => offer.product.category_id === item.id));
       if (!current.some(item => item.id === category)) category = 'all';
@@ -57,6 +59,7 @@
       }).join('');
 
       if (intro) intro.hidden = false;
+      if (showcaseNotice) showcaseNotice.hidden = !showcase || !offers.length;
       if (opening) opening.hidden = offers.length > 0 || catalogIssue || !catalog;
       searchToggle.hidden = offers.length === 0;
       products.hidden = offers.length === 0 && !catalogIssue && !!catalog;
@@ -68,15 +71,15 @@
       });
       const notice = catalogIssue?'<div class="message" role="status">'+esc(t('Не удалось обновить каталог'))+
         ' <button type="button" class="plain-btn" data-market-retry>'+esc(t('Повторить'))+'</button></div>':'';
-      products.innerHTML = notice+(visible.length?visible.map(card).join(''):
+      products.innerHTML = notice+(visible.length?visible.map(offer => card(offer, showcase)).join(''):
         catalogIssue?'':'<div class="message" role="status">'+esc(t(catalog?'Ничего не найдено':'Загружаем каталог…'))+'</div>');
     }
 
-    function card(offer) {
+    function card(offer, showcase) {
       const {product, measure} = offer;
       const image = photo(product);
       const key = 'market-'+offerKey(offer);
-      const units = (offer.units || []).filter(unit => unit.price_vnd > 0 && unit.quantity > 0);
+      const units = showcase ? [] : (offer.units || []).filter(unit => unit.price_vnd > 0 && unit.quantity > 0);
       const sizes = [...new Map(units.map(unit => [unit.quantity+'|'+unit.price_vnd+'|'+unit.expires_on,unit])).values()];
       const localDate = date => new Intl.DateTimeFormat(document.documentElement.lang, {dateStyle:'medium', timeZone:'UTC'})
         .format(new Date(date+'T00:00:00Z'));
@@ -86,7 +89,9 @@
         (item.expires_on&&/^\d{4}-\d{2}-\d{2}$/.test(item.expires_on)&&Number.isFinite(Date.parse(item.expires_on))?
           '<br>'+esc(t('Годен до {date}', {date:localDate(item.expires_on)})):'')+'</li>').join('');
       const fixed = sizes.length?'':offer.fixed_quantity>0?' · '+num(offer.fixed_quantity)+' '+unit:' / '+unit;
-      const price = money(offer.price_vnd)+(offer.sale_mode==='individual_weight'?' / '+t('кг'):fixed);
+      const price = offer.price_vnd > 0
+        ? money(offer.price_vnd)+(offer.sale_mode==='individual_weight'?' / '+t('кг'):fixed)
+        : t('Цена уточняется');
       return '<article class="cafe-product storefront-market-offer" id="'+esc(key)+'">'+
         (image?'<img src="'+esc(image)+'" alt="" loading="lazy" decoding="async">':'')+
         '<h3>'+esc(name(product))+'</h3><strong class="cafe-product-price">'+esc(price)+'</strong>'+
@@ -112,6 +117,7 @@
       activeOffer=undefined;
       page.dataset.storefront=active?'market':'cafe';
       if (intro) intro.hidden=!active;
+      if (showcaseNotice) showcaseNotice.hidden=true;
       if (opening) opening.hidden=!active;
       searchToggle.hidden=active;
       if (active) {
