@@ -52,7 +52,7 @@
         offers.some(offer => offer.product.category_id === item.id));
       if (!current.some(item => item.id === category)) category = 'all';
       const filters = [{id:'all', name_ru:'Все'}, ...current];
-      const categoryPhoto = id => id === 'all' ? 'assets/menu-category-art/all.webp' : offers.filter(offer => offer.product.category_id === id)
+      const categoryPhoto = id => id === 'all' ? 'assets/menu-category-art/market-all.webp' : offers.filter(offer => offer.product.category_id === id)
         .map(offer => photo(offer.product)).find(Boolean);
       const previousScroll = sections.scrollLeft;
       sections.hidden = !current.length;
