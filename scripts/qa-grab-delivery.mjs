@@ -311,12 +311,15 @@ inboxOrder.grabDelivery={...inboxOrder.grabDelivery,stage:'delivered',timeline:d
 inboxOrder.deliveryStatus='delivered';
 window.ummaOrderInbox.publish(inboxOrder);
 window.ummaOrderInbox.renderChatFeed(feed,'100');
+// The eager photo preview attaches its URL in a microtask after the row is mounted.
+await new Promise(resolve=>setTimeout(resolve,0));
 assert.equal(feed.querySelectorAll('.grab-gallery img').length,0);
 assert.equal(feed.querySelectorAll(pickupSelector).length,1);
 assert.equal(feed.querySelectorAll(pickupSelector+' img').length,1);
 assert.equal(feed.querySelector('.umma-grab-contact'),null);
 assert.equal(feed.querySelectorAll('.umma-grab-delivered-message').length,1);
 assert.equal(feed.querySelector('.umma-grab-delivered-message img').src,timeline[2].images[0]);
+assert.equal(feed.querySelector(pickupSelector+' img').src,timeline[1].images[0]+'?signature=renewed');
 assert.equal(feed.querySelectorAll('.umma-grab-delivered-message img').length,1);
 assert.equal(feed.querySelectorAll('.umma-grab-proof-grid img').length,2);
 window.ummaOrderInbox.renderChatFeed(feed);
