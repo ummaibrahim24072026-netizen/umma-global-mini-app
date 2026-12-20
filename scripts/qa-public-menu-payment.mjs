@@ -557,13 +557,14 @@ const vm=await import('node:vm');
 console.log('PASS USD cash rate: Google Finance fallback, cache reuse and stale quote rejection.');
 // Exercise the deployed handler code: guest capabilities, server totals and payment scope.
 const {webcrypto}=await import('node:crypto');
-let handler,rpcCalls=[],allowStatus=true,receiptReads=0,storedMethod='qr',storedStatus='pending';
+let handler,rpcCalls=[],allowStatus=true,receiptReads=0,storedMethod='qr',storedStatus='pending',storedDelivery={};
 const receiptQuery={
  select(){return this;},
  eq(field,value){if(field==='id')assert.equal(value,order.id);return this;},
  order(){return this;},limit(){return this;},
  async maybeSingle(){return {data:{
   subtotal_vnd:90000,delivery_fee_vnd:0,discount_vnd:0,total_vnd:90000,payment_method:storedMethod,payment_status:storedStatus,status:'pending',
+  ...storedDelivery,
   cafe_order_items:[{product_name_ru:item.name_ru,product_name_en:item.name_en,quantity:2,unit_price_vnd:45000,line_total_vnd:90000}],
   cafe_payment_receipts:[{tendered_amount_vnd:90000,change_given_vnd:0,internal_note:'private'}],
  }};},
@@ -580,6 +581,14 @@ storedMethod='qr';response=await req({action:'status',requestKey:payload.request
 storedMethod='cash';storedStatus='paid';
 response=await req({action:'status',requestKey:payload.requestKey,orderId:order.id});
 body=await response.json();assert.deepEqual(body.order.cashReceipt,{tenderedVnd:90000,changeVnd:0});assert.equal(body.payment,null);
+storedDelivery={order_type:'delivery',dispatch_mode:'nearest'};
+response=await req({action:'status',requestKey:payload.requestKey,orderId:order.id});
+body=await response.json();assert.equal(body.order.dispatchMode,'inhouse');
+for(const fields of [{dispatch_mode:'manual',grab_delivery:{stage:'assigned'}},{dispatch_mode:'manual',green_sm_stage:'assigned'},{dispatch_mode:'manual'}]){
+ storedDelivery={order_type:'delivery',...fields};
+ response=await req({action:'status',requestKey:payload.requestKey,orderId:order.id});
+ body=await response.json();assert.equal(body.order.dispatchMode,null);
+}
 const readsBeforeDenial=receiptReads;
 allowStatus=false;response=await req({action:'status',requestKey:payload.requestKey,orderId:order.id});assert.equal(response.status,404);assert.equal(receiptReads,readsBeforeDenial);assert.equal((await response.json()).payment,undefined);
 console.log('PASS guest endpoint: server-only amount/account/status, cash compatibility, bank method validation, receipt capability and private-field omission.');
