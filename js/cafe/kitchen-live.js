@@ -4,7 +4,7 @@
   const key="umma_kitchen_ack_v1";
   let seen={};
   try { seen=JSON.parse(localStorage.getItem(key)||"{}")||{}; } catch { seen={}; }
-  let orders=[],alerts=new Map(),started=false,timer=null,audio=null;
+  let orders=[],alerts=new Map(),started=false,timer=null,audio=null,lastPollingRefresh=0;
   const appOrders={known:new Set(),loaded:false};
   const kitchenOrders={known:new Set(),loaded:false};
   const proofAlerts=new Set();
@@ -352,6 +352,10 @@
     if(timer)return;
     timer=window.setInterval(()=>{
       if(document.hidden||!visible())return;
+      // Realtime invalidations refresh the staff workspace immediately. Keep a
+      // faster fallback whenever the subscription is missing or disconnected.
+      if(window.ummaFulfillmentRealtime?.ready()&&Date.now()-lastPollingRefresh<6000)return;
+      lastPollingRefresh=Date.now();
       window.ummaKitchen?.refresh({silent:true});
     },2000);
   }

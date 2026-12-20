@@ -1589,7 +1589,7 @@ const assortment=window.ummaAssortmentCustomer?.mount({
  openProduct:p=>showDish(p),render:()=>renderProducts(),checkout:openSpecialCheckout,announceReady:false,hideWaitHistory:true,
 });
 let products=[],catalogPreviews=[],cart=new Map(),category='all',query='',busy=false,pending=null,lastOrder=null,receipts=new Map(),lastStatus=null,menuState='loading';
-let catalogRequest=0,loadingCatalog=false,availabilityBusy=false;
+let catalogRequest=0,loadingCatalog=false,availabilityBusy=false,lastAvailabilityPoll=0;
 let catalogRetryTimer,catalogRetryDelay=5000,nextAvailabilityCheck=0,availabilityRetryDelay=5000;
 let source='';
 try{
@@ -3817,6 +3817,7 @@ async function refreshAvailability(){
   if(availabilityBusy||loadingCatalog||busy||document.hidden||!['ready','empty'].includes(menuState)||Date.now()<nextAvailabilityCheck)return;
   const request=catalogRequest;
   availabilityBusy=true;
+  lastAvailabilityPoll=Date.now();
   try{
     const d=await fetchCatalog(12000);
     availabilityRetryDelay=5000;
@@ -3911,7 +3912,11 @@ async function syncDeliveryButton(){
 setInterval(()=>void syncDeliveryButton(),3000);
 document.addEventListener('umma:fulfillment-realtime',()=>void syncDeliveryButton());
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void syncDeliveryButton();});
-setInterval(()=>void refreshAvailability(),5000);
+// Frequent checks while ordering; idle browsing can use a longer interval.
+setInterval(()=>{
+  const ordering=cart.size>0||$('checkout').open||$('dishDetails').open;
+  if(ordering||Date.now()-lastAvailabilityPoll>=15000)void refreshAvailability();
+},5000);
 function resumeCatalog(){
  if(document.hidden)return;
  if(menuState==='error'){
@@ -4148,4 +4153,4 @@ else if(!pending){
  }catch{}
 }
 load();
-</script><script src="js/cafe/connect-local-translation.js?v=6"></script><script src="js/cafe/connect-media.js?v=umma-delivery-3"></script><script src="js/cafe/connect-composer.js?v=courier-chat-layout-1"></script><script src="js/cafe/connect-realtime.js?v=fulfillment-1" data-fulfillment-realtime></script><script src="js/cafe/customer-connect.js?v=umma-delivery-3"></script><script src="js/cafe/customer-messages.js?v=direct-messages-1"></script><script src="js/cafe/menu-news.js?v=2"></script></body></html>
+</script><script src="js/cafe/connect-local-translation.js?v=6"></script><script src="js/cafe/connect-media.js?v=umma-delivery-3"></script><script src="js/cafe/connect-composer.js?v=courier-chat-layout-1"></script><script src="js/cafe/connect-realtime.js?v=fulfillment-io-1" data-fulfillment-realtime></script><script src="js/cafe/customer-connect.js?v=umma-delivery-3"></script><script src="js/cafe/customer-messages.js?v=direct-messages-1"></script><script src="js/cafe/menu-news.js?v=2"></script></body></html>
