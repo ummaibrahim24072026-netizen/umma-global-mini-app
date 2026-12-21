@@ -3719,7 +3719,7 @@ function renderSuccess(){
   tracking.hidden=(lastOrder.orderType||lastOrder.order_type)!=='delivery'||terminal(lastOrder)||lastOrder.deliveryStatus==='delivered'||
     !(/^[a-f0-9]{64}$/.test(lastOrder.trackingToken||'')||(lastOrder.id&&lastOrder.requestKey))||Boolean(lastOrder.grabDelivery||lastOrder.greenSmStage||lastOrder.isGreenSm);
   const grab=lastOrder.grabDelivery;
-  const grabURL=grab&&!terminal(lastOrder)?window.ummaGrabTracking?.customerTrackingLink(grab):null;
+  const grabURL=grab&&!terminal(lastOrder)?window.ummaGrabTracking?.trackingLink(grab):null;
   const grabContact=$('receiptGrabContact');
   const signature=JSON.stringify([lastOrder.id,grab?.shareKey,grab?.stage,grab?.trackingUrl,I.locale()]);
   if(grabContact.dataset.signature!==signature){
