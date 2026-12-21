@@ -122,14 +122,21 @@ $('menuPricesForm').onsubmit=async event=>{
  }catch(error){priceNotice.textContent=error.message;}
  finally{priceBusy=false;priceControls();}
 };
+function productImage(p){
+ const product=p.sku==='UMMA-CAFE-SHURPA-HALF'&&!p.image_url?{...p,sku:'UMMA-CAFE-SHURPA'}:p;
+ const photo=window.ummaCafeProductPhoto?.(product)||'';
+ return '<span class="stock-photo" aria-hidden="true"><span class="stock-photo-fallback">Нет фото</span>'+(photo?'<img src="'+esc(photo)+'" alt="" width="64" height="64" loading="lazy" decoding="async">':'')+'</span>';
+}
+$('readyStockProducts').addEventListener('error',event=>{if(event.target.matches?.('.stock-photo img'))event.target.remove();},true);
 function render(){panel.dataset.stockCurrentView=view;
 const counter=counterDialog.open;
+counterClose.hidden=!counter;
 stockLocation.closest('label').hidden=counter||stockLocation.options.length===1;
 pricesButton.hidden=counter||!owner();
 panel.querySelector('.ready-stock-views').hidden=counter;
 renderVisibility();
 const search=$('readyStockSearch').value.trim().toLocaleLowerCase(),mode=modeSelect.value;
-$('readyStockSummary').textContent=$('readyStockLocation').selectedOptions[0]?.textContent+' · доступно '+rows.reduce((n,p)=>n+Number(p.available),0)+' · готовится '+rows.reduce((n,p)=>n+Number(p.plannedQuantity||0),0);
+$('readyStockSummary').textContent=($('readyStockLocation').selectedOptions[0]?.textContent||'')+' · Доступно позиций: '+rows.filter(p=>p.confirmed&&p.state==='ready'&&p.saleEnabled!==false&&Number(p.available)>0).length+' из '+rows.length;
 $('readyStockModeLabel').hidden=counter||view==='plan';$('readyStockViewHint').textContent=view==='plan'?'Укажите число порций и время готовности по Нячангу. Если партия готова раньше, нажмите «Партия готова».':mode==='set'?'Введите фактический остаток, включая порции в резерве.':'Добавьте количество только новой готовой партии. Партии из плана принимайте кнопкой «Партия готова».';
 panel.querySelectorAll('[data-stock-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.stockView===view)));
 $('readyStockProducts').innerHTML=rows.filter(p=>p.name.toLocaleLowerCase().includes(search)).map(p=>{
@@ -142,13 +149,13 @@ $('readyStockProducts').innerHTML=rows.filter(p=>p.name.toLocaleLowerCase().incl
   const value=quickDrafts.get(p.id)?.value??quantity;
   const active=p.saleEnabled===true;
   const status=active?(p.confirmed&&p.state==='ready'&&Number(p.available)>0?'Можно заказать':'Включено · нет готовых порций'):'Снято с продажи';
-  return '<article class="ready-stock-row quick-menu-row" data-quick-row="'+esc(p.id)+'"><div class="quick-menu-head"><div><strong>'+esc(name)+'</strong><small class="quick-menu-status">'+esc(status)+'</small></div><button type="button" role="switch" aria-checked="'+active+'" aria-label="Продажа: '+esc(name)+'" class="quick-menu-switch" data-quick-toggle="'+esc(p.id)+'"><span aria-hidden="true"></span><b>'+ (active?'Вкл':'Выкл')+'</b></button></div>'+
+  return '<article class="ready-stock-row quick-menu-row" data-sale-status="'+(!active?'hidden':status==='Можно заказать'?'available':'empty')+'" data-quick-row="'+esc(p.id)+'"><div class="quick-menu-head"><div class="stock-product">'+productImage(p)+'<div class="stock-product-copy"><strong>'+esc(name)+'</strong><small class="quick-menu-status">'+esc(status)+'</small><small class="quick-menu-meta">Доступно: <b>'+esc(displayQty(p.available))+unit+'</b> · Резерв: '+esc(reserved)+unit+'</small></div></div><button type="button" role="switch" aria-checked="'+active+'" aria-label="Продажа: '+esc(name)+'" class="quick-menu-switch" data-quick-toggle="'+esc(p.id)+'"><span aria-hidden="true"></span><b>'+ (active?'Вкл':'Выкл')+'</b></button></div>'+
   '<div class="quick-menu-count"><div><small>Готово всего'+unit+'</small><div class="quick-menu-stepper"><button type="button" data-quick-step="-1" aria-label="Уменьшить: '+esc(name)+'">−</button><input type="number" inputmode="'+(piecesPerPortion?'numeric':'decimal')+'" min="'+reserved+'" max="99999" step="'+(piecesPerPortion?'1':'0.001')+'" aria-label="Готовый остаток: '+esc(name)+'" data-quick-qty="'+esc(p.id)+'" value="'+esc(value)+'"><button type="button" data-quick-step="1" aria-label="Увеличить: '+esc(name)+'">+</button></div></div><button type="button" class="quick-menu-save" data-quick-set="'+esc(p.id)+'">Сохранить</button></div>'+
-  '<small class="quick-menu-meta">Доступно: <b>'+esc(displayQty(p.available))+unit+'</b> · Резерв: '+esc(reserved)+unit+'</small>'+
+
   (p.plannedQuantity?'<small>'+esc(planned(p))+'</small>':'')+
   (!counter?'<button type="button" class="quick-menu-plan" data-plan-open="'+esc(p.id)+'">Запланировать партию</button>':'')+'</article>';
  }
- const summary='<div><strong>'+esc(name)+'</strong> <small data-assortment-wait-count="'+esc(p.id)+'" hidden></small><p>Доступно: <b>'+displayQty(p.available)+unit+'</b> · В заказах: '+displayQty(p.reserved)+unit+'</p><small>'+(!p.confirmed?'Наличие ещё не принято':p.state==='paused'?'Продажа приостановлена':p.state==='preparing'?'Недоступно до приёма готовой партии':Number(p.available)>0?'Можно заказать':'Закончилось')+'</small>'+(p.plannedQuantity?'<p class="ready-plan-summary">'+esc(planned(p))+'</p>':'')+'</div>';
+ const summary='<div class="stock-product">'+productImage(p)+'<div class="stock-product-copy"><strong>'+esc(name)+'</strong> <small data-assortment-wait-count="'+esc(p.id)+'" hidden></small><p>Доступно: <b>'+displayQty(p.available)+unit+'</b> · В заказах: '+displayQty(p.reserved)+unit+'</p><small>'+(!p.confirmed?'Наличие ещё не принято':p.state==='paused'?'Продажа приостановлена':p.state==='preparing'?'Недоступно до приёма готовой партии':Number(p.available)>0?'Можно заказать':'Закончилось')+'</small>'+(p.plannedQuantity?'<p class="ready-plan-summary">'+esc(planned(p))+'</p>':'')+'</div></div>';
  if(view==='ready'){
   const label=piecesPerPortion?(mode==='set'?'Готово всего, шт.':'Добавить, шт.'):(mode==='set'?'Готово всего':'Новых порций');
   const decimal=mode==='set'&&!piecesPerPortion;
@@ -167,7 +174,9 @@ async function load(){
   const d=await api('stockList');
   if(loading!==request||location!==stockLocation.value||busy)return;
   if(rows.length&&panel.querySelector('input:focus'))return;
-  rows=d.products||[];stockVisible=d.stockVisible??null;render();
+  const nextRows=d.products||[],nextVisible=d.stockVisible??null;
+  if(JSON.stringify(rows)===JSON.stringify(nextRows)&&stockVisible===nextVisible)return;
+  rows=nextRows;stockVisible=nextVisible;render();
  }catch(e){if(loading===request)notice(e.message);}
  finally{if(loading===request){loading=null;if(!rows.length)render();}}
 }
