@@ -112,6 +112,14 @@ Deno.serve(async request => {
       }
       return data;
     }
+    // Network-wide report is deliberately independent of the selected cafe.
+    // The actor comes from the verified staff session, never from request JSON.
+    if (body.action==="network_readiness") {
+      const {data,error}=await db.rpc("erp_network_readiness",{p_actor:actor});
+      if (error?.code==="42501") throw new InputError("Недостаточно прав",403);
+      if (error) { console.error("Network readiness RPC",error.code); throw new InputError("Операция временно недоступна",503); }
+      return json({ok:true,data});
+    }
     if (body.action==="post") {
       if (!uuid.test(body.key || "") || body.confirmed!==true || !body.payload) throw new InputError("Подтвердите проведение документа");
       return json({ok:true,data:await rpc("post",{p_key:body.key,p_payload:body.payload})});
