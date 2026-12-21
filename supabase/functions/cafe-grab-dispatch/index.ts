@@ -121,10 +121,12 @@ function driverPhone(providerId:string){
       const phone=grabDriverPhone(response?.driver?.phone)||grabDriverPhone(response?.phone);
       if(phone)return phone;
     }catch(error){
-      if(!(error instanceof AllingoError)||error.status!==404)throw error;
+      // Some carrier accounts do not expose the separate driver endpoint.
+      // The already authorized order endpoint is an independent source.
+      if(!(error instanceof AllingoError)||error.status===401)throw error;
     }
     const order=await allingo(orderPath);
-    return grabDriverPhone(order?.delivery?.driver?.phone);
+    return grabDriverPhone(order?.delivery?.driver?.phone)||grabDriverPhone(order?.driver?.phone);
   })().catch(error=>{
     if(driverRequests.get(providerId)?.result===result)driverRequests.delete(providerId);
     if(error instanceof AllingoError&&error.status===404)return null;
