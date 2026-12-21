@@ -34,6 +34,10 @@ try{
     assert.equal(options.headers["x-umma-staff"],"web:qa");
     const request=JSON.parse(options.body);
     requests.push(request);
+    if(request.action==="location_controls")return Response.json({ok:true,data:{from_date:"2026-11-23",through_date:"2026-12-22",locations:[
+      {name:"Current cafe",active:true,current_operating_model:"owned",metrics:{completed_orders:3,completed_order_total_vnd:300000,confirmed_receipts_vnd:300000,recorded_refunds_vnd:0,recorded_expenses_vnd:10000,positive_stock_items:2,missing_cost_items:1,stock_anomalies:0,known_stock_value_vnd:50000}},
+      {name:"Demo Paramount",code:"VN-DEMO-002",active:false,current_operating_model:"unassigned",metrics:null}
+    ]}});
     if(request.action==="supply_drafts"){
       if(request.operation==="list")return Response.json({ok:true,data:{
         outlets:[{code:"VN-DEMO-002",display_name:"Demo Outlet",country:"Vietnam",city:"Demo",status:"planned",location_id:null}],
@@ -84,6 +88,15 @@ try{
   assert.match(root.textContent,/550[\s\u00a0]000/);
   assert.equal(requests.filter(r=>r.action==="opening_draft").length,0);
   assert.equal(requests.some(r=>r.action==="supply_drafts"),false);
+  assert.equal(requests.some(r=>r.action==="location_controls"),false);
+  button("Показать показатели").click();
+  await tick();
+  assert.equal(requests.find(r=>r.action==="location_controls").days,30);
+  const control=button("Показать показатели").closest("section");
+  assert.match(control.textContent,/Current cafe/);
+  assert.match(control.textContent,/Demo Paramount/);
+  assert.match(control.textContent,/Нет данных учёта/);
+  assert.match(control.textContent,/Позиций без себестоимости1/);
   button("Открыть заявки").click();
   await tick();
   const supply=button("Открыть заявки").closest("section");
