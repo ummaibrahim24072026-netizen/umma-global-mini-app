@@ -11,7 +11,8 @@ const counterOpen=$('counterStockOpen'),counterDialog=$('counterStockDialog'),co
 const visibility=$('readyStockVisibility'),visibilityToggle=$('readyStockVisibilityToggle');
 const panelHome=panel.parentNode,panelNext=panel.nextSibling;
 const stockLocation=$('readyStockLocation'),posLocation=$('posLocation'),modeSelect=$('readyStockMode');
-let previousLocation='';
+let previousLocation='',stockLoadFailed=false;
+const stockEditFocused=()=>panel.querySelector('[data-quick-qty]:focus,[data-stock-qty]:focus,[data-plan-qty]:focus,[data-plan-at]:focus');
 const owner=()=>me?.user.role==='super_admin';
 const counterAccess=location=>owner()||(me?.assignments||[]).some(a=>
  a.location_id===location&&a.can_accept_payments&&['cashier','manager','kitchen'].includes(a.staff_role));
@@ -39,7 +40,7 @@ visibilityToggle.onclick=async()=>{
 function selectLocation(location){
  stockLocation.value=location;
  loading=null;
- rows=[];stockVisible=null;drafts.clear();planDrafts.clear();quickDrafts.clear();pending=null;
+ rows=[];stockVisible=null;stockLoadFailed=false;drafts.clear();planDrafts.clear();quickDrafts.clear();pending=null;
  if(location){
   try{pending=JSON.parse(localStorage.getItem(key())||'null');}catch{}
  }
@@ -159,13 +160,38 @@ $('readyStockProducts').innerHTML=rows.filter(p=>p.name.toLocaleLowerCase().incl
  if(view==='ready'){
   const label=piecesPerPortion?(mode==='set'?'Готово всего, шт.':'Добавить, шт.'):(mode==='set'?'Готово всего':'Новых порций');
   const decimal=mode==='set'&&!piecesPerPortion;
-  return '<article class="ready-stock-row">'+summary+'<label>'+label+'<input type="number" min="'+(mode==='set'?displayQty(p.reserved):1)+'" max="99999" step="'+(decimal?'0.001':'1')+'" inputmode="'+(decimal?'decimal':'numeric')+'" data-stock-qty="'+esc(p.id)+'" aria-label="Количество: '+esc(name)+unit+'" placeholder="'+(mode==='set'?displayQty(p.quantity??0):0)+'" value="'+esc(drafts.get(p.id)??'')+'"></label>'+(counter?'':'<div class="ready-stock-actions"><button type="button" data-plan-open="'+esc(p.id)+'">Запланировать</button><button type="button" data-stock-state="'+(p.state==='paused'?'resume':'paused')+'" data-stock-id="'+esc(p.id)+'">'+(p.state==='paused'?'Возобновить':'Пауза')+'</button></div>')+'</article>';
+  const field='<label>'+label+'<input type="number" min="'+(mode==='set'?displayQty(p.reserved):1)+'" max="99999" step="'+(decimal?'0.001':'1')+'" inputmode="'+(decimal?'decimal':'numeric')+'" data-stock-qty="'+esc(p.id)+'" aria-label="Количество: '+esc(name)+unit+'" placeholder="'+(mode==='set'?displayQty(p.quantity??0):0)+'" value="'+esc(drafts.get(p.id)??'')+'"></label>';
+  if(counter)return '<article class="ready-stock-row counter-legacy-stock" data-legacy-row="'+esc(p.id)+'">'+summary+'<div class="counter-legacy-entry">'+field+'<button type="button" class="quick-menu-save" data-legacy-add="'+esc(p.id)+'">Добавить</button></div></article>';
+  return '<article class="ready-stock-row">'+summary+field+'<div class="ready-stock-actions"><button type="button" data-plan-open="'+esc(p.id)+'">Запланировать</button><button type="button" data-stock-state="'+(p.state==='paused'?'resume':'paused')+'" data-stock-id="'+esc(p.id)+'">'+(p.state==='paused'?'Возобновить':'Пауза')+'</button></div></article>';
  }
  const draft=planDrafts.get(p.id),qty=draft?.quantity??(p.plannedQuantity||''),at=draft?.readyAt??localTime(p.plannedReadyAt);
  return '<article class="ready-stock-row ready-plan-row" data-plan-row="'+esc(p.id)+'">'+summary+'<div class="ready-plan-fields"><label>Количество партии<input type="number" min="1" max="99999" step="1" inputmode="numeric" data-plan-qty="'+esc(p.id)+'" aria-label="Количество партии: '+esc(p.name)+'" value="'+esc(qty)+'" placeholder="10"></label><label>Будет готово — время Нячанга<input type="datetime-local" step="60" data-plan-at="'+esc(p.id)+'" aria-label="Время готовности: '+esc(p.name)+'" value="'+esc(at)+'"></label></div><div class="ready-stock-actions">'+(p.plannedQuantity?'<button class="ready-plan-finish" type="button" data-plan-action="finish" data-stock-id="'+esc(p.id)+'">Партия готова · принять</button><button type="button" data-plan-action="cancel" data-stock-id="'+esc(p.id)+'">Отменить план</button>':'<small>Остатки обновятся к указанному времени.</small>')+'</div></article>';
-}).join('');if(!$('readyStockProducts').children.length)$('readyStockProducts').innerHTML='<p class="stock-empty">'+(search?'По запросу ничего не найдено.':loading?'Загружаем меню…':'Нет позиций для отображения.')+'</p>';const otherRows=!!$('readyStockProducts').querySelector('[data-stock-qty]');$('readyStockModeLabel').hidden=counter||view==='plan'||!otherRows;panel.querySelector('.ready-stock-submit').hidden=view==='ready'&&!otherRows&&!pending;if(view==='ready')$('readyStockViewHint').textContent='+ / − меняют остаток сразу. Введённое вручную число нужно сохранить.';controls();document.dispatchEvent(new Event('umma:stock-rendered'));}
-function controls(){panel.querySelectorAll('input,select,button').forEach(n=>n.disabled=busy||!!pending&&n.id!=='readyStockSave');counterClose.disabled=busy;$('readyStockSave').disabled=busy||!pending&&!rows.length;$('readyStockSave').textContent=pending?'Повторить сохранение':view==='plan'?'Сохранить план':$('readyStockMode').value==='set'?'Сохранить ревизию':'Добавить готовую партию';}
-async function load(){
+}).join('');if(!$('readyStockProducts').children.length)$('readyStockProducts').innerHTML='<p class="stock-empty">'+(search?'По запросу ничего не найдено.':loading?'Загружаем меню…':'Нет позиций для отображения.')+'</p>';const otherRows=!!$('readyStockProducts').querySelector('[data-stock-qty]');$('readyStockModeLabel').hidden=counter||view==='plan'||!otherRows;if(view==='ready')$('readyStockViewHint').textContent='+ / − сохраняют остаток сразу. При ручном вводе нажмите «Сохранить».';controls();document.dispatchEvent(new Event('umma:stock-rendered'));}
+function controls(){
+ const counter=counterDialog.open,locked=busy||!!pending;
+ panel.querySelectorAll('input,select,button').forEach(n=>n.disabled=busy||!!pending&&n.id!=='readyStockSave');
+ counterClose.disabled=busy;
+ const footer=panel.querySelector('.ready-stock-submit'),submit=$('readyStockSave'),refresh=$('readyStockRefresh');
+ footer.hidden=!pending&&(counter||(view==='ready'&&!panel.querySelector('[data-stock-qty]')));
+ submit.disabled=busy||!pending&&!rows.length;
+ submit.textContent=pending?'Повторить сохранение':view==='plan'?'Сохранить план':modeSelect.value==='set'?'Сохранить ревизию':'Добавить готовую партию';
+ refresh.hidden=counter&&(!stockLoadFailed||!!pending);refresh.textContent=counter?'Повторить загрузку':'Обновить наличие';
+ for(const row of panel.querySelectorAll('[data-quick-row]')){
+  const p=rows.find(x=>x.id===row.dataset.quickRow),draft=quickDrafts.get(row.dataset.quickRow),dirty=!!draft;
+  const saveButton=row.querySelector('[data-quick-set]');
+  saveButton.disabled=locked||!dirty;
+  for(const step of row.querySelectorAll('[data-quick-step]')){
+   const quantity=Number(p?.quantity||0)*(p?.piecesPerPortion||1),reserved=Number(p?.reserved||0)*(p?.piecesPerPortion||1);
+   step.disabled=locked||dirty||(Number(step.dataset.quickStep)<0&&quantity-1<reserved-0.000001)||(Number(step.dataset.quickStep)>0&&quantity+1>99999);
+  }
+  row.querySelector('[data-quick-toggle]').disabled=locked||dirty;
+ }
+ for(const row of panel.querySelectorAll('[data-legacy-row]')){
+  const input=row.querySelector('[data-stock-qty]'),value=Number(input.value);
+  row.querySelector('[data-legacy-add]').disabled=locked||!input.value.trim()||!Number.isInteger(value)||value<1||value>99999;
+ }
+}
+async function load(force=false){
  if(!me||busy)return;
  const location=$('readyStockLocation').value;
  if(!location||loading?.location===location)return;
@@ -173,12 +199,13 @@ async function load(){
  try{
   const d=await api('stockList');
   if(loading!==request||location!==stockLocation.value||busy)return;
-  if(rows.length&&panel.querySelector('input:focus'))return;
+  if(!force&&rows.length&&stockEditFocused())return;
+  const hadLoadError=stockLoadFailed;stockLoadFailed=false;if(hadLoadError)notice('');
   const nextRows=d.products||[],nextVisible=d.stockVisible??null;
-  if(JSON.stringify(rows)===JSON.stringify(nextRows)&&stockVisible===nextVisible)return;
+  if(!force&&JSON.stringify(rows)===JSON.stringify(nextRows)&&stockVisible===nextVisible){controls();return;}
   rows=nextRows;stockVisible=nextVisible;render();
- }catch(e){if(loading===request)notice(e.message);}
- finally{if(loading===request){loading=null;if(!rows.length)render();}}
+ }catch(e){if(loading===request){stockLoadFailed=true;notice('Не удалось обновить наличие. '+e.message);}}
+ finally{if(loading===request){loading=null;if(!rows.length)render();else controls();}}
 }
 async function save(mode,items,endpoint='stockAdjust'){if(busy)return;busy=true;loading=null;let reloadConflict=false,retry=!!pending;try{if(!pending){if(!items.length)throw Error(view==='plan'?'Укажите количество и время хотя бы у одного блюда.':'Укажите количество хотя бы у одного блюда.');pending={requestKey:crypto.randomUUID(),mode,items,endpoint};try{localStorage.setItem(key(),JSON.stringify(pending));}catch{pending=null;throw Error('Не удалось сохранить запрос на устройстве. Ничего не изменено.');}}
 controls();notice('Сохраняем…');const {endpoint:action='stockAdjust',...payload}=pending;const d=await api(action,payload);localStorage.removeItem(key());pending=null;rows=d.products||[];drafts.clear();planDrafts.clear();render();notice(stockVisible===false?'Количество сохранено. Показ наличия в меню выключен.':action==='stockPlan'?(mode==='finish'?'Партия принята. Готовые порции доступны клиентам.':mode==='cancel'?'План отменён. Готовые остатки сохранены.':'План сохранён. Клиенты могут оформить предзаказ на указанное время.'):'Наличие сохранено. Меню клиента и касса обновятся автоматически.');document.dispatchEvent(new CustomEvent('umma:stock-changed'));}
@@ -191,7 +218,7 @@ async function quickSave(p,details,base=p){
   const data=await response.json();
   if(!response.ok||!data.ok)throw Error(data.code==='ASSORTMENT_CONFLICT'?'Остаток или настройки изменились. Проверьте актуальное значение.':data.code==='ASSORTMENT_ACCESS'?'Нет прав на изменение этой позиции.':'Не удалось сохранить. Обновите данные и проверьте остаток.');
   rows=data.products||[];quickDrafts.delete(p.id);render();notice('Сохранено. Меню и касса обновляются.');document.dispatchEvent(new Event('umma:stock-changed'));
- }catch(error){quickDrafts.delete(p.id);notice(error.message);void 0;}
+ }catch(error){quickDrafts.delete(p.id);render();notice(error.message);}
  finally{busy=false;controls();void load();}
 }
 function quickQuantity(p,value,base=p){
@@ -200,19 +227,20 @@ function quickQuantity(p,value,base=p){
  void quickSave(p,{quantity},base);
 }
 function collectPlan(id){const p=rows.find(p=>p.id===id),element=panel.querySelector('[data-plan-row="'+id+'"]'),previous=planDrafts.get(id);const quantity=element?element.querySelector('[data-plan-qty]').value:previous?.quantity,readyAt=element?element.querySelector('[data-plan-at]').value:previous?.readyAt;return {productId:id,quantity:Number(quantity),readyAt:readyAt?readyAt+':00+07:00':'',revision:previous?previous.revision:p.planRevision||null};}
-$('readyStockForm').onsubmit=e=>{e.preventDefault();const quickInput=document.activeElement;if(quickInput?.dataset.quickQty){const p=rows.find(row=>row.id===quickInput.dataset.quickQty);if(p)quickQuantity(p,quickInput.value,quickDrafts.get(p.id)?.base||p);return;}if(pending){void save(pending.mode,pending.items,pending.endpoint);return;}if(view==='plan'){const items=[];for(const p of rows){const el=panel.querySelector('[data-plan-row="'+p.id+'"]');if(!el&&!planDrafts.has(p.id))continue;const qty=el?el.querySelector('[data-plan-qty]').value:planDrafts.get(p.id).quantity,at=el?el.querySelector('[data-plan-at]').value:planDrafts.get(p.id).readyAt;if(!qty&&!at)continue;if(!planDrafts.has(p.id)&&Number(qty)===(p.plannedQuantity||0)&&at===localTime(p.plannedReadyAt))continue;if(!qty||!at){notice('Укажите количество и дату/время у выбранного блюда.');return;}items.push(collectPlan(p.id));}void save('plan',items,'stockPlan');return;}
+function legacyAdd(input){const p=rows.find(x=>x.id===input?.dataset.stockQty),quantity=Number(input?.value);if(!p||p.quickEditable||busy||pending||!input.value.trim()||!Number.isInteger(quantity)||quantity<1||quantity>99999){notice('Введите количество новых порций.');return;}void save('add',[{productId:p.id,quantity,...(p.piecesPerPortion?{quantityUnit:'piece'}:{})}]);}
+$('readyStockForm').onsubmit=e=>{e.preventDefault();if(pending){void save(pending.mode,pending.items,pending.endpoint);return;}const quickInput=document.activeElement;if(quickInput?.dataset.quickQty){const p=rows.find(row=>row.id===quickInput.dataset.quickQty),draft=quickDrafts.get(p?.id);if(p&&draft)quickQuantity(p,quickInput.value,draft.base);return;}if(counterDialog.open){if(quickInput?.dataset.stockQty)legacyAdd(quickInput);return;}if(view==='plan'){const items=[];for(const p of rows){const el=panel.querySelector('[data-plan-row="'+p.id+'"]');if(!el&&!planDrafts.has(p.id))continue;const qty=el?el.querySelector('[data-plan-qty]').value:planDrafts.get(p.id).quantity,at=el?el.querySelector('[data-plan-at]').value:planDrafts.get(p.id).readyAt;if(!qty&&!at)continue;if(!planDrafts.has(p.id)&&Number(qty)===(p.plannedQuantity||0)&&at===localTime(p.plannedReadyAt))continue;if(!qty||!at){notice('Укажите количество и дату/время у выбранного блюда.');return;}items.push(collectPlan(p.id));}void save('plan',items,'stockPlan');return;}
 panel.querySelectorAll('[data-stock-qty]').forEach(n=>drafts.set(n.dataset.stockQty,n.value));const items=[...drafts].filter(([id,value])=>value!=='').map(([productId,value])=>{
  const product=rows.find(row=>row.id===productId);
  return {productId,quantity:Number(value),...(product?.piecesPerPortion?{quantityUnit:'piece'}:{})};
 });void save($('readyStockMode').value,items);};
-$('readyStockProducts').oninput=e=>{const el=e.target;if(el.dataset.stockQty)drafts.set(el.dataset.stockQty,el.value);if(el.dataset.quickQty){const p=rows.find(row=>row.id===el.dataset.quickQty);if(p)quickDrafts.set(p.id,{value:el.value,base:quickDrafts.get(p.id)?.base||{...p}});}const id=el.dataset.planQty||el.dataset.planAt;if(id){const p=rows.find(p=>p.id===id),box=el.closest('[data-plan-row]');planDrafts.set(id,{quantity:box.querySelector('[data-plan-qty]').value,readyAt:box.querySelector('[data-plan-at]').value,revision:planDrafts.has(id)?planDrafts.get(id).revision:p.planRevision||null});}};
-$('readyStockProducts').onclick=e=>{const quick=e.target.closest('[data-quick-toggle],[data-quick-step],[data-quick-set]');if(quick){
- const id=quick.closest('[data-quick-row]')?.dataset.quickRow,p=rows.find(row=>row.id===id);if(!p||busy||pending)return;
+$('readyStockProducts').oninput=e=>{const el=e.target;if(el.dataset.stockQty)drafts.set(el.dataset.stockQty,el.value);if(el.dataset.quickQty){const p=rows.find(row=>row.id===el.dataset.quickQty);if(p){const original=p.piecesPerPortion?Math.floor(Number(p.quantity||0)*p.piecesPerPortion):Number(p.quantity||0);if(el.value.trim()&&Number(el.value)===original)quickDrafts.delete(p.id);else quickDrafts.set(p.id,{value:el.value,base:quickDrafts.get(p.id)?.base||{...p}});}}const id=el.dataset.planQty||el.dataset.planAt;if(id){const p=rows.find(p=>p.id===id),box=el.closest('[data-plan-row]');planDrafts.set(id,{quantity:box.querySelector('[data-plan-qty]').value,readyAt:box.querySelector('[data-plan-at]').value,revision:planDrafts.has(id)?planDrafts.get(id).revision:p.planRevision||null});}controls();};
+$('readyStockProducts').onclick=e=>{const legacy=e.target.closest('[data-legacy-add]');if(legacy){legacyAdd(legacy.closest('[data-legacy-row]').querySelector('[data-stock-qty]'));return;}const quick=e.target.closest('[data-quick-toggle],[data-quick-step],[data-quick-set]');if(quick){
+ const id=quick.closest('[data-quick-row]')?.dataset.quickRow,p=rows.find(row=>row.id===id);if(!p||busy||pending||quick.disabled)return;
  if(quick.hasAttribute('data-quick-toggle')){void quickSave(p,{enabled:!p.saleEnabled});return;}
  if(quick.hasAttribute('data-quick-step')){const current=Number(p.quantity||0)*(p.piecesPerPortion||1),next=Math.round((current+Number(quick.dataset.quickStep))*1000)/1000;quickQuantity(p,next);return;}
  const draft=quickDrafts.get(id);quickQuantity(p,quick.closest('[data-quick-row]').querySelector('[data-quick-qty]').value,draft?.base||p);return;
  }const open=e.target.closest('[data-plan-open]');if(open){view='plan';render();panel.querySelector('[data-plan-qty="'+open.dataset.planOpen+'"]').focus();return;}const b=e.target.closest('[data-plan-action]');if(b){const p=rows.find(p=>p.id===b.dataset.stockId),item=collectPlan(p.id);void save(b.dataset.planAction,[{productId:p.id,revision:item.revision,...(b.dataset.planAction==='finish'?{quantity:item.quantity}:{})}],'stockPlan');return;}const state=e.target.closest('[data-stock-state]');if(state)void save(state.dataset.stockState,[{productId:state.dataset.stockId}]);};
-panel.querySelectorAll('[data-stock-view]').forEach(b=>b.onclick=()=>{view=b.dataset.stockView;render();});$('readyStockSearch').oninput=render;modeSelect.onchange=()=>{drafts.clear();render();};$('readyStockRefresh').onclick=load;
+panel.querySelectorAll('[data-stock-view]').forEach(b=>b.onclick=()=>{view=b.dataset.stockView;render();});$('readyStockSearch').oninput=render;modeSelect.onchange=()=>{drafts.clear();render();};$('readyStockRefresh').onclick=()=>void load(true);
 stockLocation.onchange=()=>{
  if(busy)return;
  try{localStorage.setItem('umma:ready-stock-location:'+window.ummaStaffAuth.actorId(),stockLocation.value);}catch{}
@@ -240,5 +268,5 @@ document.addEventListener('umma:staff-tab',event=>{
  if(!panel.hidden)void load();
 });
 window.addEventListener('online',()=>{if(!panel.hidden&&!pending)void load();});
-setInterval(()=>{if(!panel.hidden&&!document.hidden&&!panel.querySelector('input:focus')&&!pending)void load();},5000);
+setInterval(()=>{if(!panel.hidden&&!document.hidden&&!stockEditFocused()&&!pending)void load();},5000);
 })();
