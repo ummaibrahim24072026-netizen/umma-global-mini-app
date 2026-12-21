@@ -778,6 +778,54 @@
     panel.append(el("h2",copy[0]),el("p",copy[8]),btn(copy[1],()=>run(load)),content);
     return panel;
   }
+  function stocktakeDraftPanel(){
+    const language=(window.ummaI18n?.language || document.documentElement.lang || "ru").split("-")[0];
+    const copy=({
+      ru:["Вечерняя ревизия","Открыть ведомость","Дата ревизии","Фактическое место хранения","Категория","Наименование","Количество","Единица","Партия (если есть)","Примечание","Дата и время пересчёта (Вьетнам)","Сохранить наблюдение","Не проведено. Пустая строка не означает ноль. Считайте физический товар один раз, не дублируйте порции меню.","Сырьё","Полуфабрикаты","Готовая продукция","Товары","Упаковка","Прочее","Записано позиций","Открываем ведомость…","Сохраняем наблюдение…","Уточните количество, место, название и время."],
+      en:["Physical stocktake","Open draft","Count date","Physical storage area","Category","Item name","Quantity","Unit","Batch (optional)","Note","Count time (Vietnam)","Save observation","Unposted. Blank does not mean zero. Count a physical item only once, not every menu portion.","Raw materials","Semi-finished","Finished goods","Retail goods","Packaging","Other","Recorded lines","Opening draft…","Saving observation…","Enter quantity, area, item and count time."],
+      vi:["Kiểm kê thực tế","Mở bản nháp","Ngày kiểm kê","Vị trí lưu kho thực tế","Nhóm","Tên mặt hàng","Số lượng","Đơn vị","Lô (nếu có)","Ghi chú","Thời điểm kiểm kê (Việt Nam)","Lưu số kiểm kê","Chưa ghi sổ. Ô trống không phải số không. Chỉ đếm hàng thực tế một lần, không đếm trùng các khẩu phần.","Nguyên liệu","Bán thành phẩm","Thành phẩm","Hàng hóa","Bao bì","Khác","Dòng đã ghi","Đang mở…","Đang lưu…","Nhập số lượng, vị trí, tên và thời điểm kiểm kê."]
+    })[language] || ["Вечерняя ревизия","Открыть ведомость","Дата ревизии","Фактическое место хранения","Категория","Наименование","Количество","Единица","Партия (если есть)","Примечание","Дата и время пересчёта (Вьетнам)","Сохранить наблюдение","Не проведено. Пустая строка не означает ноль. Считайте физический товар один раз, не дублируйте порции меню.","Сырьё","Полуфабрикаты","Готовая продукция","Товары","Упаковка","Прочее","Записано позиций","Открываем ведомость…","Сохраняем наблюдение…","Уточните количество, место, название и время."];
+    const section=el("section",null,{className:"owner-card"});
+    const date=el("input",null,{type:"date",value:today()});
+    const output=el("div");output.setAttribute("aria-live","polite");
+    let draft=null,pending=null;
+    const categories={raw_material:copy[13],semi_finished:copy[14],finished_good:copy[15],retail_goods:copy[16],packaging:copy[17],other:copy[18]};
+    const area=el("input",null,{type:"text",maxLength:100,required:true});
+    const category=select(categories,"raw_material");
+    const name=el("input",null,{type:"text",maxLength:180,required:true});
+    const qty=number("",0.001);qty.required=true;
+    const unit=select({kg:"kg",g:"g",l:"l",ml:"ml",pcs:"pcs",portion:"portion",pack:"pack"},"kg");
+    const batch=el("input",null,{type:"text",maxLength:120});
+    const note=el("input",null,{type:"text",maxLength:500});
+    const observed=el("input",null,{type:"datetime-local",required:true});
+    const form=el("form");form.hidden=true;
+    const save=el("button",copy[11],{type:"submit",className:"owner-primary"});
+    form.append(field(copy[3],area),field(copy[4],category),field(copy[5],name),field(copy[6],qty),field(copy[7],unit),field(copy[8],batch),field(copy[9],note),field(copy[10],observed),save);
+    function draw(){
+      output.replaceChildren(el("p",copy[19]+": "+draft.lines.length));
+      for(const line of draft.lines)output.append(el("p",[categories[line.category],line.area,line.item_name,String(line.quantity)+" "+line.unit,line.batch_ref].filter(Boolean).join(" · ")));
+      form.hidden=draft.status!=="draft";
+    }
+    date.onchange=()=>{draft=null;pending=null;form.hidden=true;output.replaceChildren();};
+    const open=btn(copy[1],()=>run(async()=>{
+      const {data:loaded}=await request("stocktake_draft",{operation:"prepare",payload:{count_date:date.value}});
+      draft=loaded;pending=null;draw();status("");
+    },copy[20]),true);
+    form.onsubmit=event=>{
+      event.preventDefault();
+      if(!draft)return;
+      if(!area.value.trim()||!name.value.trim()||qty.value===""||!observed.value||!Number.isFinite(Number(qty.value))||Number(qty.value)<0){status(copy[22],true);return;}
+      const values={area:area.value.trim(),category:category.value,item_name:name.value.trim(),quantity:Number(qty.value),unit:unit.value,batch_ref:batch.value.trim(),note:note.value.trim(),observed_at:observed.value+":00+07:00"};
+      const signature=JSON.stringify(values);
+      if(!pending||pending.signature!==signature)pending={signature,line:{id:crypto.randomUUID(),...values}};
+      run(async()=>{
+        const {data:saved}=await request("stocktake_draft",{operation:"save",payload:{draft_id:draft.draft_id,revision:draft.revision,lines:[pending.line]}});
+        draft=saved;pending=null;name.value="";qty.value="";batch.value="";note.value="";draw();status("");
+      },copy[21]);
+    };
+    section.append(el("h2",copy[0]),el("p",copy[12]),field(copy[2],date),open,output,form);
+    return section;
+  }
   function locationControlsPanel(){
     const lang=(window.ummaI18n?.language || document.documentElement.lang || "ru").split("-")[0];
     const copy=({
@@ -859,7 +907,7 @@
     if(activeTab==="ingredients" && embeddedKitchen) return;
     if(activeTab==="ingredients" || activeTab==="finished"){
       stats.append(stockPanel());
-      if(activeTab==="ingredients" && data.role==="owner") stats.append(locationControlsPanel(),networkReadinessPanel(),supplyDraftPanel(),openingReviewPanel());
+      if(activeTab==="ingredients" && data.role==="owner") stats.append(stocktakeDraftPanel(),locationControlsPanel(),networkReadinessPanel(),supplyDraftPanel(),openingReviewPanel());
     }
     else if(activeTab==="purchases") stats.append(purchasesPanel());
     else if(activeTab==="recipes") stats.append(recipePanel());
