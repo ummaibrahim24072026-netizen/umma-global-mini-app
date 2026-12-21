@@ -120,6 +120,14 @@ Deno.serve(async request => {
       if (error) { console.error("Network readiness RPC",error.code); throw new InputError("Операция временно недоступна",503); }
       return json({ok:true,data});
     }
+    if (body.action==="supply_drafts") {
+      if (!["list","create","cancel"].includes(body.operation)) throw new InputError("Неизвестная операция");
+      const {data,error}=await db.rpc("erp_supply_drafts_owner",{p_actor:actor,p_action:body.operation,p_payload:body.payload ?? {}});
+      if (error?.code==="42501") throw new InputError("Недостаточно прав",403);
+      if (error?.code?.startsWith("22") || error?.code?.startsWith("23")) throw new InputError("Проверьте точку, позиции и количество",409);
+      if (error) { console.error("Supply draft RPC",error.code); throw new InputError("Операция временно недоступна",503); }
+      return json({ok:true,data});
+    }
     if (body.action==="post") {
       if (!uuid.test(body.key || "") || body.confirmed!==true || !body.payload) throw new InputError("Подтвердите проведение документа");
       return json({ok:true,data:await rpc("post",{p_key:body.key,p_payload:body.payload})});
