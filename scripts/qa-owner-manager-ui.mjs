@@ -34,6 +34,10 @@ try{
     assert.equal(options.headers["x-umma-staff"],"web:qa");
     const request=JSON.parse(options.body);
     requests.push(request);
+    if(request.action==="stocktake_draft"){
+      if(request.operation==="prepare")return Response.json({ok:true,data:{draft_id:"qa-stocktake",revision:0,status:"draft",lines:[]}});
+      if(request.operation==="save")return Response.json({ok:true,data:{draft_id:"qa-stocktake",revision:1,status:"draft",lines:request.payload.lines}});
+    }
     if(request.action==="location_controls")return Response.json({ok:true,data:{from_date:"2026-11-23",through_date:"2026-12-22",locations:[
       {name:"Current cafe",active:true,current_operating_model:"owned",metrics:{completed_orders:3,completed_order_total_vnd:300000,confirmed_receipts_vnd:300000,recorded_refunds_vnd:0,recorded_expenses_vnd:10000,positive_stock_items:2,missing_cost_items:1,stock_anomalies:0,known_stock_value_vnd:50000}},
       {name:"Demo Paramount",code:"VN-DEMO-002",active:false,current_operating_model:"unassigned",metrics:null}
@@ -88,6 +92,24 @@ try{
   assert.match(root.textContent,/550[\s\u00a0]000/);
   assert.equal(requests.filter(r=>r.action==="opening_draft").length,0);
   assert.equal(requests.some(r=>r.action==="supply_drafts"),false);
+  assert.equal(requests.some(r=>r.action==="stocktake_draft"),false);
+  button("Открыть ведомость").click();
+  await tick();
+  const stocktake=button("Открыть ведомость").closest("section"), countForm=stocktake.querySelector("form");
+  const [areaInput,nameInput,batchInput,noteInput]=countForm.querySelectorAll('input[type="text"]');
+  areaInput.value="Кухня";nameInput.value="Рис";
+  countForm.querySelector('input[type="datetime-local"]').value="2026-12-21T20:00";
+  countForm.dispatchEvent(new w.Event("submit",{bubbles:true,cancelable:true}));
+  await tick();
+  assert.equal(requests.some(r=>r.action==="stocktake_draft"&&r.operation==="save"),false);
+  countForm.querySelector('input[type="number"]').value="0";
+  countForm.dispatchEvent(new w.Event("submit",{bubbles:true,cancelable:true}));
+  await tick();
+  const countRequest=requests.find(r=>r.action==="stocktake_draft"&&r.operation==="save");
+  assert.equal(countRequest.payload.lines[0].quantity,0);
+  assert.equal(countRequest.payload.lines[0].observed_at,"2026-12-21T20:00:00+07:00");
+  assert.match(stocktake.textContent,/Рис · 0 kg/);
+  assert.equal(requests.some(r=>r.action==="post"),false);
   assert.equal(requests.some(r=>r.action==="location_controls"),false);
   button("Показать показатели").click();
   await tick();
