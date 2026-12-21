@@ -1,20 +1,78 @@
 <!doctype html><html lang="ru" class="web-work-root"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#00B8C8"><title>UMMA · Работа кафе</title><link rel="manifest" href="umma-staff.webmanifest"><link rel="stylesheet" href="css/brand.css?v=palette-2"><link rel="stylesheet" href="css/app.css?v=38"><link rel="stylesheet" href="css/cafe-comfort.css?v=palette-1"><link rel="stylesheet" href="css/cafe-payment.css?v=palette-1"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous"><link rel="stylesheet" href="css/web-operations.css?v=counter-ready-stock-1"><link rel="stylesheet" href="css/workspace-layout.css?v=counter-parity-1"><script defer src="js/core/screen-awake.js?v=1"></script><link rel="stylesheet" href="css/interface-polish.css?v=palette-1"><link rel="stylesheet" href="css/cafe-connect.css?v=photo-visible-4"><link rel="stylesheet" href="css/connect-video-circles.css?v=chat-photo-5"><script defer src="js/core/pwa-registration.js?v=1"></script><link rel="stylesheet" href="css/connect-calls.css?v=call-stability-1"><link rel="stylesheet" href="css/staff-operations.css?v=palette-1"><link rel="stylesheet" href="css/staff-messages-client-theme.css?v=palette-1"><link rel="stylesheet" href="css/staff-chat-fullscreen.css?v=palette-1"><link rel="stylesheet" href="css/delivery-chat.css?v=courier-web-alerts-1"><link rel="stylesheet" href="css/staff-quick-counter.css?v=counter-edit-1"><link rel="stylesheet" href="css/cafe-extras.css?v=dish-actions-1"><link rel="stylesheet" href="css/courier-workspace.css?v=2"><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/cafe-owner-manager.css?v=purchases-1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"><link rel="stylesheet" href="css/counter-issues.css?v=aligned-rows-1"><link rel="stylesheet" href="css/cafe-sales-overview.css?v=app-audience-1"><style>
-.ready-stock-panel .quick-menu-row{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:14px;border:1px solid var(--umma-brand-line,#c5dcde);border-radius:14px;background:var(--umma-surface,#fff);min-width:0}
-.quick-menu-head,.quick-menu-count{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
-.quick-menu-head>div,.quick-menu-count>div{min-width:0;flex:1}
-.quick-menu-status{display:block;margin-top:4px;color:#536b70}
-.ready-stock-panel .quick-menu-switch{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid #bccdd0;border-radius:24px;padding:6px 10px;background:#f0f3f3;color:#42585b;min-height:44px;flex:none;white-space:nowrap}
-.ready-stock-panel .quick-menu-switch[aria-checked="true"]{background:#006c73;border-color:#006c73;color:white}
-.quick-menu-switch span{display:block;width:33px;height:20px;border-radius:12px;background:#a9babc;position:relative}
-.quick-menu-switch span:after{content:"";position:absolute;width:16px;height:16px;left:2px;top:2px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0002}
-.quick-menu-switch[aria-checked="true"] span{background:#62cbd4}
-.quick-menu-switch[aria-checked="true"] span:after{left:15px}
-.quick-menu-stepper{display:flex;align-items:center;gap:4px;margin-top:4px}
-.ready-stock-panel .quick-menu-stepper button{min-width:44px;width:44px;height:44px;font-size:22px;border-radius:10px;border:1px solid #c5dcde;background:#eaf8f9;color:#006c73;padding:0}
-.ready-stock-panel .quick-menu-stepper input{width:100%;min-width:0;max-width:100px;text-align:center;height:44px;border-radius:10px;padding:4px;box-sizing:border-box;font-weight:700}
-.ready-stock-panel .quick-menu-save{min-height:44px;padding:8px 12px;background:#006c73;color:#fff;border:0;border-radius:10px;flex:none;align-self:flex-end}
-.ready-stock-panel .quick-menu-plan{justify-self:start;font-size:.85rem;min-height:36px;background:transparent;border:1px solid #c5dcde;padding:4px 9px;border-radius:8px;color:#006c73}
-@media(max-width:350px){.quick-menu-count{flex-wrap:wrap}.ready-stock-panel .quick-menu-save{flex:1}}
+/* Shared menu management: owner workspace and counter modal. */
+#readyStockPanel{color:#163b40}
+#readyStockPanel [hidden]{display:none!important}
+#readyStockPanel .stock-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;min-width:0}
+#readyStockPanel .stock-heading h1{font-size:clamp(22px,3vw,28px);line-height:1.15;margin:0;letter-spacing:-.025em}
+#readyStockPanel #readyStockSummary{font-size:13px;color:#536d71;margin:5px 0 0;line-height:1.4}
+#readyStockPanel .stock-options{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0 0}
+#readyStockPanel .stock-options:not(:has(> :not([hidden]))){display:none}
+#readyStockPanel .stock-options button,#readyStockPanel #readyStockRefresh,#readyStockPanel #counterStockClose{min-height:44px;padding:8px 14px;border:1px solid #c9e0e1;background:white;color:#006c73;border-radius:10px;font-size:13px;font-weight:750;white-space:nowrap}
+#readyStockPanel #counterStockClose{flex:none}
+#readyStockVisibility{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#readyStockVisibilityStatus{margin:0;font-size:13px;color:#536d71}
+#readyStockPanel .ready-stock-views{margin:12px 0 0;gap:8px}
+#readyStockPanel .ready-stock-views button{min-height:44px}
+#readyStockPanel #readyStockViewHint{padding:0;background:none;border-radius:0;font-size:13px;color:#526a6f;margin:8px 0;line-height:1.4}
+#readyStockPanel #readyStockNotice{font-size:13px;font-weight:650;color:#075d65;background:#e8f7f7;border-radius:9px;padding:8px 12px;margin:4px 0;overflow-wrap:anywhere}
+#readyStockPanel #readyStockNotice:empty{display:none}
+#readyStockPanel #readyStockForm{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0;margin:0}
+#readyStockPanel .ready-stock-toolbar{display:flex;align-items:end;gap:10px;margin:0}
+#readyStockPanel .ready-stock-toolbar label{font-size:13px;flex:1;gap:4px;min-width:0}
+#readyStockPanel .ready-stock-toolbar label[hidden]{display:none}
+#readyStockPanel .ready-stock-toolbar input,#readyStockPanel .ready-stock-toolbar select{width:100%;min-height:46px;border:1px solid #c9dddf;background:#fff;border-radius:10px;padding:10px 12px;box-sizing:border-box}
+#readyStockProducts{display:grid;gap:8px;min-height:0;min-width:0;align-content:start}
+#readyStockPanel .ready-stock-row{margin:0;min-width:0;padding:12px;border:1px solid #d7e5e6;border-radius:12px;background:white}
+#readyStockPanel .quick-menu-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(290px, .85fr);gap:5px 16px;align-items:center}
+#readyStockPanel .quick-menu-head,#readyStockPanel .quick-menu-count{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+#readyStockPanel .quick-menu-head>div,#readyStockPanel .quick-menu-count>div{min-width:0;flex:1}
+#readyStockPanel .quick-menu-head strong{font-size:15px;line-height:1.3;overflow-wrap:anywhere}
+#readyStockPanel .quick-menu-status{display:block;margin-top:3px;font-size:12px;color:#60777a}
+#readyStockPanel .quick-menu-row[data-sale-status="available"] .quick-menu-status{color:#00796b}
+#readyStockPanel .quick-menu-row[data-sale-status="empty"] .quick-menu-status{color:#93631e}
+#readyStockPanel .quick-menu-switch{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid #d3dfe0;border-radius:24px;padding:6px 10px;background:#f0f3f3;color:#53666a;min-height:44px;flex:none;white-space:nowrap;font-size:13px}
+#readyStockPanel .quick-menu-switch[aria-checked="true"]{background:#e3f8f8;border-color:#a8dedf;color:#00686e}
+#readyStockPanel .quick-menu-switch span{display:block;width:34px;height:20px;border-radius:20px;background:#a4b4b7;position:relative}
+#readyStockPanel .quick-menu-switch span:after{content:"";position:absolute;width:16px;height:16px;left:2px;top:2px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0002}
+#readyStockPanel .quick-menu-switch[aria-checked="true"] span{background:#00a7b5}
+#readyStockPanel .quick-menu-switch[aria-checked="true"] span:after{left:16px}
+#readyStockPanel .quick-menu-count{align-items:flex-end;gap:8px}
+#readyStockPanel .quick-menu-count small{display:block;font-size:12px;line-height:1.3;margin-bottom:4px}
+#readyStockPanel .quick-menu-stepper{display:grid;grid-template-columns:44px minmax(48px,1fr) 44px;align-items:center;gap:3px;max-width:220px}
+#readyStockPanel .quick-menu-stepper button{min-width:44px;width:44px;height:44px;min-height:44px;font-size:22px;line-height:1;border-radius:9px;border:1px solid #c9e4e5;background:#ebf8f8;color:#006c73;padding:0}
+#readyStockPanel .quick-menu-stepper input{width:100%;min-width:0;max-width:none;text-align:center;height:44px;min-height:44px;border:1px solid #cadcde;border-radius:9px;padding:4px;box-sizing:border-box;font-size:17px;font-weight:750;font-variant-numeric:tabular-nums;appearance:textfield}
+#readyStockPanel .quick-menu-stepper input::-webkit-inner-spin-button,#readyStockPanel .quick-menu-stepper input::-webkit-outer-spin-button{appearance:none;margin:0}
+#readyStockPanel .quick-menu-save{min-height:44px;padding:8px 12px;background:#007f89;color:#fff;border:0;border-radius:9px;flex:none;white-space:nowrap;font-size:13px}
+#readyStockPanel .quick-menu-meta{font-size:12px;color:#60777a;line-height:1.4}
+#readyStockPanel .quick-menu-meta b{color:#006c73;font-variant-numeric:tabular-nums}
+#readyStockPanel .quick-menu-plan{justify-self:end;font-size:12px;min-height:36px;background:transparent;border:1px solid #d3e4e5;padding:5px 10px;border-radius:8px;color:#006c73}
+#readyStockPanel .stock-empty{padding:28px 16px;text-align:center;color:#60777a;background:white;border:1px dashed #c9dddf;border-radius:12px;margin:0}
+#readyStockPanel .ready-stock-submit{position:static;background:none;padding:0}
+#readyStockPanel .ready-stock-submit #readyStockSave{min-height:44px;margin:0;border-radius:10px}
+#readyStockPanel #readyStockRefresh{align-self:flex-start;margin:8px 0 0}
+#readyStockPanel button:focus-visible,#readyStockPanel input:focus-visible,#readyStockPanel select:focus-visible{outline:2px solid #007f89;outline-offset:2px}
+#readyStockPanel button:disabled{opacity:.55}
+#counterStockDialog{width:min(96vw,1000px);max-width:none;max-height:calc(100dvh - 24px);padding:0;overflow:hidden;border-radius:18px;background:#f6fafb;box-shadow:0 20px 70px #123e403b}
+#counterStockDialog #readyStockPanel{display:flex;flex-direction:column;width:100%;box-sizing:border-box;max-height:calc(100dvh - 26px);gap:8px;margin:0;padding:16px;overflow:auto}
+#counterStockDialog #readyStockPanel[hidden]{display:none}
+#counterStockDialog #readyStockPanel .stock-options{margin:0}
+#counterStockDialog #readyStockPanel #readyStockViewHint{margin:0}
+#counterStockDialog #readyStockPanel #readyStockForm{flex:1 1 auto;min-height:150px}
+#counterStockDialog #readyStockProducts{overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:2px 3px 2px 2px;flex:1 1 auto}
+#counterStockDialog #readyStockPanel #readyStockRefresh{margin:0;align-self:flex-end}
+@media(max-width:760px){
+ #readyStockPanel .quick-menu-row{grid-template-columns:minmax(0,1fr);gap:8px;padding:12px}
+ #readyStockPanel .quick-menu-count{justify-content:space-between}
+ #readyStockPanel .quick-menu-plan{justify-self:start}
+ #readyStockPanel .ready-stock-toolbar{flex-wrap:wrap}
+ #readyStockPanel .ready-stock-toolbar label{flex-basis:100%}
+ #counterStockDialog{width:calc(100vw - 12px);max-height:calc(100dvh - 12px);border-radius:14px}
+ #counterStockDialog #readyStockPanel{max-height:calc(100dvh - 14px);padding:10px;gap:6px}
+ #readyStockPanel .stock-heading{gap:8px}
+ #readyStockPanel .stock-heading h1{font-size:21px}
+ #readyStockPanel #counterStockClose{padding:8px 11px;white-space:normal}
+}
+@media(max-height:450px){#counterStockDialog #readyStockPanel{padding:8px;gap:5px}#counterStockDialog #readyStockPanel #readyStockForm{min-height:120px}}
 </style></head><body class="web-work-app">
 <header id="webMainHeader" class="web-header"><a href="staff.html" class="web-brand"><img src="logo/assets/umma-icon-192.png" alt=""><span>UMMA <small>Работа кафе</small></span></a><div class="work-identity"><span id="webIdentity"></span><small id="webRole"></small></div><details class="web-account-menu"><summary>Аккаунт</summary><div><a id="webOwnerManagerLink" href="staff.html?work=owner-manager" hidden>AI Управляющий</a><a href="menu/" target="_blank" rel="noopener">Открыть меню клиента</a><button id="webInstall" type="button">Добавить на главный экран</button><button id="webCallAlerts" type="button" hidden>Включить уведомления о звонках</button><small id="webCallAlertStatus" role="status"></small><button id="webAddDevice" type="button" hidden>Добавить устройство</button><button id="webLogout" type="button" hidden>Выйти из аккаунта</button></div></details></header>
 <main id="webLogin" class="web-login"><p class="eyebrow">UMMA FAMILY</p><h1 id="loginTitle">Вход для сотрудников</h1><p id="loginHint">Касса, кухня и доставка в одном приложении.</p><form id="webLoginForm"><label>Логин или email<input id="webLoginName" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="ibrahim или name@gmail.com" required></label><label>Пароль<input id="webPassword" type="password" autocomplete="current-password" minlength="10" maxlength="128" required></label><button class="primary" id="webLoginSubmit">Войти</button><p id="webLoginError" role="alert" aria-live="assertive"></p><p>Можно указать email или короткий логин. Пароль — от 10 символов.</p><a id="webExistingLogin" href="staff.html" hidden>Уже создали доступ? Войти</a></form>
@@ -318,12 +376,11 @@
 </section>
 <nav id="webCashViews" class="web-panel work-section-switch" aria-label="Разделы кассы" hidden><button type="button" data-cash-view="pos" aria-pressed="true">Новая продажа</button><button type="button" data-cash-view="cashOrders" aria-pressed="false">Ждут оплаты</button><button type="button" id="webCashShift">Смена и выручка</button></nav>
 <section id="webMessages" class="web-panel" aria-label="Сообщения клиентов" hidden></section>
-<link rel="stylesheet" href="css/cafe-assortment.css?v=2"><section id="readyStockPanel" class="web-panel ready-stock-panel" aria-labelledby="readyStockTitle" hidden><h1 id="readyStockTitle">Управление меню</h1><p id="readyStockSummary"></p><div id="readyStockVisibility" hidden>
+<link rel="stylesheet" href="css/cafe-assortment.css?v=2"><section id="readyStockPanel" class="web-panel ready-stock-panel" aria-labelledby="readyStockTitle" hidden><header class="stock-heading"><div><h1 id="readyStockTitle">Управление меню</h1><p id="readyStockSummary"></p></div><button id="counterStockClose" type="button" hidden>← К продаже</button></header><div class="stock-options"><div id="readyStockVisibility" hidden>
   <p id="readyStockVisibilityStatus"></p>
   <button id="readyStockVisibilityToggle" type="button" hidden>Включить наличие в меню</button>
-</div><button id="manageCafeAssortment" type="button" hidden></button><button id="menuPricesOpen" type="button" hidden>Цены меню</button><label>Кафе<select id="readyStockLocation"></select></label><div class="ready-stock-views" role="group" aria-label="Режим учёта блюд"><button type="button" data-stock-view="ready" aria-pressed="true">В наличии</button><button type="button" data-stock-view="plan" aria-pressed="false">План партий</button></div><p id="readyStockViewHint"></p><p id="readyStockNotice" role="status" aria-live="polite"></p><form id="readyStockForm"><div class="ready-stock-toolbar"><label id="readyStockModeLabel">Действие<select id="readyStockMode"><option value="set">Ревизия остатков</option><option value="add">Добавить готовую партию</option></select></label><label>Поиск блюда<input id="readyStockSearch" type="search" placeholder="Название блюда"></label></div><div class="ready-stock-submit"><button class="primary" id="readyStockSave" type="submit">Добавить готовое</button></div><div id="readyStockProducts"></div></form><button id="readyStockRefresh" type="button">Обновить наличие</button></section>
+</div><button id="manageCafeAssortment" type="button" hidden></button><button id="menuPricesOpen" type="button" hidden>Цены меню</button><label>Кафе<select id="readyStockLocation"></select></label></div><div class="ready-stock-views" role="group" aria-label="Режим учёта блюд"><button type="button" data-stock-view="ready" aria-pressed="true">В наличии</button><button type="button" data-stock-view="plan" aria-pressed="false">План партий</button></div><p id="readyStockViewHint"></p><p id="readyStockNotice" role="status" aria-live="polite"></p><form id="readyStockForm"><div class="ready-stock-toolbar"><label id="readyStockModeLabel">Действие<select id="readyStockMode"><option value="set">Ревизия остатков</option><option value="add">Добавить готовую партию</option></select></label><label>Поиск блюда<input id="readyStockSearch" type="search" placeholder="Поиск по названию" autocomplete="off"></label></div><div id="readyStockProducts"></div><div class="ready-stock-submit"><button class="primary" id="readyStockSave" type="submit">Добавить готовое</button></div></form><button id="readyStockRefresh" type="button">Обновить наличие</button></section>
 <dialog id="counterStockDialog" class="web-fulfillment-dialog" aria-labelledby="readyStockTitle">
-  <button id="counterStockClose" type="button">Вернуться к продаже</button>
 </dialog>
 <dialog id="menuPricesDialog" class="web-fulfillment-dialog" aria-labelledby="menuPricesTitle">
   <h2 id="menuPricesTitle">Цены меню</h2>
@@ -683,7 +740,7 @@
   <button type="button" id="cafeDeliveryMapConfirm" disabled>Доставить сюда</button>
 <div hidden><button id="cafeDeliveryMapOpen" type="button">Открыть карту</button><button id="cafeDeliveryPointClear" type="button">Сбросить</button><p id="cafeDeliveryPointSummary"></p></div>
 </dialog>
-<script src="js/cafe/data-epoch.js?v=1"></script><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script><script src="js/maps/umma-maps.js?v=moped-1"></script><script src="js/cafe/order-requests.js?v=counter-payments-1"></script><script src="js/cafe/courier-desk.js?v=courier-web-alerts-1"></script><script src="js/cafe/courier-workflow.js?v=handover-photo-1"></script><script src="js/cafe/delivery-tracking.js?v=gps-3s-2"></script><script src="js/cafe/product-photo.js?v=samsa-variants-1"></script><script src="js/delivery/green-evidence.js?v=1"></script><script src="js/delivery/green-sm-adapter.js?v=evidence-1"></script><script src="js/delivery/grab-tracking.js?v=grab-contact-2"></script><script src="js/cafe/kitchen.js?v=order-chat-1"></script><script src="js/cafe/kitchen-live.js?v=counter-payment-bass-1"></script><script src="js/maps/delivery-zone.js?v=1"></script><script src="js/maps/delivery-location.js?v=11"></script><script src="js/maps/nha-trang-router.js?v=1"></script><script src="js/maps/courier-route.js?v=navigation-2"></script><script src="js/cafe/ready-stock.js?v=quick-menu-1"></script><script src="js/cafe/ingredients.js?v=warehouse-recovery-2"></script><script src="js/cafe/owner-manager.js?v=purchases-1" defer></script><script src="js/cafe/combo-admin.js?v=repeatable-extras-2"></script><script src="js/cafe/combo-configurator.js?v=combo-included-1"></script>    <dialog id="counterOrderEdit" class="web-fulfillment-dialog counter-edit-dialog" aria-labelledby="counterOrderEditTitle">
+<script src="js/cafe/data-epoch.js?v=1"></script><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script><script src="js/maps/umma-maps.js?v=moped-1"></script><script src="js/cafe/order-requests.js?v=counter-payments-1"></script><script src="js/cafe/courier-desk.js?v=courier-web-alerts-1"></script><script src="js/cafe/courier-workflow.js?v=handover-photo-1"></script><script src="js/cafe/delivery-tracking.js?v=gps-3s-2"></script><script src="js/cafe/product-photo.js?v=samsa-variants-1"></script><script src="js/delivery/green-evidence.js?v=1"></script><script src="js/delivery/green-sm-adapter.js?v=evidence-1"></script><script src="js/delivery/grab-tracking.js?v=grab-contact-2"></script><script src="js/cafe/kitchen.js?v=order-chat-1"></script><script src="js/cafe/kitchen-live.js?v=counter-payment-bass-1"></script><script src="js/maps/delivery-zone.js?v=1"></script><script src="js/maps/delivery-location.js?v=11"></script><script src="js/maps/nha-trang-router.js?v=1"></script><script src="js/maps/courier-route.js?v=navigation-2"></script><script src="js/cafe/ready-stock.js?v=menu-layout-2"></script><script src="js/cafe/ingredients.js?v=warehouse-recovery-2"></script><script src="js/cafe/owner-manager.js?v=purchases-1" defer></script><script src="js/cafe/combo-admin.js?v=repeatable-extras-2"></script><script src="js/cafe/combo-configurator.js?v=combo-included-1"></script>    <dialog id="counterOrderEdit" class="web-fulfillment-dialog counter-edit-dialog" aria-labelledby="counterOrderEditTitle">
       <h2 id="counterOrderEditTitle">Изменить заказ</h2>
       <form id="counterOrderEditForm">
         <fieldset id="counterOrderEditFields">

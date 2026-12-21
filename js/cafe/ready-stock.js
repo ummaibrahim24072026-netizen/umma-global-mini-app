@@ -61,7 +61,7 @@ counterOpen.onclick=()=>{
  modeSelect.value='add';
  $('readyStockSearch').value='';
  selectLocation(posLocation.value);
- $('readyStockSearch').focus();
+ if(window.matchMedia?.('(pointer: fine)').matches)$('readyStockSearch').focus();
  void load();
 };
 counterClose.onclick=()=>counterDialog.close();
@@ -144,7 +144,7 @@ $('readyStockProducts').innerHTML=rows.filter(p=>p.name.toLocaleLowerCase().incl
   const status=active?(p.confirmed&&p.state==='ready'&&Number(p.available)>0?'Можно заказать':'Включено · нет готовых порций'):'Снято с продажи';
   return '<article class="ready-stock-row quick-menu-row" data-quick-row="'+esc(p.id)+'"><div class="quick-menu-head"><div><strong>'+esc(name)+'</strong><small class="quick-menu-status">'+esc(status)+'</small></div><button type="button" role="switch" aria-checked="'+active+'" aria-label="Продажа: '+esc(name)+'" class="quick-menu-switch" data-quick-toggle="'+esc(p.id)+'"><span aria-hidden="true"></span><b>'+ (active?'Вкл':'Выкл')+'</b></button></div>'+
   '<div class="quick-menu-count"><div><small>Готово всего'+unit+'</small><div class="quick-menu-stepper"><button type="button" data-quick-step="-1" aria-label="Уменьшить: '+esc(name)+'">−</button><input type="number" inputmode="'+(piecesPerPortion?'numeric':'decimal')+'" min="'+reserved+'" max="99999" step="'+(piecesPerPortion?'1':'0.001')+'" aria-label="Готовый остаток: '+esc(name)+'" data-quick-qty="'+esc(p.id)+'" value="'+esc(value)+'"><button type="button" data-quick-step="1" aria-label="Увеличить: '+esc(name)+'">+</button></div></div><button type="button" class="quick-menu-save" data-quick-set="'+esc(p.id)+'">Сохранить</button></div>'+
-  '<small>Свободно: '+esc(displayQty(p.available))+unit+' · В заказах: '+esc(reserved)+unit+'</small>'+
+  '<small class="quick-menu-meta">Доступно: <b>'+esc(displayQty(p.available))+unit+'</b> · Резерв: '+esc(reserved)+unit+'</small>'+
   (p.plannedQuantity?'<small>'+esc(planned(p))+'</small>':'')+
   (!counter?'<button type="button" class="quick-menu-plan" data-plan-open="'+esc(p.id)+'">Запланировать партию</button>':'')+'</article>';
  }
@@ -156,20 +156,20 @@ $('readyStockProducts').innerHTML=rows.filter(p=>p.name.toLocaleLowerCase().incl
  }
  const draft=planDrafts.get(p.id),qty=draft?.quantity??(p.plannedQuantity||''),at=draft?.readyAt??localTime(p.plannedReadyAt);
  return '<article class="ready-stock-row ready-plan-row" data-plan-row="'+esc(p.id)+'">'+summary+'<div class="ready-plan-fields"><label>Количество партии<input type="number" min="1" max="99999" step="1" inputmode="numeric" data-plan-qty="'+esc(p.id)+'" aria-label="Количество партии: '+esc(p.name)+'" value="'+esc(qty)+'" placeholder="10"></label><label>Будет готово — время Нячанга<input type="datetime-local" step="60" data-plan-at="'+esc(p.id)+'" aria-label="Время готовности: '+esc(p.name)+'" value="'+esc(at)+'"></label></div><div class="ready-stock-actions">'+(p.plannedQuantity?'<button class="ready-plan-finish" type="button" data-plan-action="finish" data-stock-id="'+esc(p.id)+'">Партия готова · принять</button><button type="button" data-plan-action="cancel" data-stock-id="'+esc(p.id)+'">Отменить план</button>':'<small>Остатки обновятся к указанному времени.</small>')+'</div></article>';
-}).join('');const otherRows=!!$('readyStockProducts').querySelector('[data-stock-qty]');$('readyStockModeLabel').hidden=counter||view==='plan'||!otherRows;panel.querySelector('.ready-stock-submit').hidden=view==='ready'&&!otherRows&&!pending;if(view==='ready')$('readyStockViewHint').textContent='Тумблер включает или снимает блюдо с продажи. + / − сразу меняют остаток; число можно ввести вручную и сохранить. Резерв заказов защищён.';controls();document.dispatchEvent(new Event('umma:stock-rendered'));}
+}).join('');if(!$('readyStockProducts').children.length)$('readyStockProducts').innerHTML='<p class="stock-empty">'+(search?'По запросу ничего не найдено.':loading?'Загружаем меню…':'Нет позиций для отображения.')+'</p>';const otherRows=!!$('readyStockProducts').querySelector('[data-stock-qty]');$('readyStockModeLabel').hidden=counter||view==='plan'||!otherRows;panel.querySelector('.ready-stock-submit').hidden=view==='ready'&&!otherRows&&!pending;if(view==='ready')$('readyStockViewHint').textContent='+ / − меняют остаток сразу. Введённое вручную число нужно сохранить.';controls();document.dispatchEvent(new Event('umma:stock-rendered'));}
 function controls(){panel.querySelectorAll('input,select,button').forEach(n=>n.disabled=busy||!!pending&&n.id!=='readyStockSave');counterClose.disabled=busy;$('readyStockSave').disabled=busy||!pending&&!rows.length;$('readyStockSave').textContent=pending?'Повторить сохранение':view==='plan'?'Сохранить план':$('readyStockMode').value==='set'?'Сохранить ревизию':'Добавить готовую партию';}
 async function load(){
  if(!me||busy)return;
  const location=$('readyStockLocation').value;
  if(!location||loading?.location===location)return;
- const request={location};loading=request;
+ const request={location};loading=request;if(!rows.length)render();
  try{
   const d=await api('stockList');
   if(loading!==request||location!==stockLocation.value||busy)return;
   if(rows.length&&panel.querySelector('input:focus'))return;
   rows=d.products||[];stockVisible=d.stockVisible??null;render();
  }catch(e){if(loading===request)notice(e.message);}
- finally{if(loading===request)loading=null;}
+ finally{if(loading===request){loading=null;if(!rows.length)render();}}
 }
 async function save(mode,items,endpoint='stockAdjust'){if(busy)return;busy=true;loading=null;let reloadConflict=false,retry=!!pending;try{if(!pending){if(!items.length)throw Error(view==='plan'?'Укажите количество и время хотя бы у одного блюда.':'Укажите количество хотя бы у одного блюда.');pending={requestKey:crypto.randomUUID(),mode,items,endpoint};try{localStorage.setItem(key(),JSON.stringify(pending));}catch{pending=null;throw Error('Не удалось сохранить запрос на устройстве. Ничего не изменено.');}}
 controls();notice('Сохраняем…');const {endpoint:action='stockAdjust',...payload}=pending;const d=await api(action,payload);localStorage.removeItem(key());pending=null;rows=d.products||[];drafts.clear();planDrafts.clear();render();notice(stockVisible===false?'Количество сохранено. Показ наличия в меню выключен.':action==='stockPlan'?(mode==='finish'?'Партия принята. Готовые порции доступны клиентам.':mode==='cancel'?'План отменён. Готовые остатки сохранены.':'План сохранён. Клиенты могут оформить предзаказ на указанное время.'):'Наличие сохранено. Меню клиента и касса обновятся автоматически.');document.dispatchEvent(new CustomEvent('umma:stock-changed'));}
