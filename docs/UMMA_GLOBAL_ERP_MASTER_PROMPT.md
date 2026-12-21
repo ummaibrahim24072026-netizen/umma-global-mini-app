@@ -30,3 +30,11 @@ Act as architect and developer of UMMA GLOBAL's international multi-location ERP
 - Read-only owner-authorized readiness RPC and on-demand owner-manager UI.
 - Reuses existing operational records; it neither creates locations nor updates stock, sales, or payments.
 - Required next: real opening-stock reconciliation, explicit location/organization assignments, supply request and dispatch workflow integrated with existing stock guards and owner ledgers, then franchise invoices.
+
+## Ownership and operating periods
+- The physical outlet has a permanent code, brand and location; its legal operator is separately versioned by effective dates. Owned and franchised outlets both have independent operational accounts. No operator is assigned by default to a planned point.
+- Use internal inventory transfers only between locations of the same legal operator. Supply between distinct legal operators is recorded as a commercial transaction with supplier sale/receivable and buyer purchase/payable; apply local accounting and tax requirements. The franchisee's retail revenue and expenses are not UMMA GLOBAL's own revenue and expenses.
+- Central management may view network performance with authorized, audited access, without exposing another outlet's books to franchisees. Local roles, payment beneficiary and cashier responsibility must be scoped to operator and outlet.
+- A transfer to or from a franchise closes the old operator period using a handover document and opens the new period with the matching reference, reconciled stock, cash, debts and responsibilities. Never reassign past financial postings; keep operator-period identity on each future posting. Customer-facing identity remains unchanged.
+- Commercial terms, royalties, stock pricing and operator identity require explicit authorization, not defaults. No activation of an unassigned outlet.
+- Database foundation: erp_legal_operators, erp_outlet_operator_periods, erp_outlet_ownership; protected owner read-only reporting, immutable history and non-overlapping periods. This does not yet implement financial posting, staff access switching or a transfer UI.
