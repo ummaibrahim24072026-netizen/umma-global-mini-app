@@ -778,6 +778,40 @@
     panel.append(el("h2",copy[0]),el("p",copy[8]),btn(copy[1],()=>run(load)),content);
     return panel;
   }
+  function locationControlsPanel(){
+    const lang=(window.ummaI18n?.language || document.documentElement.lang || "ru").split("-")[0];
+    const copy=({
+      ru:["Учёт по точкам","Показать показатели","Загрузка…","7 дней","30 дней","90 дней","Собственная","Франшиза","Оператор не назначен","Нет данных учёта","Завершённые заказы","Сумма завершённых заказов","Подтверждённые поступления","Возвраты","Записанные расходы","Позиций с остатком","Позиций без себестоимости","Нарушения остатков","Стоимость только оценённых остатков","Данные по локации, не по юридическому оператору. Не прибыль; учёт может быть неполным. Остатки — на момент запроса.","Оператор на текущую дату","Неактивная","Действующая"],
+      vi:["Kế toán theo cơ sở","Xem chỉ số","Đang tải…","7 ngày","30 ngày","90 ngày","Tự sở hữu","Nhượng quyền","Chưa chỉ định đơn vị vận hành","Chưa có dữ liệu kế toán","Đơn đã hoàn thành","Tổng đơn đã hoàn thành","Tiền thu đã xác nhận","Hoàn tiền","Chi phí đã ghi nhận","Mặt hàng có tồn kho","Mặt hàng thiếu giá vốn","Lỗi tồn kho","Giá trị tồn kho đã định giá","Dữ liệu theo cơ sở, không theo pháp nhân. Không phải lợi nhuận; dữ liệu có thể chưa đầy đủ. Tồn kho tại thời điểm truy vấn.","Đơn vị vận hành hiện tại","Ngừng hoạt động","Đang hoạt động"],
+      en:["Location accounts","Show location metrics","Loading…","7 days","30 days","90 days","Company-owned","Franchise","Operator unassigned","No accounting data","Completed orders","Completed order total","Confirmed receipts","Refunds","Recorded expenses","Items in stock","Items without cost","Stock anomalies","Valued stock only","Data by physical location, not legal operator. Not profit; records may be incomplete. Stock is current at request time.","Current operator","Inactive","Active"]
+    })[lang] || ["Учёт по точкам","Показать показатели","Загрузка…","7 дней","30 дней","90 дней","Собственная","Франшиза","Оператор не назначен","Нет данных учёта","Завершённые заказы","Сумма завершённых заказов","Подтверждённые поступления","Возвраты","Записанные расходы","Позиций с остатком","Позиций без себестоимости","Нарушения остатков","Стоимость только оценённых остатков","Данные по локации, не по юридическому оператору. Не прибыль; учёт может быть неполным. Остатки — на момент запроса.","Оператор на текущую дату","Неактивная","Действующая"];
+    const panel=el("section",null,{className:"owner-card"});
+    const period=select({7:copy[3],30:copy[4],90:copy[5]},"30");
+    period.setAttribute("aria-label",copy[4]);
+    const output=el("div");output.setAttribute("aria-live","polite");
+    const money=new Intl.NumberFormat(({ru:"ru-RU",vi:"vi-VN",en:"en-GB"})[lang]||"ru-RU",{style:"currency",currency:"VND",maximumFractionDigits:0});
+    period.onchange=()=>output.replaceChildren();
+    const show=btn(copy[1],()=>run(async()=>{
+      output.replaceChildren();
+      const days=Number(period.value);
+      const {data:report}=await request("location_controls",{days});
+      if(Number(period.value)!==days)return;
+      output.append(el("p",report.from_date+" — "+report.through_date+" (VN)"));
+      for(const loc of report.locations){
+        const card=el("section",null,{className:"owner-card"});
+        const model=loc.current_operating_model==="owned"?copy[6]:loc.current_operating_model==="franchise"?copy[7]:copy[8];
+        card.append(el("h3",loc.name),el("p",[loc.code,loc.city,loc.active?copy[22]:copy[21]].filter(Boolean).join(" · ")),el("p",copy[20]+": "+model+(loc.current_legal_operator?" · "+loc.current_legal_operator:"")));
+        const m=loc.metrics;
+        if(!m){card.append(el("p",copy[9]));output.append(card);continue;}
+        const list=el("dl");
+        for(const [label,value] of [[copy[10],m.completed_orders],[copy[11],money.format(m.completed_order_total_vnd)],[copy[12],money.format(m.confirmed_receipts_vnd)],[copy[13],money.format(m.recorded_refunds_vnd)],[copy[14],money.format(m.recorded_expenses_vnd)],[copy[15],m.positive_stock_items],[copy[16],m.missing_cost_items],[copy[17],m.stock_anomalies],[copy[18],money.format(m.known_stock_value_vnd)]]) list.append(el("dt",label),el("dd",String(value)));
+        card.append(list);output.append(card);
+      }
+      status("");
+    },copy[2]),true);
+    panel.append(el("h2",copy[0]),el("p",copy[19]),period,show,output);
+    return panel;
+  }
   function networkReadinessPanel(){
     const language=(window.ummaI18n?.language || document.documentElement.lang || "ru").split("-")[0];
     const copy=({
@@ -825,7 +859,7 @@
     if(activeTab==="ingredients" && embeddedKitchen) return;
     if(activeTab==="ingredients" || activeTab==="finished"){
       stats.append(stockPanel());
-      if(activeTab==="ingredients" && data.role==="owner") stats.append(networkReadinessPanel(),supplyDraftPanel(),openingReviewPanel());
+      if(activeTab==="ingredients" && data.role==="owner") stats.append(locationControlsPanel(),networkReadinessPanel(),supplyDraftPanel(),openingReviewPanel());
     }
     else if(activeTab==="purchases") stats.append(purchasesPanel());
     else if(activeTab==="recipes") stats.append(recipePanel());
