@@ -695,6 +695,89 @@
     })));
     return box;
   }
+  function supplyDraftPanel(){
+    const language=(window.ummaI18n?.language || document.documentElement.lang || "ru").split("-")[0];
+    const copy=({
+      ru:["Заявки на снабжение","Открыть заявки","Получатель","Источник продукции","Добавить позицию","Количество","Примечание","Сохранить черновик","Черновик не резервирует и не списывает товар, не вызывает курьера.","Черновики","Отменить","Отменить этот черновик?","Отменён","Черновик","Выберите источник, получателя, товар и положительное количество.","Уточните количество (до 3 знаков после запятой).","Повторить сохранение","Сохранено","Удалить строку","Выберите товар","Выберите точку","Нет заявок","Подготовка к открытию"],
+      vi:["Yêu cầu cấp hàng","Mở yêu cầu","Nơi nhận","Nơi cấp hàng","Thêm mặt hàng","Số lượng","Ghi chú","Lưu bản nháp","Bản nháp không giữ hàng, không trừ kho và không gọi giao hàng.","Bản nháp","Hủy","Hủy bản nháp này?","Đã hủy","Bản nháp","Chọn nơi cấp, nơi nhận, mặt hàng và số lượng dương.","Kiểm tra số lượng (tối đa 3 chữ số thập phân).","Thử lưu lại","Đã lưu","Xóa dòng","Chọn mặt hàng","Chọn cơ sở","Chưa có yêu cầu","Đang chuẩn bị khai trương"],
+      en:["Supply requests","Open requests","Destination","Supply source","Add item","Quantity","Note","Save draft","Drafts do not reserve or deduct stock or dispatch a courier.","Drafts","Cancel","Cancel this draft?","Cancelled","Draft","Choose a source, destination, item and positive quantity.","Check quantity (up to 3 decimal places).","Retry saving","Saved","Remove row","Select item","Select location","No requests","Preparing to open"]
+    })[language] || ["Заявки на снабжение","Открыть заявки","Получатель","Источник продукции","Добавить позицию","Количество","Примечание","Сохранить черновик","Черновик не резервирует и не списывает товар, не вызывает курьера.","Черновики","Отменить","Отменить этот черновик?","Отменён","Черновик","Выберите источник, получателя, товар и положительное количество.","Уточните количество (до 3 знаков после запятой).","Повторить сохранение","Сохранено","Удалить строку","Выберите товар","Выберите точку","Нет заявок","Подготовка к открытию"];
+    const panel=el("section",null,{className:"owner-card"}), content=el("div");
+    const api=(operation,payload={})=>request("supply_drafts",{operation,payload});
+    const recoveryKey="umma:erp:supply:pending:"+window.ummaStaffAuth.actorId();
+    const recover=()=>{try{return JSON.parse(sessionStorage.getItem(recoveryKey)||"null");}catch{return null;}};
+    function keep(payload){try{if(payload) sessionStorage.setItem(recoveryKey,JSON.stringify(payload));else sessionStorage.removeItem(recoveryKey);}catch{}}
+    async function load(){
+      const {data:result}=await api("list");
+      content.replaceChildren();
+      const destination=select(Object.fromEntries(result.outlets.map(n=>[n.code,n.display_name+" · "+n.code+(n.status==="planned"?" · "+copy[22]:"")])),"",copy[20]);
+      const source=select({},"",copy[20]);
+      function sources(){
+        const target=result.outlets.find(n=>n.code===destination.value);
+        const options=Object.fromEntries(result.sources.filter(s=>target && s.country===target.country && s.city===target.city && s.id!==target.location_id).map(s=>[s.id,s.name]));
+        source.replaceChildren(el("option",copy[20],{value:""}),...Object.entries(options).map(([id,name])=>el("option",name,{value:id})));
+      }
+      destination.onchange=sources;
+      const notes=el("textarea",null,{maxLength:500,rows:2});
+      const rows=el("div"), form=el("div");
+      let rowList=[];
+      const options=Object.fromEntries(result.items.map(i=>[i.id,i["name_"+language]||i.name_ru]));
+      function add(){
+        if(rowList.length>=100)return;
+        const row=el("div",null,{className:"owner-actions"});
+        const item=select(options,"",copy[19]), qty=number("", "0.001"), unit=el("span");
+        item.onchange=()=>{unit.textContent=result.items.find(i=>i.id===item.value)?.base_unit || "";};
+        const entry={row,item,qty}; rowList.push(entry);
+        row.append(item,field(copy[5],qty),unit,btn(copy[18],()=>{row.remove();rowList=rowList.filter(r=>r!==entry);}));
+        rows.append(row);
+      }
+      let pendingDraft=recover();
+      let save;
+      async function submit(){
+        if(!pendingDraft){
+          if(!destination.value||!source.value||!rowList.length||rowList.some(r=>!r.item.value||!r.qty.value||Number(r.qty.value)<=0)) throw Error(copy[14]);
+          const lines=rowList.map(r=>({stock_item_id:r.item.value,quantity:Number(r.qty.value)}));
+          if(lines.some(x=>!Number.isFinite(x.quantity)||x.quantity>999999999||Math.abs(Math.round(x.quantity*1000)-x.quantity*1000)>1e-6)||new Set(lines.map(x=>x.stock_item_id)).size!==lines.length) throw Error(copy[15]);
+          pendingDraft={id:crypto.randomUUID(),source_location_id:source.value,destination_code:destination.value,note:notes.value.trim(),lines};
+          keep(pendingDraft);
+          for(const item of form.querySelectorAll("input,select,textarea,button")) if(item!==save)item.disabled=true;
+          save.textContent=copy[16];
+        }
+        try {
+          await api("create",pendingDraft);
+        } catch(error) {
+          if(error instanceof ValidationError){keep(null);pendingDraft=null;await load();}
+          throw error;
+        }
+        keep(null);pendingDraft=null;
+        await load();status(copy[17]);
+      }
+      save=btn(pendingDraft?copy[16]:copy[7],()=>run(submit),true);
+      if(pendingDraft){
+        form.append(el("p",copy[16]),save);
+      }else{
+        form.append(field(copy[2],destination),field(copy[3],source),rows,btn(copy[4],add),field(copy[6],notes),save);
+        if(result.outlets.length===1){destination.value=result.outlets[0].code;sources();}
+        add();
+      }
+      content.append(form,el("h3",copy[9]));
+      if(!result.drafts.length)content.append(el("p",copy[21]));
+      for(const d of result.drafts){
+        const box=el("section",null,{className:"owner-card"});
+        const name=result.outlets.find(n=>n.code===d.destination_code)?.display_name||d.destination_code;
+        const from=result.sources.find(n=>n.id===d.source_location_id)?.name||d.source_location_id;
+        box.append(el("h3",from+" → "+name),el("p",(d.status==="cancelled"?copy[12]:copy[13])+" · "+formatDate.format(new Date(d.created_at))));
+        const items=el("ul");
+        for(const li of d.lines)items.append(el("li",(li["name_"+language]||li.name_ru)+" · "+displayQty(li.quantity,li.base_unit)));
+        box.append(items);
+        if(d.note)box.append(el("p",d.note));
+        if(d.status==="draft")box.append(btn(copy[10],()=>{if(window.confirm(copy[11]))run(async()=>{await api("cancel",{id:d.id});await load();status("");});}));
+        content.append(box);
+      }
+    }
+    panel.append(el("h2",copy[0]),el("p",copy[8]),btn(copy[1],()=>run(load)),content);
+    return panel;
+  }
   function networkReadinessPanel(){
     const language=(window.ummaI18n?.language || document.documentElement.lang || "ru").split("-")[0];
     const copy=({
@@ -742,7 +825,7 @@
     if(activeTab==="ingredients" && embeddedKitchen) return;
     if(activeTab==="ingredients" || activeTab==="finished"){
       stats.append(stockPanel());
-      if(activeTab==="ingredients" && data.role==="owner") stats.append(networkReadinessPanel(),openingReviewPanel());
+      if(activeTab==="ingredients" && data.role==="owner") stats.append(networkReadinessPanel(),supplyDraftPanel(),openingReviewPanel());
     }
     else if(activeTab==="purchases") stats.append(purchasesPanel());
     else if(activeTab==="recipes") stats.append(recipePanel());
