@@ -27,11 +27,30 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,30));
 try{
   w.ummaStaffAuth={credential:()=>"web:qa",actorId:()=>10};
   w.AbortSignal=AbortSignal;
-  let lost=false;
+  let lost=false,supplyLost=false;
+  const supplyDrafts=[];
+  w.confirm=()=>true;
   w.fetch=async(_url,options)=>{
     assert.equal(options.headers["x-umma-staff"],"web:qa");
     const request=JSON.parse(options.body);
     requests.push(request);
+    if(request.action==="supply_drafts"){
+      if(request.operation==="list")return Response.json({ok:true,data:{
+        outlets:[{code:"VN-DEMO-002",display_name:"Demo Outlet",country:"Vietnam",city:"Demo",status:"planned",location_id:null}],
+        sources:[{id:"cafe",name:"Demo Kitchen",country:"Vietnam",city:"Demo"}],
+        items:[{id:"rice",name_ru:"Рис",base_unit:"kg"}],drafts:supplyDrafts
+      }});
+      if(request.operation==="create"){
+        const p=request.payload;
+        if(!supplyDrafts.some(d=>d.id===p.id))supplyDrafts.push({...p,status:"draft",created_at:"2026-12-02T00:00:00Z",lines:p.lines.map(li=>({...li,name_ru:"Рис",base_unit:"kg"}))});
+        if(!supplyLost){supplyLost=true;throw Error("Связь прервалась");}
+        return Response.json({ok:true,data:{id:p.id,status:"draft"}});
+      }
+      if(request.operation==="cancel"){
+        supplyDrafts.find(d=>d.id===request.payload.id).status="cancelled";
+        return Response.json({ok:true,data:{id:request.payload.id,status:"cancelled"}});
+      }
+    }
     if(request.action==="suppliers" || request.action==="supplier_save"){
       return Response.json({ok:true,data:{canEdit:true,configured:false,alerts:[],
         suppliers:[{id:"basmati",name:"Басмати",items:[{item_id:"rice",name_ru:"Рис",base_unit:"kg",balance:22}]}]}});
@@ -64,6 +83,28 @@ try{
   await tick();
   assert.match(root.textContent,/550[\s\u00a0]000/);
   assert.equal(requests.filter(r=>r.action==="opening_draft").length,0);
+  assert.equal(requests.some(r=>r.action==="supply_drafts"),false);
+  button("Открыть заявки").click();
+  await tick();
+  const supply=button("Открыть заявки").closest("section");
+  const [dest,from,item]=supply.querySelectorAll("select");
+  assert.equal(dest.value,"VN-DEMO-002");
+  from.value="cafe";item.value="rice";
+  supply.querySelector('input[type="number"]').value="2";
+  button("Сохранить черновик").click();
+  await tick();
+  assert.equal(supplyDrafts.length,1);
+  button("Повторить сохранение").click();
+  await tick();
+  const createCalls=requests.filter(r=>r.action==="supply_drafts"&&r.operation==="create");
+  assert.equal(createCalls.length,2);
+  assert.deepEqual(createCalls[0].payload,createCalls[1].payload);
+  assert.equal(supplyDrafts.length,1);
+  assert.match(supply.textContent,/Рис · 2 кг/);
+  button("Отменить").click();
+  await tick();
+  assert.equal(supplyDrafts[0].status,"cancelled");
+  assert.equal(requests.filter(r=>r.action==="post").length,0);
   button("Проверить остатки").click();
   await tick();
   assert.match(root.textContent,/Из них без оценки 1/);
@@ -194,5 +235,6 @@ try{
   await tick();
   button("Ингредиенты").click();
   assert.equal(button("Проверить остатки"),undefined);
+  assert.equal(button("Открыть заявки"),undefined);
   console.log("PASS owner UI: inventory, safe invoice review, explicit confirmation, exact replay, purchase filters, receipt access and multilingual owner-only stock review.");
 } finally {w.close();}
