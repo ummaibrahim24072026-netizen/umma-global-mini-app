@@ -395,7 +395,7 @@ function renderChatFeed(list,openOrderId){
   detail.textContent=copy.detail;
   detail.onclick=()=>window.dispatchEvent(new CustomEvent('umma:open-specific-order',{detail:{orderId:id}}));
   const actions=[detail];
-  const trackingUrl=!cancelled&&(grab?window.ummaGrabTracking?.trackingLink(grab):greenTracking(state.trackingUrl));
+  const trackingUrl=!cancelled&&(grab?(!finished?window.ummaGrabTracking?.customerTrackingLink(grab):window.ummaGrabTracking?.trackingLink(grab)):greenTracking(state.trackingUrl));
   if(grab&&!cancelled)statusLine.textContent=window.ummaGrabTracking?.title(grab.stage,language)||status;
   if(trackingUrl){
    const tracking=document.createElement('a');
