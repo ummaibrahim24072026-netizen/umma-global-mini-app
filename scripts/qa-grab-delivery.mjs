@@ -69,6 +69,7 @@ await db.query(`insert into umma_private.cafe_green_quote_requests
 await db.exec(await readFile(new URL('../supabase/migrations/20261215081727_cafe_delivery_fee_round_up.sql',import.meta.url),'utf8'));
 await db.exec(await readFile(new URL('../supabase/migrations/20261215085718_cafe_grab_contact.sql',import.meta.url),'utf8'));
 await db.exec(await readFile(new URL('../supabase/migrations/20261215091926_cafe_grab_delivery_payments.sql',import.meta.url),'utf8'));
+await db.exec(await readFile(new URL('../supabase/migrations/20261221112801_cafe_grab_contact_active_stages.sql',import.meta.url),'utf8'));
 const value=async(sql,args=[]) => (await db.query(sql,args)).rows[0]?.value;
 assert.equal(await value('select cafe_grab_quote_context($1) as value',[quote]),null);
 await db.query("insert into umma_private.cafe_grab_locations values ($1,now()-interval '1 minute','0901234567',2,30,25,20,30000)",[cafe]);
@@ -112,7 +113,11 @@ assert.equal(await value('select cafe_grab_tracking($1) as value',[appKey]),null
 assert.equal(await value('select cafe_grab_contact($1) as value',[row.shareKey]),null);
 await db.query("update umma_private.cafe_grab_jobs set provider_id=$2 where order_id=$1",[id,'ord_'+id]);
 await db.query("update cafe_orders set grab_delivery=grab_delivery||jsonb_build_object('stage','assigned') where id=$1",[id]);
-assert.equal(await value('select cafe_grab_contact($1) as value',[row.shareKey]),'ord_'+id);
+for(const stage of ['assigned','to_pickup','arrived','picked_up','to_destination','at_destination','pickup_retry','handover_retry']){
+ await db.query("update cafe_orders set grab_delivery=grab_delivery||jsonb_build_object('stage',$2::text) where id=$1",[id,stage]);
+ assert.equal(await value('select cafe_grab_contact($1) as value',[row.shareKey]),'ord_'+id,stage);
+}
+await db.query("update cafe_orders set grab_delivery=grab_delivery||jsonb_build_object('stage','assigned') where id=$1",[id]);
 assert.equal(await value('select cafe_grab_contact($1) as value',[appKey]),null);
 assert.equal(await value('select has_function_privilege($1,$2,$3) as value',['anon','cafe_grab_contact(text)','EXECUTE']),false);
 await db.query("select cafe_grab_finish($1,$2,$3,$4,true,false,60)",[id,lease,'ord_'+id,{stage:'delivered',canUseManual:false,allingoUrl:'https://business.allingo.vn/track/ALG-FIXTURE-1',timeline:[{stage:'delivered',images:['https://cdn.allingo.vn/pod/fake/delivery.jpg']}]}]);
