@@ -17,6 +17,7 @@
  dialog.className='cafe-assortment-dialog';
  document.body.append(dialog);
  let tab='',data=null,locationLoaded='',busy=false,loading=false,allowed=false,view='products',focusProduct;
+ const counterActive=()=>tab==='pos'||$('counterStockDialog')?.open===true;
  let knownPending=new Set();
  let demandError=false,demandRetry=false;
  const overview=$('webOverview');
@@ -103,23 +104,23 @@
   for(const button of buttons){
    const label=button.id==='manageCafeAssortment'?t('settings'):({ru:'Заявки клиентов',en:'Customer requests',vi:'Yêu cầu khách hàng'}[lang()]||t('requestsCount'));
    button.textContent=label+(count?' ('+count+')':'');
-   button.hidden=!allowed||!data;
+   button.hidden=counterActive()||!allowed||!data;
   }
   renderDemand();
   document.querySelectorAll('[data-assortment-wait-count]').forEach(node=>{
-   const count=rowWait(node.dataset.assortmentWaitCount);
+   const count=counterActive()?0:rowWait(node.dataset.assortmentWaitCount);
    node.hidden=!count;
    node.textContent=count?t('waitingCount')+' '+count:'';
   });
  }
  async function load(render=true){
   const current=location();
-  if(!allowed||!current)return;
+  if(counterActive()||!allowed||!current)return;
   if(loading){if(tab==='overview'&&locationLoaded!==current)demandRetry=true;return;}
   loading=true;renderDemand();
   try{
    const next=await endpoint('staffList');
-   if(location()!==current)return;
+   if(counterActive()||location()!==current)return;
    const pending=next.requests.filter(r=>r.state==='pending');
    if(locationLoaded===current&&pending.some(r=>!knownPending.has(r.id))){
     const status=$('assortmentWorkStatus');
@@ -208,7 +209,7 @@
   catch(error){setNotice(error);}
   finally{busy=false;if(target?.isConnected)target.disabled=false;}
  }
- const choose=viewName=>{view=viewName;show();void load();};
+ const choose=viewName=>{if(counterActive())return;view=viewName;show();void load();};
  dialog.onclick=event=>{
   const control=event.target.closest('[data-work-assortment]');
   if(!control)return;
@@ -291,8 +292,10 @@
  });
  document.addEventListener('umma:staff-tab',event=>{
   tab=event.detail;
-  if(locationLoaded!==location()){data=null;demandError=false;updateButton();}else renderDemand();
-  if(['portions','pos','kitchen','orders','overview'].includes(tab))void load(false);
+  if(locationLoaded!==location()){data=null;demandError=false;}
+  updateButton();
+  if(counterActive()){if(dialog.open&&!busy)dialog.close();return;}
+  if(['portions','kitchen','orders','overview'].includes(tab))void load(false);
  });
  for(const id of ['posLocation','readyStockLocation','webOverviewLocation'])$(id)?.addEventListener('change',()=>{
   data=null;demandError=false;updateButton();void load(false);

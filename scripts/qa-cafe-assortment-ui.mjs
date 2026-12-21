@@ -123,6 +123,13 @@ try{
  await tick();
  const manage=document.querySelector('#manageCafeAssortment');
  assert.equal(manage.hidden,false);
+ document.dispatchEvent(new window.CustomEvent('umma:staff-tab',{detail:'pos'}));
+ assert.equal(manage.hidden,true);
+ manage.click();
+ assert.equal(document.querySelector('dialog[open]'),null);
+ document.dispatchEvent(new window.CustomEvent('umma:staff-tab',{detail:'portions'}));
+ await tick();
+ assert.equal(manage.hidden,false);
  manage.click();
  await tick();
  const workDialog=document.querySelector('dialog[open]');
