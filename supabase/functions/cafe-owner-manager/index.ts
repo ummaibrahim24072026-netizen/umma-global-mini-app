@@ -120,6 +120,17 @@ Deno.serve(async request => {
       if (error) { console.error("Network readiness RPC",error.code); throw new InputError("Операция временно недоступна",503); }
       return json({ok:true,data});
     }
+    if (body.action==="stocktake_draft") {
+      if (!["prepare","read","save"].includes(body.operation)) throw new InputError("Неизвестная операция");
+      const payload=body.operation==="prepare"?{location_id:body.locationId,count_date:body.payload?.count_date}:body.payload;
+      if (!payload || typeof payload!=="object" || Array.isArray(payload)) throw new InputError("Проверьте ведомость");
+      const {data,error}=await db.rpc("erp_stocktake_draft_owner",{p_actor:actor,p_action:body.operation,p_payload:payload});
+      if (error?.code==="42501") throw new InputError("Недостаточно прав",403);
+      if (error?.code==="40001") throw new InputError("Ведомость изменилась. Откройте её заново и проверьте сохранение.",409);
+      if (error?.code?.startsWith("22") || error?.code?.startsWith("23")) throw new InputError("Проверьте количество, единицы, дату и повторные позиции",409);
+      if (error) { console.error("Stocktake draft RPC",error.code); throw new InputError("Операция временно недоступна",503); }
+      return json({ok:true,data});
+    }
     if (body.action==="location_controls") {
       if (![7,30,90].includes(body.days)) throw new InputError("Выберите период");
       const {data,error}=await db.rpc("erp_location_controls",{p_actor:actor,p_days:body.days});
