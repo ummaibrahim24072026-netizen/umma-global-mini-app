@@ -120,6 +120,13 @@ Deno.serve(async request => {
       if (error) { console.error("Network readiness RPC",error.code); throw new InputError("Операция временно недоступна",503); }
       return json({ok:true,data});
     }
+    if (body.action==="location_controls") {
+      if (![7,30,90].includes(body.days)) throw new InputError("Выберите период");
+      const {data,error}=await db.rpc("erp_location_controls",{p_actor:actor,p_days:body.days});
+      if (error?.code==="42501") throw new InputError("Недостаточно прав",403);
+      if (error) { console.error("Location controls RPC",error.code); throw new InputError("Операция временно недоступна",503); }
+      return json({ok:true,data});
+    }
     if (body.action==="supply_drafts") {
       if (!["list","create","cancel"].includes(body.operation)) throw new InputError("Неизвестная операция");
       const {data,error}=await db.rpc("erp_supply_drafts_owner",{p_actor:actor,p_action:body.operation,p_payload:body.payload ?? {}});
