@@ -184,7 +184,8 @@ const listeners={};
 const fakePage={hidden:false,classList:{toggle:()=>false,contains:()=>false}};
 const kitchenContext={
   localStorage:{getItem:k=>fakeStorage.get(k)||null,setItem:(k,v)=>fakeStorage.set(k,v)},
-  document:{body:{dataset:{}},getElementById:id=>id==="cafeKitchenPage"?fakePage:null,addEventListener:(name,fn)=>listeners[name]=fn},
+  URL,
+  document:{currentScript:{src:"https://umma.example/js/cafe/kitchen-live.js"},body:{dataset:{}},getElementById:id=>id==="cafeKitchenPage"?fakePage:null,addEventListener:(name,fn)=>listeners[name]=fn},
   window:{addEventListener:()=>{},setInterval:()=>1,ummaKitchen:{rerender(){}},AudioContext:null},
   console
 };
