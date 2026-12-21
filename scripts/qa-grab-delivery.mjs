@@ -215,6 +215,9 @@ const officialGrab='https://express.grab.com/track/fixture';
 const publicLink=new URL(ui.window.ummaGrabTracking.trackingLink({shareKey:'a'.repeat(64),trackingUrl:officialGrab,allingoUrl:tracking.allingoUrl}));
 assert.equal(publicLink.href,officialGrab);
 assert.equal(ui.window.ummaGrabTracking.trackingLink({shareKey:'a'.repeat(64)}),null);
+assert.equal(ui.window.ummaGrabTracking.customerTrackingLink({shareKey:'a'.repeat(64),stage:'picked_up'}),'https://umma.example/delivery-tracking.html#grab='+'a'.repeat(64));
+assert.equal(ui.window.ummaGrabTracking.customerTrackingLink({shareKey:'a'.repeat(64),stage:'delivered'}),null);
+assert.equal(ui.window.ummaGrabTracking.customerTrackingLink({shareKey:'a'.repeat(64),trackingUrl:officialGrab}),officialGrab);
 assert.equal(ui.window.ummaGrabTracking.trackingLink({trackingUrl:'https://fake.grab.com.invalid/a',allingoUrl:tracking.allingoUrl}),null);
 const staffCard=new JSDOM(ui.window.ummaGrabTracking.staffCard({trackingUrl:officialGrab}));
 assert.equal(staffCard.window.document.querySelector('a').href,officialGrab);
@@ -242,6 +245,7 @@ for(const from of ['customer','staff']){
  assert.equal(d.getElementById('back').href,from==='staff'?'https://umma.example/staff.html':'https://umma.example/menu/#orders=840');
  assert.equal(d.getElementById('grabAllingoMap').hidden,true);
  assert.equal(d.getElementById('grabCarrierLink').hidden,true);
+ assert.equal(d.getElementById('grabContact').hidden,false,'assigned driver has contact action in tracking screen');
  page.window.close();
 }
 assert.equal(grabDriverPhone('091 234 5678'),'+84912345678');
