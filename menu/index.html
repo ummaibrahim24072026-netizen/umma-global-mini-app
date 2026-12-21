@@ -1670,7 +1670,7 @@ for(const dish of breakfastToppingDishes.values()){
  let choices=[];
  try{
   const saved=JSON.parse(sessionStorage.getItem(breakfastToppingKey(dish))||'[]');
-  if(Array.isArray(saved))choices=saved.slice(0,20).map(value=>Object.hasOwn(breakfastToppingOptions,value)?value:'');
+  if(Array.isArray(saved))choices=saved.slice(0,99999).map(value=>Object.hasOwn(breakfastToppingOptions,value)?value:'');
  }catch{}
  breakfastToppings.set(dish,choices);
 }
@@ -1719,7 +1719,7 @@ function mountBreakfastServing(product,selection){
  const controls=new Map();
  const selected=()=>host.querySelector('input[data-combo-choice]:checked')?.value||'';
  function available(row){
-   return Math.max(0,Math.min(20,cartLimit(row))-qty(row.id));
+   return Math.max(0,cartLimit(row)-qty(row.id));
  }
  function canAdd(){
    const servings=[product,...extras.filter(extra=>quantities.get(extra.id)>0).map(extra=>extra.product)];
@@ -1801,14 +1801,14 @@ function readCartDraft(){
    if(!Array.isArray(row))continue;
    const [id,quantity,draft]=row;
    if(draft&&configurable&&/^[0-9a-f-]{36}$/i.test(draft.productId||'')&&
-      Number.isInteger(quantity)&&quantity>=1&&quantity<=20&&
+      Number.isInteger(quantity)&&quantity>=1&&quantity<=99999&&
       draft.selection?.choices&&draft.selection?.extras&&id===configurable.lineKey(draft.productId,draft.selection)){
      comboDrafts.set(id,draft);
      cart.set(id,quantity);
      continue;
    }
    if(typeof id==='string' && /^[0-9a-f-]{36}(?:~(?:[0-9a-f-]{36}|egg:[1-9][0-9]{0,5}))?$/i.test(id)&&
-      Number.isInteger(quantity)&&quantity>=1&&quantity<=20)cart.set(id,quantity);
+      Number.isInteger(quantity)&&quantity>=1&&quantity<=99999)cart.set(id,quantity);
   }
  }catch{}
 }
@@ -2323,7 +2323,7 @@ function cartLimit(p,limits=componentLimits()){
   }
   maximum=Math.min(maximum,Math.floor((left+1e-8)/portions));
  }
- return Math.max(0,maximum);
+ return Math.max(0,Math.min(99999,Math.floor(maximum)));
 }
 function shortages(){
  const limits=componentLimits();
@@ -2399,7 +2399,7 @@ function showDish(p, focusSelector, replacedProductId=null, currentSelection=nul
   if(extraEgg){
     let portions=Math.max(1,Number(currentSelection?.portions)||1);
     const portionControls=$('eggPortions');
-    const canAdd=choice=>qty(choice.id)+portions<=Math.min(20,cartLimit(choice))&&(qty(choice.id)>0||cart.size<25);
+    const canAdd=choice=>qty(choice.id)+portions<=cartLimit(choice)&&(qty(choice.id)>0||cart.size<25);
     const serving=extras=>p.eggUnitsPerPortion?configurable.eggServing(p,extras):extras?extraEgg:p;
     eggChoice=configurable.mountEggExtras($('eggConfigurator'),{
       caption:t('Дополнительное яйцо'),
@@ -2409,7 +2409,7 @@ function showDish(p, focusSelector, replacedProductId=null, currentSelection=nul
         const used=[...cart].reduce((total,[id,quantity])=>
           total+(products.find(row=>row.id===id)?.eggUnitsPerPortion||0)*quantity,0);
         const free=Math.max(0,p.eggStockAvailable-used);
-        const limit=p.eggUnitsPerPortion?Math.min(20,Math.floor(free/p.eggUnitsPerPortion)):1;
+        const limit=p.eggUnitsPerPortion?Math.floor(free/p.eggUnitsPerPortion):1;
         portions=Math.max(1,Math.min(portions,limit));
         portionControls.querySelector("output").value=String(portions);
         portionControls.querySelector('[data-egg-portion="-1"]').disabled=busy||!!pending||portions<=1;
@@ -2460,7 +2460,7 @@ function saveComboSelection(product,selection,price,replacedProductId,configurat
  const id=configurable.lineKey(productId,selection);
  const oldId=product.comboSelection?product.id:null;
  const quantity=(oldId===id?0:qty(id))+(oldId?qty(oldId):1);
- if(busy||pending||!quantity||quantity>20||(!oldId&&!qty(id)&&cart.size>=25&&qty(replacedProductId)!==1))return false;
+ if(busy||pending||!quantity||quantity>99999||(!oldId&&!qty(id)&&cart.size>=25&&qty(replacedProductId)!==1))return false;
  const replacedQuantity=replacedProductId?qty(replacedProductId):0;
  if(replacedQuantity===1)cart.delete(replacedProductId);
  if(replacedQuantity>1)cart.set(replacedProductId,replacedQuantity-1);
@@ -2586,7 +2586,7 @@ function canAddFamilySet(lines){
  if(busy||pending||shortages())return false;
  const positions=new Set(cart.keys());
  for(const {dish,quantity} of lines){
-  if(!dish||qty(dish.id)+quantity>Math.min(20,cartLimit(dish)))return false;
+  if(!dish||qty(dish.id)+quantity>cartLimit(dish))return false;
   if(products.some(p=>p.isPreorder&&p.productId===dish.id&&qty(p.id)))return false;
   positions.add(dish.id);
  }
@@ -2877,8 +2877,8 @@ function renderCartRow(product){
    </div>
  </div>`;
 }
-function lock(){eggChoice?.sync();const limits=componentLimits();$('products').querySelectorAll('[data-inline-combo] .storefront-combo-configurator').forEach(panel=>{panel.inert=busy||!!pending;});document.querySelectorAll('[data-family-set]').forEach(button=>{button.disabled=!canAddFamilySet(familySetLines(familySetRecipes[Number(button.dataset.familySet)][1]));});$('backToCart').disabled=busy||!!pending;$('clearCart').hidden=!cart.size||busy||!!pending;$('customerFields').disabled=busy||!!pending;document.querySelectorAll('[data-change]').forEach(b=>{const p=products.find(p=>p.id===b.dataset.id);b.disabled=busy||!!pending||(Number(b.dataset.change)>0&&p&&qty(p.id)>=Math.min(20,cartLimit(p,limits)));});$('closeCart').disabled=busy;$('form').setAttribute('aria-busy',String(busy));}
-function change(id,delta,topping){if(busy||pending)return;const p=products.find(p=>p.id===id);if(!p||p.catalog_preview)return;if(delta>0&&qty(id)>=Math.min(20,cartLimit(p)))return;const next=Math.max(0,qty(id)+delta);if(delta>0&&!p.comboSelection&&!p.eggUnitsPerPortion&&[...cart].some(([other,n])=>n>0&&other!==id&&(products.find(x=>x.id===other)?.productId||other)===(p.productId||p.id))){$('dishDetails').close();$('openCart').click();status('Для одного блюда выберите готовые порции или одну будущую партию.',true);return;}if(!qty(id)&&next&&cart.size>=25)return;dismissCartFeedback();const toppingDish=breakfastToppingDishes.get(p.sku);
+function lock(){eggChoice?.sync();const limits=componentLimits();$('products').querySelectorAll('[data-inline-combo] .storefront-combo-configurator').forEach(panel=>{panel.inert=busy||!!pending;});document.querySelectorAll('[data-family-set]').forEach(button=>{button.disabled=!canAddFamilySet(familySetLines(familySetRecipes[Number(button.dataset.familySet)][1]));});$('backToCart').disabled=busy||!!pending;$('clearCart').hidden=!cart.size||busy||!!pending;$('customerFields').disabled=busy||!!pending;document.querySelectorAll('[data-change]').forEach(b=>{const p=products.find(p=>p.id===b.dataset.id);b.disabled=busy||!!pending||(Number(b.dataset.change)>0&&p&&qty(p.id)>=cartLimit(p,limits));});$('closeCart').disabled=busy;$('form').setAttribute('aria-busy',String(busy));}
+function change(id,delta,topping){if(busy||pending)return;const p=products.find(p=>p.id===id);if(!p||p.catalog_preview)return;const next=Math.max(0,qty(id)+delta);if(!Number.isSafeInteger(next)||delta>0&&next>cartLimit(p))return;if(delta>0&&!p.comboSelection&&!p.eggUnitsPerPortion&&[...cart].some(([other,n])=>n>0&&other!==id&&(products.find(x=>x.id===other)?.productId||other)===(p.productId||p.id))){$('dishDetails').close();$('openCart').click();status('Для одного блюда выберите готовые порции или одну будущую партию.',true);return;}if(!qty(id)&&next&&cart.size>=25)return;dismissCartFeedback();const toppingDish=breakfastToppingDishes.get(p.sku);
 if(toppingDish){
  const choices=breakfastToppings.get(toppingDish);
  const previous=qty(id);
