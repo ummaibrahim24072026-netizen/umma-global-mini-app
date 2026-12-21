@@ -27,11 +27,38 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,30));
 try{
   w.ummaStaffAuth={credential:()=>"web:qa",actorId:()=>10};
   w.AbortSignal=AbortSignal;
-  let lost=false;
+  let lost=false,supplyLost=false;
+  const supplyDrafts=[];
+  w.confirm=()=>true;
   w.fetch=async(_url,options)=>{
     assert.equal(options.headers["x-umma-staff"],"web:qa");
     const request=JSON.parse(options.body);
     requests.push(request);
+    if(request.action==="stocktake_draft"){
+      if(request.operation==="prepare")return Response.json({ok:true,data:{draft_id:"qa-stocktake",revision:0,status:"draft",lines:[]}});
+      if(request.operation==="save")return Response.json({ok:true,data:{draft_id:"qa-stocktake",revision:1,status:"draft",lines:request.payload.lines}});
+    }
+    if(request.action==="location_controls")return Response.json({ok:true,data:{from_date:"2026-11-23",through_date:"2026-12-22",locations:[
+      {name:"Current cafe",active:true,current_operating_model:"owned",metrics:{completed_orders:3,completed_order_total_vnd:300000,confirmed_receipts_vnd:300000,recorded_refunds_vnd:0,recorded_expenses_vnd:10000,positive_stock_items:2,missing_cost_items:1,stock_anomalies:0,known_stock_value_vnd:50000}},
+      {name:"Demo Paramount",code:"VN-DEMO-002",active:false,current_operating_model:"unassigned",metrics:null}
+    ]}});
+    if(request.action==="supply_drafts"){
+      if(request.operation==="list")return Response.json({ok:true,data:{
+        outlets:[{code:"VN-DEMO-002",display_name:"Demo Outlet",country:"Vietnam",city:"Demo",status:"planned",location_id:null}],
+        sources:[{id:"cafe",name:"Demo Kitchen",country:"Vietnam",city:"Demo"}],
+        items:[{id:"rice",name_ru:"Рис",base_unit:"kg"}],drafts:supplyDrafts
+      }});
+      if(request.operation==="create"){
+        const p=request.payload;
+        if(!supplyDrafts.some(d=>d.id===p.id))supplyDrafts.push({...p,status:"draft",created_at:"2026-12-02T00:00:00Z",lines:p.lines.map(li=>({...li,name_ru:"Рис",base_unit:"kg"}))});
+        if(!supplyLost){supplyLost=true;throw Error("Связь прервалась");}
+        return Response.json({ok:true,data:{id:p.id,status:"draft"}});
+      }
+      if(request.operation==="cancel"){
+        supplyDrafts.find(d=>d.id===request.payload.id).status="cancelled";
+        return Response.json({ok:true,data:{id:request.payload.id,status:"cancelled"}});
+      }
+    }
     if(request.action==="suppliers" || request.action==="supplier_save"){
       return Response.json({ok:true,data:{canEdit:true,configured:false,alerts:[],
         suppliers:[{id:"basmati",name:"Басмати",items:[{item_id:"rice",name_ru:"Рис",base_unit:"kg",balance:22}]}]}});
@@ -64,6 +91,55 @@ try{
   await tick();
   assert.match(root.textContent,/550[\s\u00a0]000/);
   assert.equal(requests.filter(r=>r.action==="opening_draft").length,0);
+  assert.equal(requests.some(r=>r.action==="supply_drafts"),false);
+  assert.equal(requests.some(r=>r.action==="stocktake_draft"),false);
+  button("Открыть ведомость").click();
+  await tick();
+  const stocktake=button("Открыть ведомость").closest("section"), countForm=stocktake.querySelector("form");
+  const [areaInput,nameInput,batchInput,noteInput]=countForm.querySelectorAll('input[type="text"]');
+  areaInput.value="Кухня";nameInput.value="Рис";
+  countForm.querySelector('input[type="datetime-local"]').value="2026-12-21T20:00";
+  countForm.dispatchEvent(new w.Event("submit",{bubbles:true,cancelable:true}));
+  await tick();
+  assert.equal(requests.some(r=>r.action==="stocktake_draft"&&r.operation==="save"),false);
+  countForm.querySelector('input[type="number"]').value="0";
+  countForm.dispatchEvent(new w.Event("submit",{bubbles:true,cancelable:true}));
+  await tick();
+  const countRequest=requests.find(r=>r.action==="stocktake_draft"&&r.operation==="save");
+  assert.equal(countRequest.payload.lines[0].quantity,0);
+  assert.equal(countRequest.payload.lines[0].observed_at,"2026-12-21T20:00:00+07:00");
+  assert.match(stocktake.textContent,/Рис · 0 kg/);
+  assert.equal(requests.some(r=>r.action==="post"),false);
+  assert.equal(requests.some(r=>r.action==="location_controls"),false);
+  button("Показать показатели").click();
+  await tick();
+  assert.equal(requests.find(r=>r.action==="location_controls").days,30);
+  const control=button("Показать показатели").closest("section");
+  assert.match(control.textContent,/Current cafe/);
+  assert.match(control.textContent,/Demo Paramount/);
+  assert.match(control.textContent,/Нет данных учёта/);
+  assert.match(control.textContent,/Позиций без себестоимости1/);
+  button("Открыть заявки").click();
+  await tick();
+  const supply=button("Открыть заявки").closest("section");
+  const [dest,from,item]=supply.querySelectorAll("select");
+  assert.equal(dest.value,"VN-DEMO-002");
+  from.value="cafe";item.value="rice";
+  supply.querySelector('input[type="number"]').value="2";
+  button("Сохранить черновик").click();
+  await tick();
+  assert.equal(supplyDrafts.length,1);
+  button("Повторить сохранение").click();
+  await tick();
+  const createCalls=requests.filter(r=>r.action==="supply_drafts"&&r.operation==="create");
+  assert.equal(createCalls.length,2);
+  assert.deepEqual(createCalls[0].payload,createCalls[1].payload);
+  assert.equal(supplyDrafts.length,1);
+  assert.match(supply.textContent,/Рис · 2 кг/);
+  button("Отменить").click();
+  await tick();
+  assert.equal(supplyDrafts[0].status,"cancelled");
+  assert.equal(requests.filter(r=>r.action==="post").length,0);
   button("Проверить остатки").click();
   await tick();
   assert.match(root.textContent,/Из них без оценки 1/);
@@ -194,5 +270,6 @@ try{
   await tick();
   button("Ингредиенты").click();
   assert.equal(button("Проверить остатки"),undefined);
+  assert.equal(button("Открыть заявки"),undefined);
   console.log("PASS owner UI: inventory, safe invoice review, explicit confirmation, exact replay, purchase filters, receipt access and multilingual owner-only stock review.");
 } finally {w.close();}

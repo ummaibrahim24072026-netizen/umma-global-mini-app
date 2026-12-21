@@ -695,6 +695,201 @@
     })));
     return box;
   }
+  function supplyDraftPanel(){
+    const language=(window.ummaI18n?.language || document.documentElement.lang || "ru").split("-")[0];
+    const copy=({
+      ru:["Заявки на снабжение","Открыть заявки","Получатель","Источник продукции","Добавить позицию","Количество","Примечание","Сохранить черновик","Черновик не резервирует и не списывает товар, не вызывает курьера.","Черновики","Отменить","Отменить этот черновик?","Отменён","Черновик","Выберите источник, получателя, товар и положительное количество.","Уточните количество (до 3 знаков после запятой).","Повторить сохранение","Сохранено","Удалить строку","Выберите товар","Выберите точку","Нет заявок","Подготовка к открытию"],
+      vi:["Yêu cầu cấp hàng","Mở yêu cầu","Nơi nhận","Nơi cấp hàng","Thêm mặt hàng","Số lượng","Ghi chú","Lưu bản nháp","Bản nháp không giữ hàng, không trừ kho và không gọi giao hàng.","Bản nháp","Hủy","Hủy bản nháp này?","Đã hủy","Bản nháp","Chọn nơi cấp, nơi nhận, mặt hàng và số lượng dương.","Kiểm tra số lượng (tối đa 3 chữ số thập phân).","Thử lưu lại","Đã lưu","Xóa dòng","Chọn mặt hàng","Chọn cơ sở","Chưa có yêu cầu","Đang chuẩn bị khai trương"],
+      en:["Supply requests","Open requests","Destination","Supply source","Add item","Quantity","Note","Save draft","Drafts do not reserve or deduct stock or dispatch a courier.","Drafts","Cancel","Cancel this draft?","Cancelled","Draft","Choose a source, destination, item and positive quantity.","Check quantity (up to 3 decimal places).","Retry saving","Saved","Remove row","Select item","Select location","No requests","Preparing to open"]
+    })[language] || ["Заявки на снабжение","Открыть заявки","Получатель","Источник продукции","Добавить позицию","Количество","Примечание","Сохранить черновик","Черновик не резервирует и не списывает товар, не вызывает курьера.","Черновики","Отменить","Отменить этот черновик?","Отменён","Черновик","Выберите источник, получателя, товар и положительное количество.","Уточните количество (до 3 знаков после запятой).","Повторить сохранение","Сохранено","Удалить строку","Выберите товар","Выберите точку","Нет заявок","Подготовка к открытию"];
+    const panel=el("section",null,{className:"owner-card"}), content=el("div");
+    const api=(operation,payload={})=>request("supply_drafts",{operation,payload});
+    const recoveryKey="umma:erp:supply:pending:"+window.ummaStaffAuth.actorId();
+    const recover=()=>{try{return JSON.parse(sessionStorage.getItem(recoveryKey)||"null");}catch{return null;}};
+    function keep(payload){try{if(payload) sessionStorage.setItem(recoveryKey,JSON.stringify(payload));else sessionStorage.removeItem(recoveryKey);}catch{}}
+    async function load(){
+      const {data:result}=await api("list");
+      content.replaceChildren();
+      const destination=select(Object.fromEntries(result.outlets.map(n=>[n.code,n.display_name+" · "+n.code+(n.status==="planned"?" · "+copy[22]:"")])),"",copy[20]);
+      const source=select({},"",copy[20]);
+      function sources(){
+        const target=result.outlets.find(n=>n.code===destination.value);
+        const options=Object.fromEntries(result.sources.filter(s=>target && s.country===target.country && s.city===target.city && s.id!==target.location_id).map(s=>[s.id,s.name]));
+        source.replaceChildren(el("option",copy[20],{value:""}),...Object.entries(options).map(([id,name])=>el("option",name,{value:id})));
+      }
+      destination.onchange=sources;
+      const notes=el("textarea",null,{maxLength:500,rows:2});
+      const rows=el("div"), form=el("div");
+      let rowList=[];
+      const options=Object.fromEntries(result.items.map(i=>[i.id,i["name_"+language]||i.name_ru]));
+      function add(){
+        if(rowList.length>=100)return;
+        const row=el("div",null,{className:"owner-actions"});
+        const item=select(options,"",copy[19]), qty=number("", "0.001"), unit=el("span");
+        item.onchange=()=>{unit.textContent=result.items.find(i=>i.id===item.value)?.base_unit || "";};
+        const entry={row,item,qty}; rowList.push(entry);
+        row.append(item,field(copy[5],qty),unit,btn(copy[18],()=>{row.remove();rowList=rowList.filter(r=>r!==entry);}));
+        rows.append(row);
+      }
+      let pendingDraft=recover();
+      let save;
+      async function submit(){
+        if(!pendingDraft){
+          if(!destination.value||!source.value||!rowList.length||rowList.some(r=>!r.item.value||!r.qty.value||Number(r.qty.value)<=0)) throw Error(copy[14]);
+          const lines=rowList.map(r=>({stock_item_id:r.item.value,quantity:Number(r.qty.value)}));
+          if(lines.some(x=>!Number.isFinite(x.quantity)||x.quantity>999999999||Math.abs(Math.round(x.quantity*1000)-x.quantity*1000)>1e-6)||new Set(lines.map(x=>x.stock_item_id)).size!==lines.length) throw Error(copy[15]);
+          pendingDraft={id:crypto.randomUUID(),source_location_id:source.value,destination_code:destination.value,note:notes.value.trim(),lines};
+          keep(pendingDraft);
+          for(const item of form.querySelectorAll("input,select,textarea,button")) if(item!==save)item.disabled=true;
+          save.textContent=copy[16];
+        }
+        try {
+          await api("create",pendingDraft);
+        } catch(error) {
+          if(error instanceof ValidationError){keep(null);pendingDraft=null;await load();}
+          throw error;
+        }
+        keep(null);pendingDraft=null;
+        await load();status(copy[17]);
+      }
+      save=btn(pendingDraft?copy[16]:copy[7],()=>run(submit),true);
+      if(pendingDraft){
+        form.append(el("p",copy[16]),save);
+      }else{
+        form.append(field(copy[2],destination),field(copy[3],source),rows,btn(copy[4],add),field(copy[6],notes),save);
+        if(result.outlets.length===1){destination.value=result.outlets[0].code;sources();}
+        add();
+      }
+      content.append(form,el("h3",copy[9]));
+      if(!result.drafts.length)content.append(el("p",copy[21]));
+      for(const d of result.drafts){
+        const box=el("section",null,{className:"owner-card"});
+        const name=result.outlets.find(n=>n.code===d.destination_code)?.display_name||d.destination_code;
+        const from=result.sources.find(n=>n.id===d.source_location_id)?.name||d.source_location_id;
+        box.append(el("h3",from+" → "+name),el("p",(d.status==="cancelled"?copy[12]:copy[13])+" · "+formatDate.format(new Date(d.created_at))));
+        const items=el("ul");
+        for(const li of d.lines)items.append(el("li",(li["name_"+language]||li.name_ru)+" · "+displayQty(li.quantity,li.base_unit)));
+        box.append(items);
+        if(d.note)box.append(el("p",d.note));
+        if(d.status==="draft")box.append(btn(copy[10],()=>{if(window.confirm(copy[11]))run(async()=>{await api("cancel",{id:d.id});await load();status("");});}));
+        content.append(box);
+      }
+    }
+    panel.append(el("h2",copy[0]),el("p",copy[8]),btn(copy[1],()=>run(load)),content);
+    return panel;
+  }
+  function stocktakeDraftPanel(){
+    const language=(window.ummaI18n?.language || document.documentElement.lang || "ru").split("-")[0];
+    const copy=({
+      ru:["Вечерняя ревизия","Открыть ведомость","Дата ревизии","Фактическое место хранения","Категория","Наименование","Количество","Единица","Партия (если есть)","Примечание","Дата и время пересчёта (Вьетнам)","Сохранить наблюдение","Не проведено. Пустая строка не означает ноль. Считайте физический товар один раз, не дублируйте порции меню.","Сырьё","Полуфабрикаты","Готовая продукция","Товары","Упаковка","Прочее","Записано позиций","Открываем ведомость…","Сохраняем наблюдение…","Уточните количество, место, название и время."],
+      en:["Physical stocktake","Open draft","Count date","Physical storage area","Category","Item name","Quantity","Unit","Batch (optional)","Note","Count time (Vietnam)","Save observation","Unposted. Blank does not mean zero. Count a physical item only once, not every menu portion.","Raw materials","Semi-finished","Finished goods","Retail goods","Packaging","Other","Recorded lines","Opening draft…","Saving observation…","Enter quantity, area, item and count time."],
+      vi:["Kiểm kê thực tế","Mở bản nháp","Ngày kiểm kê","Vị trí lưu kho thực tế","Nhóm","Tên mặt hàng","Số lượng","Đơn vị","Lô (nếu có)","Ghi chú","Thời điểm kiểm kê (Việt Nam)","Lưu số kiểm kê","Chưa ghi sổ. Ô trống không phải số không. Chỉ đếm hàng thực tế một lần, không đếm trùng các khẩu phần.","Nguyên liệu","Bán thành phẩm","Thành phẩm","Hàng hóa","Bao bì","Khác","Dòng đã ghi","Đang mở…","Đang lưu…","Nhập số lượng, vị trí, tên và thời điểm kiểm kê."]
+    })[language] || ["Вечерняя ревизия","Открыть ведомость","Дата ревизии","Фактическое место хранения","Категория","Наименование","Количество","Единица","Партия (если есть)","Примечание","Дата и время пересчёта (Вьетнам)","Сохранить наблюдение","Не проведено. Пустая строка не означает ноль. Считайте физический товар один раз, не дублируйте порции меню.","Сырьё","Полуфабрикаты","Готовая продукция","Товары","Упаковка","Прочее","Записано позиций","Открываем ведомость…","Сохраняем наблюдение…","Уточните количество, место, название и время."];
+    const section=el("section",null,{className:"owner-card"});
+    const date=el("input",null,{type:"date",value:today()});
+    const output=el("div");output.setAttribute("aria-live","polite");
+    let draft=null,pending=null;
+    const categories={raw_material:copy[13],semi_finished:copy[14],finished_good:copy[15],retail_goods:copy[16],packaging:copy[17],other:copy[18]};
+    const area=el("input",null,{type:"text",maxLength:100,required:true});
+    const category=select(categories,"raw_material");
+    const name=el("input",null,{type:"text",maxLength:180,required:true});
+    const qty=number("",0.001);qty.required=true;
+    const unit=select({kg:"kg",g:"g",l:"l",ml:"ml",pcs:"pcs",portion:"portion",pack:"pack"},"kg");
+    const batch=el("input",null,{type:"text",maxLength:120});
+    const note=el("input",null,{type:"text",maxLength:500});
+    const observed=el("input",null,{type:"datetime-local",required:true});
+    const form=el("form");form.hidden=true;
+    const save=el("button",copy[11],{type:"submit",className:"owner-primary"});
+    form.append(field(copy[3],area),field(copy[4],category),field(copy[5],name),field(copy[6],qty),field(copy[7],unit),field(copy[8],batch),field(copy[9],note),field(copy[10],observed),save);
+    function draw(){
+      output.replaceChildren(el("p",copy[19]+": "+draft.lines.length));
+      for(const line of draft.lines)output.append(el("p",[categories[line.category],line.area,line.item_name,String(line.quantity)+" "+line.unit,line.batch_ref].filter(Boolean).join(" · ")));
+      form.hidden=draft.status!=="draft";
+    }
+    date.onchange=()=>{draft=null;pending=null;form.hidden=true;output.replaceChildren();};
+    const open=btn(copy[1],()=>run(async()=>{
+      const {data:loaded}=await request("stocktake_draft",{operation:"prepare",payload:{count_date:date.value}});
+      draft=loaded;pending=null;draw();status("");
+    },copy[20]),true);
+    form.onsubmit=event=>{
+      event.preventDefault();
+      if(!draft)return;
+      if(!area.value.trim()||!name.value.trim()||qty.value===""||!observed.value||!Number.isFinite(Number(qty.value))||Number(qty.value)<0){status(copy[22],true);return;}
+      const values={area:area.value.trim(),category:category.value,item_name:name.value.trim(),quantity:Number(qty.value),unit:unit.value,batch_ref:batch.value.trim(),note:note.value.trim(),observed_at:observed.value+":00+07:00"};
+      const signature=JSON.stringify(values);
+      if(!pending||pending.signature!==signature)pending={signature,line:{id:crypto.randomUUID(),...values}};
+      run(async()=>{
+        const {data:saved}=await request("stocktake_draft",{operation:"save",payload:{draft_id:draft.draft_id,revision:draft.revision,lines:[pending.line]}});
+        draft=saved;pending=null;name.value="";qty.value="";batch.value="";note.value="";draw();status("");
+      },copy[21]);
+    };
+    section.append(el("h2",copy[0]),el("p",copy[12]),field(copy[2],date),open,output,form);
+    return section;
+  }
+  function locationControlsPanel(){
+    const lang=(window.ummaI18n?.language || document.documentElement.lang || "ru").split("-")[0];
+    const copy=({
+      ru:["Учёт по точкам","Показать показатели","Загрузка…","7 дней","30 дней","90 дней","Собственная","Франшиза","Оператор не назначен","Нет данных учёта","Завершённые заказы","Сумма завершённых заказов","Подтверждённые поступления","Возвраты","Записанные расходы","Позиций с остатком","Позиций без себестоимости","Нарушения остатков","Стоимость только оценённых остатков","Данные по локации, не по юридическому оператору. Не прибыль; учёт может быть неполным. Остатки — на момент запроса.","Оператор на текущую дату","Неактивная","Действующая"],
+      vi:["Kế toán theo cơ sở","Xem chỉ số","Đang tải…","7 ngày","30 ngày","90 ngày","Tự sở hữu","Nhượng quyền","Chưa chỉ định đơn vị vận hành","Chưa có dữ liệu kế toán","Đơn đã hoàn thành","Tổng đơn đã hoàn thành","Tiền thu đã xác nhận","Hoàn tiền","Chi phí đã ghi nhận","Mặt hàng có tồn kho","Mặt hàng thiếu giá vốn","Lỗi tồn kho","Giá trị tồn kho đã định giá","Dữ liệu theo cơ sở, không theo pháp nhân. Không phải lợi nhuận; dữ liệu có thể chưa đầy đủ. Tồn kho tại thời điểm truy vấn.","Đơn vị vận hành hiện tại","Ngừng hoạt động","Đang hoạt động"],
+      en:["Location accounts","Show location metrics","Loading…","7 days","30 days","90 days","Company-owned","Franchise","Operator unassigned","No accounting data","Completed orders","Completed order total","Confirmed receipts","Refunds","Recorded expenses","Items in stock","Items without cost","Stock anomalies","Valued stock only","Data by physical location, not legal operator. Not profit; records may be incomplete. Stock is current at request time.","Current operator","Inactive","Active"]
+    })[lang] || ["Учёт по точкам","Показать показатели","Загрузка…","7 дней","30 дней","90 дней","Собственная","Франшиза","Оператор не назначен","Нет данных учёта","Завершённые заказы","Сумма завершённых заказов","Подтверждённые поступления","Возвраты","Записанные расходы","Позиций с остатком","Позиций без себестоимости","Нарушения остатков","Стоимость только оценённых остатков","Данные по локации, не по юридическому оператору. Не прибыль; учёт может быть неполным. Остатки — на момент запроса.","Оператор на текущую дату","Неактивная","Действующая"];
+    const panel=el("section",null,{className:"owner-card"});
+    const period=select({7:copy[3],30:copy[4],90:copy[5]},"30");
+    period.setAttribute("aria-label",copy[4]);
+    const output=el("div");output.setAttribute("aria-live","polite");
+    const money=new Intl.NumberFormat(({ru:"ru-RU",vi:"vi-VN",en:"en-GB"})[lang]||"ru-RU",{style:"currency",currency:"VND",maximumFractionDigits:0});
+    period.onchange=()=>output.replaceChildren();
+    const show=btn(copy[1],()=>run(async()=>{
+      output.replaceChildren();
+      const days=Number(period.value);
+      const {data:report}=await request("location_controls",{days});
+      if(Number(period.value)!==days)return;
+      output.append(el("p",report.from_date+" — "+report.through_date+" (VN)"));
+      for(const loc of report.locations){
+        const card=el("section",null,{className:"owner-card"});
+        const model=loc.current_operating_model==="owned"?copy[6]:loc.current_operating_model==="franchise"?copy[7]:copy[8];
+        card.append(el("h3",loc.name),el("p",[loc.code,loc.city,loc.active?copy[22]:copy[21]].filter(Boolean).join(" · ")),el("p",copy[20]+": "+model+(loc.current_legal_operator?" · "+loc.current_legal_operator:"")));
+        const m=loc.metrics;
+        if(!m){card.append(el("p",copy[9]));output.append(card);continue;}
+        const list=el("dl");
+        for(const [label,value] of [[copy[10],m.completed_orders],[copy[11],money.format(m.completed_order_total_vnd)],[copy[12],money.format(m.confirmed_receipts_vnd)],[copy[13],money.format(m.recorded_refunds_vnd)],[copy[14],money.format(m.recorded_expenses_vnd)],[copy[15],m.positive_stock_items],[copy[16],m.missing_cost_items],[copy[17],m.stock_anomalies],[copy[18],money.format(m.known_stock_value_vnd)]]) list.append(el("dt",label),el("dd",String(value)));
+        card.append(list);output.append(card);
+      }
+      status("");
+    },copy[2]),true);
+    panel.append(el("h2",copy[0]),el("p",copy[19]),period,show,output);
+    return panel;
+  }
+  function networkReadinessPanel(){
+    const language=(window.ummaI18n?.language || document.documentElement.lang || "ru").split("-")[0];
+    const copy=({
+      ru:["Контроль сети","Проверить точки","Проверяем сеть…","Действующая","Неактивная","Позиции с остатками","Готовая продукция без связи с меню","Утверждённые техкарты владельца","Последняя учётная ревизия","Проведённые производственные партии","Проверка остатков отключена","Проверка остатков не приостановлена","Нет данных","Это учётные данные, не подтверждение фактических остатков.","Операции производства владельца","Нарушения резервов"],
+      vi:["Kiểm soát mạng lưới","Kiểm tra cơ sở","Đang kiểm tra…","Đang hoạt động","Ngừng hoạt động","Mặt hàng có tồn kho","Thành phẩm chưa liên kết thực đơn","Công thức đã được chủ duyệt","Kiểm kê ghi nhận gần nhất","Lô sản xuất đã ghi sổ","Kiểm tra tồn kho đang tạm dừng","Kiểm tra tồn kho không bị tạm dừng","Chưa có dữ liệu","Dữ liệu sổ sách, không xác nhận tồn kho thực tế.","Nghiệp vụ sản xuất của chủ","Lỗi giữ hàng"],
+      en:["Network readiness","Check locations","Checking network…","Active","Inactive","Items with stock","Finished items not linked to menu","Owner-approved recipes","Last recorded count","Posted production batches","Stock checks paused","Stock checks not paused","No data","Accounting records do not verify physical stock.","Owner production operations","Reservation violations"]
+    })[language] || ["Контроль сети","Проверить точки","Проверяем сеть…","Действующая","Неактивная","Позиции с остатками","Готовая продукция без связи с меню","Утверждённые техкарты владельца","Последняя учётная ревизия","Проведённые производственные партии","Проверка остатков отключена","Проверка остатков не приостановлена","Нет данных","Это учётные данные, не подтверждение фактических остатков.","Операции производства владельца","Нарушения резервов"];
+    const panel=el("section",null,{className:"owner-card"});
+    const report=el("div"); report.setAttribute("aria-live","polite");
+    const locale=({ru:"ru-RU",vi:"vi-VN",en:"en-GB"})[language] || "ru-RU";
+    const date=value=>value ? new Intl.DateTimeFormat(locale,{dateStyle:"short",timeStyle:"short",timeZone:"UTC"}).format(new Date(value))+" UTC" : copy[12];
+    const check=btn(copy[1],()=>run(async()=>{
+      report.replaceChildren();
+      const {data:network}=await request("network_readiness");
+      report.append(el("p",date(network.as_of)));
+      for(const location of network.locations){
+        const card=el("section",null,{className:"owner-card"});
+        card.append(el("h3",location.name),el("p",[location.city,location.country,location.is_active ? copy[3]:copy[4]].filter(Boolean).join(" · ")));
+        if(["cafe","restaurant"].includes(location.location_type)) card.append(el("p",location.cafe_stock_checks_paused ? copy[10]:copy[11]));
+        const metrics=[[copy[5],location.positive_stock_items],[copy[6],location.unlinked_finished_stock_items],[copy[7],location.approved_owner_recipes],[copy[8],date(location.last_recorded_count)],[copy[9],location.posted_production_batches],[copy[14],location.recorded_owner_production_operations],[copy[15],location.reservation_violations]];
+        const list=el("dl");
+        for(const [label,value] of metrics) list.append(el("dt",String(label)),el("dd",String(value)));
+        card.append(list);
+        report.append(card);
+      }
+      status("");
+    },copy[2]),true);
+    panel.append(el("h2",copy[0]),el("p",copy[13]),check,report);
+    return panel;
+  }
   function render(){
     if(data?.role==="kitchen" && activeTab==="purchases") activeTab="ingredients";
     for(const button of nav.children){
@@ -712,7 +907,7 @@
     if(activeTab==="ingredients" && embeddedKitchen) return;
     if(activeTab==="ingredients" || activeTab==="finished"){
       stats.append(stockPanel());
-      if(activeTab==="ingredients" && data.role==="owner") stats.append(openingReviewPanel());
+      if(activeTab==="ingredients" && data.role==="owner") stats.append(stocktakeDraftPanel(),locationControlsPanel(),networkReadinessPanel(),supplyDraftPanel(),openingReviewPanel());
     }
     else if(activeTab==="purchases") stats.append(purchasesPanel());
     else if(activeTab==="recipes") stats.append(recipePanel());

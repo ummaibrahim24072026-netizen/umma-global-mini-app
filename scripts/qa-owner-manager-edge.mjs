@@ -13,6 +13,10 @@ const dashboard={role,stock:[{id:rice,name_ru:"Рис",name_vi:"Gạo",base_unit
 const db={
   async rpc(name,args){
     calls.push({name,args});
+    if(name==="erp_supply_drafts_owner") return role==="owner" ? {data:{action:args.p_action}} : {error:{code:"42501"}};
+    if(name==="erp_stocktake_draft_owner") return role==="owner" ? {data:{status:"draft",lines:[]}} : {error:{code:"42501"}};
+    if(name==="erp_location_controls") return role==="owner" ? {data:{locations:[]}} : {error:{code:"42501"}};
+    if(name==="erp_network_readiness") return role==="owner" ? {data:{locations:[]}} : {error:{code:"42501"}};
     if(name==="cafe_owner_dashboard") return {data:{...dashboard,role}};
     if(name==="cafe_owner_opening_review") return role==="owner" ? {data:{rows:[]}} : {error:{code:"42501"}};
     if(["cafe_owner_opening_draft","cafe_owner_opening_draft_save","cafe_owner_opening_trial","cafe_owner_opening_trial_start"].includes(name)){
@@ -73,6 +77,34 @@ function request(action,fields={},file,token="web:valid"){
   return handler(new Request("https://qa.invalid",{method:"POST",body,headers}));
 }
 assert.equal((await request("dashboard",{},null,"invalid")).status,401);
+assert.equal((await request("network_readiness",{},null,"invalid")).status,401);
+assert.equal((await request("supply_drafts",{operation:"list"},null,"invalid")).status,401);
+assert.equal((await request("supply_drafts",{operation:"dispatch"})).status,400);
+assert.deepEqual(await (await request("supply_drafts",{operation:"list",p_actor:12})).json(),{ok:true,data:{action:"list"}});
+assert.deepEqual(calls.at(-1),{name:"erp_supply_drafts_owner",args:{p_actor:10,p_action:"list",p_payload:{}}});
+role="manager";
+assert.equal((await request("supply_drafts",{operation:"list"})).status,403);
+role="owner";
+assert.deepEqual(await (await request("network_readiness",{p_actor:12})).json(),{ok:true,data:{locations:[]}});
+assert.deepEqual(calls.at(-1),{name:"erp_network_readiness",args:{p_actor:10}});
+role="manager";
+assert.equal((await request("network_readiness",{p_actor:10})).status,403);
+role="owner";
+assert.equal((await request("stocktake_draft",{operation:"prepare",payload:{count_date:"2026-12-21"}},null,"invalid")).status,401);
+assert.equal((await request("stocktake_draft",{operation:"post"})).status,400);
+assert.deepEqual(await (await request("stocktake_draft",{operation:"prepare",payload:{count_date:"2026-12-21",location_id:randomUUID()},p_actor:99})).json(),{ok:true,data:{status:"draft",lines:[]}});
+assert.deepEqual(calls.at(-1),{name:"erp_stocktake_draft_owner",args:{p_actor:10,p_action:"prepare",p_payload:{location_id:locationId,count_date:"2026-12-21"}}});
+role="manager";
+assert.equal((await request("stocktake_draft",{operation:"prepare",payload:{count_date:"2026-12-21"}})).status,403);
+role="owner";
+assert.equal((await request("location_controls",{days:30},null,"invalid")).status,401);
+assert.equal((await request("location_controls",{days:31})).status,400);
+assert.equal((await request("location_controls",{days:"30"})).status,400);
+assert.deepEqual(await (await request("location_controls",{days:30,p_actor:12})).json(),{ok:true,data:{locations:[]}});
+assert.deepEqual(calls.at(-1),{name:"erp_location_controls",args:{p_actor:10,p_days:30}});
+role="manager";
+assert.equal((await request("location_controls",{days:30})).status,403);
+role="owner";
 assert.equal((await request("opening_review",{},null,"invalid")).status,401);
 assert.deepEqual(await (await request("opening_review",{p_actor:12})).json(),{ok:true,data:{rows:[]}});
 assert.deepEqual(calls.at(-1),{name:"cafe_owner_opening_review",args:{p_actor:10,p_location:locationId}});
