@@ -1,5 +1,6 @@
 (()=>{
  'use strict';
+ const scriptBase=document.currentScript?.src;
  const style=document.createElement('style');
  style.textContent='.umma-grab-staff{width:100%;min-width:0;flex:1 1 100%;box-sizing:border-box}.umma-grab-staff p{overflow-wrap:anywhere;margin:4px 0}.umma-grab-staff-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.umma-grab-staff-actions .kitchen-action{box-sizing:border-box;width:100%;min-width:0;min-height:38px;margin:0;padding:7px 8px;white-space:normal;overflow-wrap:anywhere;text-align:center;line-height:1.2}.umma-grab-staff-actions > :first-child{grid-column:1/-1}.umma-grab-staff-actions [role=status]:empty{display:none}';
  document.head.append(style);
@@ -222,6 +223,15 @@
  function trackingLink(view){
   return carrierLink(view?.trackingUrl);
  }
+ function customerTrackingLink(view){
+  const official=trackingLink(view);
+  if(official)return official;
+  if(typeof view?.shareKey!=='string'||!/^[a-f0-9]{64}$/.test(view.shareKey)||['delivered','cancelled','failed','returned'].includes(view.stage))return null;
+  // Hash capabilities are never sent as part of the page URL request.
+  const url=scriptBase?new URL('../../delivery-tracking.html',scriptBase):new URL(location.pathname.endsWith('/menu/')?'../delivery-tracking.html':'delivery-tracking.html',document.baseURI);
+  url.hash=new URLSearchParams({grab:view.shareKey}).toString();
+  return url.href;
+ }
  function trackLabel(locale){
   return localize(['Отследить Grab Express','Track Grab Express','Theo dõi Grab Express'],locale);
  }
@@ -249,5 +259,5 @@
    status.textContent=button.dataset.grabCopy;
   }
  });
- window.ummaGrabTracking={title,trackingLink,trackLabel,carrierLink,staffCard,allingoLink,renderDetails,photoGallery,photoLink,proofPhotos,contactButton};
+ window.ummaGrabTracking={title,trackingLink,customerTrackingLink,trackLabel,carrierLink,staffCard,allingoLink,renderDetails,photoGallery,photoLink,proofPhotos,contactButton};
 })();
