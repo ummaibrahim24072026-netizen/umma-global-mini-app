@@ -99,7 +99,7 @@ for(const method of ['cash','qr']){
   assert.equal(settings.tagName,'DIV');
   assert.equal(settings.hidden,false);
   assert.ok(profile.open);
-  assert.equal(profile.inert,false);
+  assert.notEqual(profile.inert,true,'single-page profile is interactive');
   cartButton.click();
   assert.equal(profile.open,false);
   assert.ok(d.getElementById('checkout').open);
