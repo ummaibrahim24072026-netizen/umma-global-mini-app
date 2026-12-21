@@ -1,4 +1,4 @@
-<!doctype html><html lang="ru" class="web-work-root"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#00B8C8"><title>UMMA · Работа кафе</title><link rel="manifest" href="umma-staff.webmanifest"><link rel="stylesheet" href="css/brand.css?v=palette-2"><link rel="stylesheet" href="css/app.css?v=38"><link rel="stylesheet" href="css/cafe-comfort.css?v=palette-1"><link rel="stylesheet" href="css/cafe-payment.css?v=palette-1"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous"><link rel="stylesheet" href="css/web-operations.css?v=counter-ready-stock-1"><link rel="stylesheet" href="css/workspace-layout.css?v=counter-parity-1"><script defer src="js/core/screen-awake.js?v=1"></script><link rel="stylesheet" href="css/interface-polish.css?v=palette-1"><link rel="stylesheet" href="css/cafe-connect.css?v=photo-visible-4"><link rel="stylesheet" href="css/connect-video-circles.css?v=chat-photo-5"><script defer src="js/core/pwa-registration.js?v=1"></script><link rel="stylesheet" href="css/connect-calls.css?v=call-stability-1"><link rel="stylesheet" href="css/staff-operations.css?v=palette-1"><link rel="stylesheet" href="css/staff-messages-client-theme.css?v=palette-1"><link rel="stylesheet" href="css/staff-chat-fullscreen.css?v=palette-1"><link rel="stylesheet" href="css/delivery-chat.css?v=courier-web-alerts-1"><link rel="stylesheet" href="css/staff-quick-counter.css?v=counter-edit-1"><link rel="stylesheet" href="css/cafe-extras.css?v=dish-actions-1"><link rel="stylesheet" href="css/courier-workspace.css?v=2"><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/cafe-owner-manager.css?v=purchases-1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"><link rel="stylesheet" href="css/counter-issues.css?v=aligned-rows-1"><link rel="stylesheet" href="css/cafe-sales-overview.css?v=app-audience-1"><style>
+<!doctype html><html lang="ru" class="web-work-root"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#00B8C8"><title>UMMA · Работа кафе</title><link rel="manifest" href="umma-staff.webmanifest"><link rel="stylesheet" href="css/brand.css?v=palette-2"><link rel="stylesheet" href="css/app.css?v=38"><link rel="stylesheet" href="css/cafe-comfort.css?v=palette-1"><link rel="stylesheet" href="css/cafe-payment.css?v=palette-1"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous"><link rel="stylesheet" href="css/web-operations.css?v=counter-ready-stock-1"><link rel="stylesheet" href="css/workspace-layout.css?v=counter-parity-1"><script defer src="js/core/screen-awake.js?v=1"></script><link rel="stylesheet" href="css/interface-polish.css?v=palette-1"><link rel="stylesheet" href="css/cafe-connect.css?v=photo-visible-4"><link rel="stylesheet" href="css/connect-video-circles.css?v=chat-photo-5"><script defer src="js/core/pwa-registration.js?v=1"></script><link rel="stylesheet" href="css/connect-calls.css?v=call-stability-1"><link rel="stylesheet" href="css/staff-operations.css?v=palette-1"><link rel="stylesheet" href="css/staff-messages-client-theme.css?v=palette-1"><link rel="stylesheet" href="css/staff-chat-fullscreen.css?v=palette-1"><link rel="stylesheet" href="css/delivery-chat.css?v=courier-web-alerts-1"><link rel="stylesheet" href="css/staff-quick-counter.css?v=point-workspace-2"><link rel="stylesheet" href="css/cafe-extras.css?v=dish-actions-1"><link rel="stylesheet" href="css/courier-workspace.css?v=2"><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/cafe-owner-manager.css?v=purchases-1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"><link rel="stylesheet" href="css/counter-issues.css?v=aligned-rows-1"><link rel="stylesheet" href="css/cafe-sales-overview.css?v=app-audience-1"><style>
 /* Shared menu management: owner workspace and counter modal. */
 #readyStockPanel{color:#163b40}
 #readyStockPanel [hidden]{display:none!important}
@@ -418,24 +418,33 @@
 </section>
 <section id="webPos" class="web-panel counter-panel" hidden>
   <header class="counter-header">
-    <div class="counter-brand"><img src="logo/assets/umma-icon-192.png" width="38" height="38" alt=""><strong>Стойка</strong></div>
-    <button type="button" id="manageCafeRequests" hidden></button><span id="assortmentWorkStatus" role="status"></span><label id="counterCafeLabel">Кафе<select id="posLocation"></select></label>
-    <div class="counter-display-controls">
-      <label for="screenLanguageSetting">Язык клиента</label>
-      <select id="screenLanguageSetting">
-        <option value="ru">Русский</option>
-        <option value="en">English</option>
-        <option value="vi">Tiếng Việt</option>
-      </select>
-      <button id="counterDisplayOpen" type="button" aria-haspopup="dialog" aria-controls="counterDisplayDialog">Подключить табло</button>
+    <div class="counter-brand"><img src="logo/assets/umma-icon-192.png" width="38" height="38" alt=""><div class="counter-brand-copy"><strong>HALAL UMMA</strong><small id="counterLocationName">Стойка</small></div></div>
+    <label id="counterCafeLabel"><span>Точка</span><select id="posLocation" aria-describedby="counterLocationHint"></select><small id="counterLocationHint" hidden>Завершите текущую продажу для смены точки.</small></label>
+    <div class="counter-primary-actions">
+      <button id="counterStockOpen" type="button" aria-haspopup="dialog" aria-controls="counterStockDialog" hidden>Меню и остатки</button>
+      <button type="button" id="manageCafeRequests" hidden>Заявки клиентов</button>
+      <button id="counterExit" type="button">К работе кафе</button>
+      <details id="counterSettings" class="counter-settings">
+        <summary>Настройки</summary>
+        <div class="counter-settings-content">
+          <div class="counter-display-controls">
+            <label for="screenLanguageSetting">Язык табло клиента</label>
+            <select id="screenLanguageSetting">
+              <option value="ru">Русский</option>
+              <option value="en">English</option>
+              <option value="vi">Tiếng Việt</option>
+            </select>
+            <button id="counterDisplayOpen" type="button" aria-haspopup="dialog" aria-controls="counterDisplayDialog">Подключить табло</button>
+          </div>
+          <p id="screenLanguageError" role="status"></p>
+          <button id="counterFullscreen" type="button" hidden>На весь экран</button>
+          <button id="counterMessageSound" type="button" hidden>Включить звук сообщений</button>
+          <button id="counterPaymentSound" type="button">Проверить звук оплаты</button>
+          <span id="counterPaymentSoundStatus" role="status"></span>
+        </div>
+      </details>
     </div>
-    <p id="screenLanguageError" role="status"></p>
-    <button id="counterStockOpen" type="button" aria-haspopup="dialog" aria-controls="counterStockDialog" hidden>Управление меню</button>
-    <button id="counterFullscreen" type="button" hidden>На весь экран</button>
-    <button id="counterMessageSound" type="button" hidden>Включить звук сообщений</button>
-    <button id="counterPaymentSound" type="button">Проверить звук оплаты</button>
-    <span id="counterPaymentSoundStatus" role="status"></span>
-    <button id="counterExit" type="button">К работе кафе</button>
+    <span id="assortmentWorkStatus" role="status"></span>
     <div class="counter-ready-strip">
       <span id="counterReadyMessage" role="status" aria-atomic="true"></span>
       <button id="counterReadyOpen" type="button" aria-controls="counterOrders" hidden>Показать готовые</button>
@@ -470,8 +479,8 @@
   <p id="counterStatus" role="status"></p>
   <div class="counter-content" id="counterContent">
   <div id="counterSale">
-    <section class="counter-tables" aria-labelledby="counterTablesHeading">
-      <h2 id="counterTablesHeading">Столики</h2>
+    <details id="counterTablesPanel" class="counter-tables" aria-labelledby="counterTablesHeading">
+      <summary><strong id="counterTablesHeading">Столики</strong><span id="counterTableOverview"></span></summary>
       <div id="counterTableGrid" class="counter-table-grid" role="group" aria-label="Выбор столика">
         <button type="button" data-counter-table="1" aria-pressed="false"><span class="counter-table-icon" aria-hidden="true"></span><strong>Стол 1</strong><small></small></button>
         <button type="button" data-counter-table="2" aria-pressed="false"><span class="counter-table-icon" aria-hidden="true"></span><strong>Стол 2</strong><small></small></button>
@@ -486,7 +495,7 @@
         <button id="counterTablePay" class="primary" type="button" hidden>Оплатить счёт</button>
       </div>
       <p id="counterTableStatus" role="status"></p>
-    </section>
+    </details>
     <div class="web-pos-grid">
       <section class="counter-catalog">
         <div class="counter-catalog-toolbar">
@@ -496,11 +505,11 @@
         <div id="posProducts"></div>
       </section>
       <aside class="pos-basket" id="posBasket" aria-label="Корзина">
-        <div class="pos-basket-heading"><h2>Корзина</h2><button id="posBackToProducts" type="button">К товарам</button></div>
+        <div class="pos-basket-heading"><h2>Корзина</h2><div class="counter-basket-actions"><button id="posClearCart" type="button" hidden>Очистить</button><button id="posBackToProducts" type="button">К товарам</button></div></div>
         <div id="posCart"><p>Добавьте хотя бы один товар.</p></div>
         <div class="pos-total"><span>Итого</span><strong id="posTotal">0 ₫</strong></div>
         <fieldset id="posService">
-          <legend>Как гость получит заказ?</legend>
+          <legend>Получение заказа</legend>
           <div class="pos-service-options">
             <button type="button" data-pos-service="pickup" aria-pressed="false">С собой</button>
             <button type="button" data-pos-service="dine_in" aria-pressed="false">Здесь</button>
@@ -611,7 +620,7 @@
       <p id="counterIssueStatus" role="status"></p>
       <div id="counterIssueRows" class="counter-issue-rows"></div>
     </details>
-    <section id="counterGreenQuoteRequests" class="counter-card" style="padding:12px;margin:10px 0" aria-label="Расчёт доставки Green"><div class="kitchen-order-actions"><strong>Green Express · запросы стоимости <span data-green-quote-count></span></strong><button type="button" class="kitchen-action" data-green-quote-refresh>Обновить</button></div><p role="status" data-green-quote-desk-status></p><div data-green-requests></div></section><div id="counterOrderList" class="counter-board"></div>
+    <details id="counterGreenQuoteRequests" class="counter-card counter-delivery-quotes" aria-label="Расчёт доставки Green"><summary>Запросы стоимости доставки <span data-green-quote-count></span></summary><div class="kitchen-order-actions"><strong>Green Express</strong><button type="button" class="kitchen-action" data-green-quote-refresh>Обновить</button></div><p role="status" data-green-quote-desk-status></p><div data-green-requests></div></details><div id="counterOrderList" class="counter-board"></div>
     <dialog id="counterPreorderHandover" class="web-fulfillment-dialog" aria-labelledby="counterPreorderHandoverTitle">
       <h2 id="counterPreorderHandoverTitle">Подтвердить выдачу заказа</h2>
       <p>Подтвердите, что клиент уже получил все позиции этого заказа.</p>
@@ -795,6 +804,6 @@
     </div>
   </form>
 </dialog>
-<script src="js/cafe/counter-issues.js?v=2"></script><script src="js/cafe/sales-overview.js?v=3"></script><script src="js/cafe/assortment-copy.js?v=4"></script><script src="js/cafe/assortment-customer.js?v=20261214"></script><script src="js/cafe/assortment-work.js?v=20261214"></script><script src="js/cafe/app-analytics.js?v=2"></script><script src="js/cafe/web-operations.js?v=market-showcase-1"></script><script src="js/cafe/connect-local-translation.js?v=6"></script><script src="js/cafe/connect-media.js?v=chat-photo-5"></script><script src="js/cafe/connect-composer.js?v=courier-chat-layout-1"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/connect-admin.js?v=photo-inline-3"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/connect-realtime.js?v=staff-inbox-1" data-fulfillment-realtime></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script><script src="js/delivery/green-quote-desk.js?v=grab-preview-2"></script></body></html>
+<script src="js/cafe/counter-issues.js?v=2"></script><script src="js/cafe/sales-overview.js?v=3"></script><script src="js/cafe/assortment-copy.js?v=4"></script><script src="js/cafe/assortment-customer.js?v=20261214"></script><script src="js/cafe/assortment-work.js?v=point-workspace-2"></script><script src="js/cafe/app-analytics.js?v=2"></script><script src="js/cafe/web-operations.js?v=point-workspace-2"></script><script src="js/cafe/connect-local-translation.js?v=6"></script><script src="js/cafe/connect-media.js?v=chat-photo-5"></script><script src="js/cafe/connect-composer.js?v=courier-chat-layout-1"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/connect-admin.js?v=photo-inline-3"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/connect-realtime.js?v=staff-inbox-1" data-fulfillment-realtime></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script><script src="js/delivery/green-quote-desk.js?v=grab-preview-2"></script></body></html>
 
 

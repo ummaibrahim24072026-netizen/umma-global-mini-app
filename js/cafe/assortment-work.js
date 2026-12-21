@@ -101,8 +101,8 @@
  function updateButton(){
   const count=data?.requests.filter(r=>r.state==='pending').length||0;
   for(const button of buttons){
-   const label=button.id==='manageCafeAssortment'?'settings':'requestsCount';
-   button.textContent=t(label)+(count?' ('+count+')':'');
+   const label=button.id==='manageCafeAssortment'?t('settings'):({ru:'Заявки клиентов',en:'Customer requests',vi:'Yêu cầu khách hàng'}[lang()]||t('requestsCount'));
+   button.textContent=label+(count?' ('+count+')':'');
    button.hidden=!allowed||!data;
   }
   renderDemand();

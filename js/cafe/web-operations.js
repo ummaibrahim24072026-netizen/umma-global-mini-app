@@ -401,6 +401,7 @@ const openTableBill=table=>counterOrders.find(order=>order.location_id===locatio
 const tablesReady=()=>loadedLocation===locationId()&&Boolean(locationId())&&!$('counterStatus').dataset.offline;
 const tableStatus=message=>{$('counterTableStatus').textContent=message;};
 function chooseTable(table){
+ const panel=$('counterTablesPanel');if(panel)panel.open=true;
  saleService='dine_in';
  saleTable=table;
  tableBillId=openTableBill(table)?.id||null;
@@ -418,6 +419,9 @@ function renderTables(){
   button.querySelector('small').textContent=bill?money(bill.total_vnd):tablesReady()?'Свободен':'—';
   button.disabled=busy||!locationId();
  }
+ const tableOverview=$('counterTableOverview');
+ if(tableOverview){const occupied=Array.from($('counterTableGrid').querySelectorAll('[data-occupied]')).length;
+  tableOverview.textContent=saleTable?'Стол '+saleTable+' выбран':tablesReady()?'Открытых счетов: '+occupied:'Проверяем счета';}
  const details=$('counterTableItems');
  $('counterTableBill').hidden=!order;
  $('counterTableEdit').hidden=!canEditCounterOrder(order);
@@ -544,12 +548,22 @@ function renderCart(){
  }).join(''):'<p>Добавьте хотя бы один товар.</p>';
  $('posTotal').textContent=money(amount());
  $('posCartJump').textContent='Корзина · '+money(amount());
+ if($('posClearCart'))$('posClearCart').hidden=!cart.size;
  updateCartJump();
  paymentFields();
  syncCustomerScreen();
 }
 function updateCartJump(){
  $('posCartJump').hidden=!cart.size||currentTab!=='pos'||counterView!=='sale'||$('counterSale').dataset.basket==='open';
+}
+function syncCounterLocation(){
+ const select=$('posLocation'),multiple=select.options.length>1,locked=busy||cart.size>0||counterView==='payment';
+ select.disabled=locked;
+ $('counterCafeLabel').hidden=!multiple;
+ const name=$('counterLocationName'),hint=$('counterLocationHint');
+ const clear=$('posClearCart');if(clear)clear.disabled=busy;
+ if(name){name.hidden=multiple;name.textContent=select.selectedOptions[0]?.textContent||'Точка не выбрана';}
+ if(hint)hint.hidden=!multiple||!locked;
 }
 function paymentFields(){
  window.ummaCounterIssues?.stock(locationId(),cart.size>0,busy);
@@ -623,7 +637,7 @@ function paymentFields(){
   else if(bankPreview)fxInfo.textContent=bankQuote?'К оплате ≈ '+foreignAmount({currency:bankQuote.currency,amount:due/bankQuote.vndPerUnit})+' · Google Finance'
    :bankQuoteRequests.has(selectedMethod)?'Получаем курс Google Finance…':'Курс будет проверен при открытии реквизитов.';
  $('posCash').disabled=!activeCash||busy;
- $('posLocation').disabled=busy;
+ syncCounterLocation();
  const planned=[...cart.values()].some(line=>line.product.preorderRevision);
  $('counterCheckout').textContent=tableSale?(tableBillId?'Добавить блюда на стол':'Отправить заказ на кухню'):'К оплате';
  $('counterCheckout').disabled=busy||!cart.size||unavailable||!serviceReady||(tableSale&&(!tableReady||planned));
@@ -1099,7 +1113,9 @@ function setCounterView(view,{draft=false,from='sale',refresh=true,openUnread=fa
  if(currentTab!=='pos')return;
  const ids={sale:'counterSale',payment:'counterPayment',orders:'counterOrders',messages:'webMessages'};
  counterView=view;
+ if($('counterSettings'))$('counterSettings').open=false;
  $('webPos').dataset.counterScreen=view;
+ syncCounterLocation();
  syncCounterMessageAlert();
  if(view==='messages'){ $('counterMessagesHost').append($('webMessages')); }else if($('webMessages').parentElement===$('counterMessagesHost')) $('webPos').before($('webMessages'));
  $('counterMessagesHost').hidden=view!=='messages';
@@ -1262,6 +1278,9 @@ counterCategoryButtons.onclick=event=>{
 };
 $('posLocation').onchange=()=>{
  if(eggDialog.open)eggDialog.close();
+ if($('counterTablesPanel'))$('counterTablesPanel').open=false;
+ $('assortmentWorkStatus').textContent='';
+ syncCounterLocation();
  window.ummaCounterIssues?.location();
  counterOrdersRevision++;
  cart.clear();resetSaleService();counterOrders=[];loadedLocation='';result('');counterStatus('');
@@ -1656,7 +1675,12 @@ async function changeScreen(action,status=$('screenPairState')){
   screenControls.forEach(id=>{$(id).disabled=false;});
  }
 }
-$('counterDisplayOpen').onclick=()=>$('counterDisplayDialog').showModal();
+$('counterDisplayOpen').onclick=()=>{if($('counterSettings'))$('counterSettings').open=false;$('counterDisplayDialog').showModal();};
+const counterSettings=$('counterSettings');
+if(counterSettings){
+ document.addEventListener('click',event=>{if(counterSettings.open&&!counterSettings.contains(event.target))counterSettings.open=false;});
+ counterSettings.addEventListener('keydown',event=>{if(event.key==='Escape'&&counterSettings.open){event.preventDefault();counterSettings.open=false;counterSettings.querySelector('summary').focus();}});
+}
 $('screenPair').onclick=()=>changeScreen(async({location,key,client})=>{
  if(client)return;
  const layout=$('screenLayout').value,language=$('screenLanguageSetting').value;
@@ -1769,6 +1793,7 @@ $('posService').onclick=event=>{
   return;
  }
  saleService=button.dataset.posService;
+ if($('counterTablesPanel'))$('counterTablesPanel').open=false;
  saleTable=null;
  tableBillId=null;
  tableStatus('');
@@ -2396,6 +2421,10 @@ $('posCartJump').onclick=()=>{
  updateCartJump();
  $('posBackToProducts').focus();
 };
+if($('posClearCart'))$('posClearCart').onclick=()=>{
+ if(busy||!cart.size||counterView!=='sale'||!window.confirm('Очистить только текущую корзину? Уже оформленные заказы не изменятся.'))return;
+ cart.clear();resetSaleService();renderCart();menu();syncCustomerScreen(true);
+};
 $('posBackToProducts').onclick=()=>{
  delete $('counterSale').dataset.basket;
  $('counterContent').scrollTop=0;
@@ -2466,10 +2495,10 @@ if(requested==='stock'&&!stockLocations.length){
 $('webWorkspace').hidden=false;
 for(const [name,allowed]of [['overview',!!managerLocations.length],['pos',sell],['kitchen',hasKitchen],['portions',!!stockLocations.length],['stock',!!stockLocations.length],['orders',hasOrderDesk],['courier',courier],['admin',!!managerLocations.length],['messages',canMessage]])document.querySelector('[data-web-tab="'+name+'"]').hidden=!allowed;
 const options=(sell&& !owner?me.locations.filter(l=>roles.some(a=>a.location_id===l.id&&['cashier','manager','kitchen'].includes(a.staff_role)&&a.can_accept_payments)):me.locations).map(l=>'<option value="'+esc(l.id)+'">'+esc(l.name)+'</option>').join('');$('posLocation').innerHTML=options;$('webStaffLocation').innerHTML=me.locations.map(l=>'<option value="'+esc(l.id)+'">'+esc(l.name)+'</option>').join('');
-$('counterCafeLabel').hidden=$('posLocation').options.length<2;
+syncCounterLocation();
 if(sell)showPair(screen());
 counterReturn=managerLocations.length?'overview':roles.some(a=>a.staff_role==='cashier')?'cashOrders':hasKitchen?'kitchen':'orders';
-$('counterExit').textContent=hasCombinedRole?'Кухня':'К работе кафе';
+$('counterExit').textContent=hasCombinedRole?'Кухня':'К кабинету';
 $('webInvitePanel').hidden=!owner;
 $('webStaffDescription').textContent=owner?'Управляйте ролями и доступом сотрудников к рабочему кабинету.':'Сотрудники, назначенные в ваши кафе.';
 document.body.classList.toggle('work-owner',owner);

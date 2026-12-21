@@ -546,3 +546,60 @@ body.web-work-app[data-workspace="pos"] { min-height: 0; height: 100dvh; overflo
 .counter-edit-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
 .counter-edit-dialog button { min-height: 44px; }
 .counter-edit-dialog [role="status"]:empty { display: none; }
+
+/* Point workspace — daily functions first, hardware configuration on demand. */
+#webPos .counter-header{justify-content:flex-start;align-items:center;gap:6px 12px;padding-block:calc(8px + env(safe-area-inset-top,0px)) 8px;background:#fff}
+#webPos .counter-brand{flex:0 1 auto;min-width:120px;gap:8px;flex-wrap:nowrap}
+#webPos .counter-brand img{width:36px;height:36px;flex:none}
+#webPos .counter-brand-copy{display:flex;flex-direction:column;gap:2px;min-width:0;line-height:1.2}
+#webPos .counter-brand-copy strong{font-size:14px;font-weight:850;letter-spacing:.02em}
+#webPos #counterLocationName{color:#496d70;font-size:12px;font-weight:650;overflow-wrap:anywhere}
+#webPos #counterCafeLabel{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 7px;align-items:center;min-width:0;flex:0 1 280px;font-size:12px;line-height:1.3;color:#496d70}
+#webPos #counterCafeLabel[hidden],#webPos #counterLocationName[hidden],#webPos #counterLocationHint[hidden]{display:none}
+#webPos #posLocation{width:100%;min-width:0;min-height:42px;margin:0;padding:6px 10px;border:1px solid #c5dddf;border-radius:10px;background:#fff;font-size:14px;font-weight:700;color:#163c3d}
+#webPos #counterLocationHint{grid-column:1/-1;font-size:11px;line-height:1.25;color:#836328}
+#webPos .counter-primary-actions{display:flex;flex:1 1 auto;justify-content:flex-end;align-items:center;gap:6px;min-width:0;flex-wrap:wrap}
+#webPos .counter-primary-actions > button,#webPos .counter-settings > summary{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:7px 12px;border-radius:10px;border:1px solid #cfe0e1;background:#fff;color:#17636a;font-weight:700;font-size:13px;white-space:nowrap;box-sizing:border-box}
+#webPos .counter-primary-actions > button[hidden]{display:none}
+#webPos #counterStockOpen:not([hidden]){background:#e7f7f8;color:#006d74;border-color:#a9d9dc}
+#webPos .counter-settings{position:relative;flex:none;margin:0}
+#webPos .counter-settings > summary{cursor:pointer;list-style:none}
+#webPos .counter-settings > summary::-webkit-details-marker{display:none}
+#webPos .counter-settings[open] > summary{background:#ddf5f5;border-color:#71c5ca}
+#webPos .counter-settings-content{position:absolute;z-index:40;right:0;top:calc(100% + 7px);width:min(290px,calc(100vw - 20px));padding:12px;box-sizing:border-box;display:grid;gap:8px;background:#fff;border:1px solid #c9e1e2;border-radius:14px;box-shadow:0 12px 36px #143e4033;max-height:65dvh;overflow-y:auto}
+#webPos .counter-settings:not([open]) > .counter-settings-content{display:none}
+#webPos .counter-settings-content button{min-height:42px;font-size:13px;border-radius:9px;background:#f6fbfb;border:1px solid #d4e7e7;color:#075f67}
+#webPos .counter-settings-content button[hidden]{display:none}
+#webPos .counter-settings-content .counter-display-controls{display:grid;grid-template-columns:1fr;gap:6px}
+#webPos .counter-settings-content .counter-display-controls label{font-weight:700;font-size:12px;color:#496d70}
+#webPos .counter-settings-content .counter-display-controls select{width:100%;min-height:42px;font-size:14px}
+#webPos #counterPaymentSoundStatus{font-size:12px;color:#496d70}
+#webPos #counterPaymentSoundStatus:empty,#webPos #assortmentWorkStatus:empty,#webPos #counterStatus:empty{display:none}
+#webPos #assortmentWorkStatus{font-size:12px;color:#496d70;flex-basis:100%}
+#webPos #counterTablesPanel{margin:0 0 8px;padding:0 10px;border:1px solid #d4e6e6;border-radius:12px;background:#fff}
+#webPos #counterTablesPanel > summary,#webPos .counter-delivery-quotes > summary{min-height:42px;display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;font-size:14px;font-weight:750;color:#163c3d}
+#webPos #counterTablesPanel > summary::-webkit-details-marker,#webPos .counter-delivery-quotes > summary::-webkit-details-marker{display:none}
+#webPos #counterTablesPanel > summary::after,#webPos .counter-delivery-quotes > summary::after{content:"";width:8px;height:8px;margin-left:auto;border-right:2px solid #44777b;border-bottom:2px solid #44777b;transform:rotate(45deg);flex:none}
+#webPos #counterTablesPanel[open] > summary::after,#webPos .counter-delivery-quotes[open] > summary::after{transform:rotate(225deg)}
+#webPos #counterTableOverview{font-size:12px;font-weight:500;color:#536f72;overflow-wrap:anywhere}
+#webPos #counterTablesPanel[open]{padding-bottom:10px}
+#webPos .counter-basket-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+#webPos #posClearCart{font-size:12px;min-height:36px;color:#87574e;background:white;border:1px solid #e4d6d2;border-radius:9px;padding:5px 9px}
+#webPos #posClearCart[hidden]{display:none}
+#webPos .counter-delivery-quotes{padding:0 12px;margin:8px 0;border:1px solid #d6e6e6;border-radius:12px}
+#webPos .counter-delivery-quotes[open]{padding-bottom:10px}
+#webPos .counter-delivery-quotes [data-green-quote-count]{font-weight:750;color:#08767c}
+#webPos .counter-header :is(button,select,summary):focus-visible,#webPos #counterTablesPanel > summary:focus-visible{outline:2px solid #007f89;outline-offset:2px}
+@media(max-width:700px){
+ #webPos .counter-header{gap:6px 8px;padding-block:calc(6px + env(safe-area-inset-top,0px)) 6px}
+ #webPos .counter-brand{flex:1 1 110px}
+ #webPos #counterCafeLabel{flex:1 1 150px}
+ #webPos .counter-primary-actions{flex:1 1 100%;justify-content:stretch;gap:5px}
+ #webPos .counter-primary-actions > button,#webPos .counter-settings > summary{font-size:12px;min-height:40px;padding:5px 8px;white-space:normal;text-align:center}
+ #webPos .counter-primary-actions > button{flex:1 1 auto}
+ #webPos .counter-settings{flex:0 1 auto;margin-inline-start:auto}
+ #webPos .counter-settings-content{right:0}
+}
+@media(max-width:380px){
+ #webPos .counter-primary-actions > button,#webPos .counter-settings > summary{font-size:11px;padding:4px 6px}
+}
