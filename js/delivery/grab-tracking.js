@@ -178,7 +178,7 @@
    try{
     const response=await fetch('https://zwzojugspldexyyljwpr.supabase.co/functions/v1/cafe-grab-dispatch?contact',{
      method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({key:view.shareKey}),
-     cache:'no-store',signal:AbortSignal.timeout(12000),
+     cache:'no-store',signal:AbortSignal.timeout(28000),
     });
     const data=await response.json();
     if(!root.isConnected)return;

@@ -1485,6 +1485,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
     <button id="receiptCourierCall" type="button" data-i18n="Позвонить курьеру" hidden>Позвонить курьеру</button>
     <small data-i18n="Держите меню открытым, чтобы принять звонок курьера.">Держите меню открытым, чтобы принять звонок курьера.</small>
   </div>
+  <div id="receiptGrabContact" hidden></div>
   <a id="receiptTracking" class="plain-btn bank-link" role="link" aria-disabled="true" data-i18n="Отследить доставку" hidden>Отследить доставку</a>
   <button id="confirmDeliveryReceipt" type="button" class="plain-btn bank-link" data-i18n="Заказ получил" hidden>Заказ получил</button>
 </div><section id="guestForeignPayment" class="receipt-lines" hidden>
@@ -1523,7 +1524,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 </section><p id="syncState" class="guest-hint" role="status"></p><button type="button" id="newOrder" class="primary" data-i18n="Вернуться в меню">Вернуться к меню</button></section>
 </div></dialog>
 <script src="js/vendor/qrcode-generator.js?v=1"></script>
-<script src="js/maps/delivery-zone.js"></script><script src="js/maps/umma-maps.js?v=5"></script><script src="js/vendor/libphonenumber-1.13.17.min.js"></script><script src="js/cafe/delivery-phone.js?v=4"></script><script src="js/cafe/public-menu-delivery.js?v=20"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script><script src="js/cafe/public-menu-nearby.js?v=6"></script><script src="js/cafe/data-epoch.js?v=2"></script><script src="js/cafe/order-alerts.js?v=messages-hub-1"></script><script src="js/delivery/grab-tracking.js?v=grab-contact-2"></script><script src="js/cafe/order-inbox.js?v=grab-contact-2"></script><script src="js/cafe/public-menu-extras.js?v=umma-delivery-3"></script><script src="js/delivery/green-evidence.js?v=1"></script>
+<script src="js/maps/delivery-zone.js"></script><script src="js/maps/umma-maps.js?v=5"></script><script src="js/vendor/libphonenumber-1.13.17.min.js"></script><script src="js/cafe/delivery-phone.js?v=4"></script><script src="js/cafe/public-menu-delivery.js?v=20"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script><script src="js/cafe/public-menu-nearby.js?v=6"></script><script src="js/cafe/data-epoch.js?v=2"></script><script src="js/cafe/order-alerts.js?v=messages-hub-1"></script><script src="js/delivery/grab-tracking.js?v=grab-live-20261221"></script><script src="js/cafe/order-inbox.js?v=grab-live-20261221"></script><script src="js/cafe/public-menu-extras.js?v=umma-delivery-3"></script><script src="js/delivery/green-evidence.js?v=1"></script>
 <script src="js/cafe/product-photo.js?v=samsa-variants-1"></script>
 <script src="js/cafe/combo-configurator.js?v=approximate-portion-1"></script>
 <script src="js/cafe/public-storefront.js?v=market-all-art-1"></script>
@@ -3717,9 +3718,21 @@ function renderSuccess(){
   const tracking=$('receiptTracking');
   tracking.hidden=(lastOrder.orderType||lastOrder.order_type)!=='delivery'||terminal(lastOrder)||lastOrder.deliveryStatus==='delivered'||
     !(/^[a-f0-9]{64}$/.test(lastOrder.trackingToken||'')||(lastOrder.id&&lastOrder.requestKey))||Boolean(lastOrder.grabDelivery||lastOrder.greenSmStage||lastOrder.isGreenSm);
-  const canTrack=!tracking.hidden&&lastOrder.deliveryStatus==='picked_up';
+  const grab=lastOrder.grabDelivery;
+  const grabURL=grab&&!terminal(lastOrder)?window.ummaGrabTracking?.trackingLink(grab):null;
+  const grabContact=$('receiptGrabContact');
+  const signature=JSON.stringify([lastOrder.id,grab?.shareKey,grab?.stage,grab?.trackingUrl,I.locale()]);
+  if(grabContact.dataset.signature!==signature){
+   grabContact.dataset.signature=signature;
+   const contact=grab&&!terminal(lastOrder)?window.ummaGrabTracking?.contactButton(grab,I.locale()):null;
+   grabContact.replaceChildren(...(contact?[contact]:[]));grabContact.hidden=!contact;
+  }
+  if(grabURL){tracking.hidden=false;tracking.textContent=window.ummaGrabTracking.trackLabel(I.locale());}
+  else tracking.textContent=t('Отследить доставку');
+  const canTrack=Boolean(grabURL)||(!tracking.hidden&&lastOrder.deliveryStatus==='picked_up');
   tracking.setAttribute('aria-disabled',String(!canTrack));
-  if(canTrack){
+  if(grabURL){tracking.href=grabURL;}
+  else if(canTrack){
    const url=new URL('delivery-tracking.html?v=tracking-liberty-1',document.baseURI);
    const credentials=new URLSearchParams();
    if(lastOrder.trackingToken)credentials.set('token',lastOrder.trackingToken);

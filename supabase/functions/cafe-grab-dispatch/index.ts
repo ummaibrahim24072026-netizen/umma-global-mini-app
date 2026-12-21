@@ -116,15 +116,28 @@ function driverPhone(providerId:string){
   if(driverRequests.size>=100)throw new Error('grab_driver_lookup_busy');
   const orderPath='/orders/'+encodeURIComponent(providerId);
   const result=(async()=>{
-    try{
-      const response=await allingo(orderPath+'/driver');
-      const phone=grabDriverPhone(response?.driver?.phone)||grabDriverPhone(response?.phone);
-      if(phone)return phone;
-    }catch(error){
-      if(!(error instanceof AllingoError)||error.status!==404)throw error;
-    }
-    const order=await allingo(orderPath);
-    return grabDriverPhone(order?.delivery?.driver?.phone);
+    // The order and driver endpoints are two authorized sources for the same delivery.
+    // Race only read-only requests, return the first valid driver number, and never
+    // inspect recipient/sender phone fields. A missing/unsupported endpoint must not
+    // prevent the other one from succeeding.
+    let noPhone=false;
+    const extract=(driver:any)=>grabDriverPhone(driver?.phone)||grabDriverPhone(driver?.phone_number)||grabDriverPhone(driver?.mobile_number);
+    const readPhone=async(path:string,fromDriverEndpoint:boolean)=>{
+      try{
+        const response=await allingo(path);
+        const driver=fromDriverEndpoint
+          ?response?.driver??response?.data?.driver??response
+          :response?.delivery?.driver??response?.driver??response?.data?.delivery?.driver??response?.data?.driver;
+        const phone=extract(driver);
+        if(phone)return phone;
+        noPhone=true;throw new Error('driver_phone_missing');
+      }catch(error){
+        if(error instanceof AllingoError&&error.status===404)noPhone=true;
+        throw error;
+      }
+    };
+    try{return await Promise.any([readPhone(orderPath+'/driver',true),readPhone(orderPath,false)]);}
+    catch(error){if(noPhone)return null;throw error;}
   })().catch(error=>{
     if(driverRequests.get(providerId)?.result===result)driverRequests.delete(providerId);
     if(error instanceof AllingoError&&error.status===404)return null;
