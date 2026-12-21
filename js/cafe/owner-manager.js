@@ -695,6 +695,36 @@
     })));
     return box;
   }
+  function networkReadinessPanel(){
+    const language=(window.ummaI18n?.language || document.documentElement.lang || "ru").split("-")[0];
+    const copy=({
+      ru:["Контроль сети","Проверить точки","Проверяем сеть…","Действующая","Неактивная","Позиции с остатками","Готовая продукция без связи с меню","Утверждённые техкарты владельца","Последняя учётная ревизия","Проведённые производственные партии","Проверка остатков отключена","Проверка остатков не приостановлена","Нет данных","Это учётные данные, не подтверждение фактических остатков.","Операции производства владельца","Нарушения резервов"],
+      vi:["Kiểm soát mạng lưới","Kiểm tra cơ sở","Đang kiểm tra…","Đang hoạt động","Ngừng hoạt động","Mặt hàng có tồn kho","Thành phẩm chưa liên kết thực đơn","Công thức đã được chủ duyệt","Kiểm kê ghi nhận gần nhất","Lô sản xuất đã ghi sổ","Kiểm tra tồn kho đang tạm dừng","Kiểm tra tồn kho không bị tạm dừng","Chưa có dữ liệu","Dữ liệu sổ sách, không xác nhận tồn kho thực tế.","Nghiệp vụ sản xuất của chủ","Lỗi giữ hàng"],
+      en:["Network readiness","Check locations","Checking network…","Active","Inactive","Items with stock","Finished items not linked to menu","Owner-approved recipes","Last recorded count","Posted production batches","Stock checks paused","Stock checks not paused","No data","Accounting records do not verify physical stock.","Owner production operations","Reservation violations"]
+    })[language] || ["Контроль сети","Проверить точки","Проверяем сеть…","Действующая","Неактивная","Позиции с остатками","Готовая продукция без связи с меню","Утверждённые техкарты владельца","Последняя учётная ревизия","Проведённые производственные партии","Проверка остатков отключена","Проверка остатков не приостановлена","Нет данных","Это учётные данные, не подтверждение фактических остатков.","Операции производства владельца","Нарушения резервов"];
+    const panel=el("section",null,{className:"owner-card"});
+    const report=el("div"); report.setAttribute("aria-live","polite");
+    const locale=({ru:"ru-RU",vi:"vi-VN",en:"en-GB"})[language] || "ru-RU";
+    const date=value=>value ? new Intl.DateTimeFormat(locale,{dateStyle:"short",timeStyle:"short",timeZone:"UTC"}).format(new Date(value))+" UTC" : copy[12];
+    const check=btn(copy[1],()=>run(async()=>{
+      report.replaceChildren();
+      const {data:network}=await request("network_readiness");
+      report.append(el("p",date(network.as_of)));
+      for(const location of network.locations){
+        const card=el("section",null,{className:"owner-card"});
+        card.append(el("h3",location.name),el("p",[location.city,location.country,location.is_active ? copy[3]:copy[4]].filter(Boolean).join(" · ")));
+        if(["cafe","restaurant"].includes(location.location_type)) card.append(el("p",location.cafe_stock_checks_paused ? copy[10]:copy[11]));
+        const metrics=[[copy[5],location.positive_stock_items],[copy[6],location.unlinked_finished_stock_items],[copy[7],location.approved_owner_recipes],[copy[8],date(location.last_recorded_count)],[copy[9],location.posted_production_batches],[copy[14],location.recorded_owner_production_operations],[copy[15],location.reservation_violations]];
+        const list=el("dl");
+        for(const [label,value] of metrics) list.append(el("dt",String(label)),el("dd",String(value)));
+        card.append(list);
+        report.append(card);
+      }
+      status("");
+    },copy[2]),true);
+    panel.append(el("h2",copy[0]),el("p",copy[13]),check,report);
+    return panel;
+  }
   function render(){
     if(data?.role==="kitchen" && activeTab==="purchases") activeTab="ingredients";
     for(const button of nav.children){
@@ -712,7 +742,7 @@
     if(activeTab==="ingredients" && embeddedKitchen) return;
     if(activeTab==="ingredients" || activeTab==="finished"){
       stats.append(stockPanel());
-      if(activeTab==="ingredients" && data.role==="owner") stats.append(openingReviewPanel());
+      if(activeTab==="ingredients" && data.role==="owner") stats.append(networkReadinessPanel(),openingReviewPanel());
     }
     else if(activeTab==="purchases") stats.append(purchasesPanel());
     else if(activeTab==="recipes") stats.append(recipePanel());
