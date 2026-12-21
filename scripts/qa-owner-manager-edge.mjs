@@ -14,6 +14,7 @@ const db={
   async rpc(name,args){
     calls.push({name,args});
     if(name==="erp_supply_drafts_owner") return role==="owner" ? {data:{action:args.p_action}} : {error:{code:"42501"}};
+    if(name==="erp_location_controls") return role==="owner" ? {data:{locations:[]}} : {error:{code:"42501"}};
     if(name==="erp_network_readiness") return role==="owner" ? {data:{locations:[]}} : {error:{code:"42501"}};
     if(name==="cafe_owner_dashboard") return {data:{...dashboard,role}};
     if(name==="cafe_owner_opening_review") return role==="owner" ? {data:{rows:[]}} : {error:{code:"42501"}};
@@ -87,6 +88,14 @@ assert.deepEqual(await (await request("network_readiness",{p_actor:12})).json(),
 assert.deepEqual(calls.at(-1),{name:"erp_network_readiness",args:{p_actor:10}});
 role="manager";
 assert.equal((await request("network_readiness",{p_actor:10})).status,403);
+role="owner";
+assert.equal((await request("location_controls",{days:30},null,"invalid")).status,401);
+assert.equal((await request("location_controls",{days:31})).status,400);
+assert.equal((await request("location_controls",{days:"30"})).status,400);
+assert.deepEqual(await (await request("location_controls",{days:30,p_actor:12})).json(),{ok:true,data:{locations:[]}});
+assert.deepEqual(calls.at(-1),{name:"erp_location_controls",args:{p_actor:10,p_days:30}});
+role="manager";
+assert.equal((await request("location_controls",{days:30})).status,403);
 role="owner";
 assert.equal((await request("opening_review",{},null,"invalid")).status,401);
 assert.deepEqual(await (await request("opening_review",{p_actor:12})).json(),{ok:true,data:{rows:[]}});
