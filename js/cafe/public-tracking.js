@@ -64,7 +64,7 @@ $('back').href=orderReturnUrl();
 $('back').addEventListener('click',event=>{
  event.preventDefault();closeTracking();
 });
-const terminal=['delivered','completed','cancelled','returned'];
+const terminal=['delivered','completed','cancelled','returned','failed'];
 const names={pending:'Заказ отправлен',confirmed:'Заказ принят',preparing:'Готовится',ready:'Заказ готов',waiting_courier:'Ищем курьера',courier_assigned:'Курьер назначен',picked_up:'Курьер в пути',delivered:'Заказ доставлен',completed:'Заказ доставлен',cancelled:'Заказ отменён'};
 function isTerminal(d){return terminal.includes(d.state)||terminal.includes(d.orderStatus);}
 function point(d){
@@ -302,7 +302,7 @@ function hideMap(){
 function drawPosition(d){
  if(isTerminal(d)){hideMap();return;}
  const age=Date.now()-Date.parse(d.updatedAt);
- const courier=(d.state==='picked_up'||(grabTracking&&['assigned','arrived'].includes(d.state)))&&age>=-10000?point(d):null;
+ const courier=(d.state==='picked_up'||(grabTracking&&['assigned','to_pickup','arrived','to_destination','at_destination','pickup_retry','handover_retry'].includes(d.state)))&&age>=-10000?point(d):null;
  const destination=point(d.destination);
  const fresh=courier&&d.positionFresh!==false&&age<60000&&!disconnected;
  if(courier&&!fresh){
@@ -374,7 +374,7 @@ function labels(){
  const carrier=$('grabCarrierLink');
  if(carrier&&grabTracking){
   const link=window.ummaGrabTracking.trackingLink(data);
-  carrier.hidden=!link||isTerminal(data)||(Boolean(point(data))&&Date.now()-Date.parse(data.updatedAt)<60000);
+  carrier.hidden=!link||isTerminal(data);
   if(link)carrier.href=link;else carrier.removeAttribute('href');
   const lang=I.locale().toLowerCase().slice(0,2);
   carrier.textContent=({ru:'Карта перевозчика',vi:'Bản đồ đơn vị giao hàng'}[lang]||'Carrier map');
@@ -386,6 +386,15 @@ function labels(){
    const labels={ru:['Координаты ещё не получены','В пути','мин','Оценка до прибытия'],vi:['Chưa nhận được vị trí','Đang giao','phút','Dự kiến còn'],en:['Waiting for courier location','In transit','min','Estimated time remaining']}[lang]||['Waiting for courier location','In transit','min','Estimated time remaining'];
    info.textContent=activeDelivery?[!point(data)?labels[0]:'',elapsed!==null?labels[1]+' · '+elapsed+' '+labels[2]:'',data.state==='picked_up'&&point(data)&&Date.now()-Date.parse(data.updatedAt)<60000&&etaSeconds!==null?labels[3]+' ≈ '+Math.max(1,Math.ceil(etaSeconds/60))+' '+labels[2]:''].filter(Boolean).join(' · '):'';
    info.hidden=!info.textContent;
+  }
+  const contact=$('grabContact');
+  if(contact){
+   const signature=JSON.stringify([grabKey,data?.stage,link,I.locale()]);
+   if(contact.dataset.signature!==signature){
+    contact.dataset.signature=signature;
+    const button=data&&!isTerminal(data)?window.ummaGrabTracking.contactButton({...data,shareKey:grabKey},I.locale()):null;
+    contact.replaceChildren(...(button?[button]:[]));contact.hidden=!button;
+   }
   }
   window.ummaGrabTracking.renderDetails(data,I.locale());
  }
@@ -423,13 +432,8 @@ async function poll(){
   disconnected=false;statusKey='';connectionKey='';
   if(grabTracking){
    next.state=next.stage;
-   const official=window.ummaGrabTracking.trackingLink(next);
-   if(official){
-    stopped=true;stopRealtime();location.replace(official);return;
-   }
-   // Old UMMA tracking links never open a second, unofficial Grab map.
-   data=next;hideMap();connectionKey=({ru:'Ожидаем ссылку перевозчика',vi:'Đang chờ liên kết theo dõi',en:'Waiting for carrier tracking link'})[I.locale().slice(0,2)]||'Waiting for carrier tracking link';
-   labels();return;
+   // Keep live carrier-provided coordinates visible in UMMA while offering
+   // the official carrier map when available. Never invent a courier position.
   }
   if(next.state==='picked_up'&&data?.state==='picked_up'&&!point(next)&&point(data)&&!isTerminal(next)){
    Object.assign(next,{latitude:data.latitude,longitude:data.longitude,updatedAt:data.updatedAt,positionFresh:false});
