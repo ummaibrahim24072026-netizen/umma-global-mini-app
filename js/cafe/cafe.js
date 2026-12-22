@@ -8,6 +8,7 @@
   const hiddenCustomerSkus = new Set(["UMMA-CAFE-BREAKFAST-SYRNIKI", "UMMA-CAFE-BREAKFAST-OATMEAL", "UMMA-CAFE-BREAKFAST-PANCAKES", "UMMA-CAFE-PLOV-HALF", "UMMA-CAFE-SHURPA-HALF", "UMMA-CAFE-GARLIC-SAUCE", "UMMA-CAFE-DAMLAMA-VEG"]);
   const money = value => new Intl.NumberFormat(window.ummaI18n?.locale() || "vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 }).format(Number(value) || 0);
   const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#039;" })[char]);
+  const madeToOrderTea = p => ['UMMA-CAFE-GREEN-TEA-900','UMMA-CAFE-BLACK-TEA-LEMON-900'].includes(p?.sku);
   let products = [], inventoryRows = [], locations = [], locationId = null, loading = false, locationMode = "nearest", inventoryControlEnabled = false;
   let menuQuery = "", menuCategory = "all";
   let menuRevision = 0, locationRevision = 0, locating = false;
@@ -172,6 +173,7 @@
       if (p.price_vnd == null) return locations.find(l=>String(l.id)===String(locationId))?.ready_stock_enabled?null:{ ...p, catalog_preview: true };
       const stock = inventoryRows.find(i => String(i.product_id) === String(p.id) && String(i.location_id) === String(locationId));
       if(p.sku?.startsWith('UMMA-COMBO-'))return null;
+      if(madeToOrderTea(p)) return {...p,stockAvailable:99,stockIsAvailable:true};
       const ready=locations.find(l=>String(l.id)===String(locationId))?.ready_stock_enabled===true;if(ready)return stock?{...p,stockAvailable:stock.ready_stock_confirmed&&stock.ready_stock_state==='ready'&&stock.is_available!==false?Math.floor(Number(stock.quantity)-Number(stock.reserved_quantity||0)):0,stockIsAvailable:stock.ready_stock_confirmed&&stock.ready_stock_state==='ready'&&stock.is_available!==false}:setting?.kind==='special'?{...p,stockAvailable:0}:null;
       if (!inventoryControlEnabled) return { ...p, stockAvailable: 99, stockIsAvailable: true };
       return stock ? { ...p, price_vnd: stock.price_vnd == null ? p.price_vnd : stock.price_vnd,
@@ -574,9 +576,9 @@
     const setting=assortmentFor(productId);
     if(delta>0&&(setting?.hidden||setting?.selling===false||setting?.kind==='request_only'))return;
     if (!baseProduct || baseProduct.catalog_preview || baseProduct.price_vnd == null) return;
-    const ready=locations.find(l=>String(l.id)===String(locationId))?.ready_stock_enabled===true;if(ready&&(!stock?.ready_stock_confirmed||stock.ready_stock_state!=='ready'||stock.is_available===false))return;
-    if (inventoryControlEnabled && (!stock || stock.is_available === false)) return;
-    const product = (inventoryControlEnabled||ready)
+    const ready=locations.find(l=>String(l.id)===String(locationId))?.ready_stock_enabled===true;if(!madeToOrderTea(baseProduct)&&ready&&(!stock?.ready_stock_confirmed||stock.ready_stock_state!=='ready'||stock.is_available===false))return;
+    if (!madeToOrderTea(baseProduct)&&inventoryControlEnabled && (!stock || stock.is_available === false)) return;
+    const product = !madeToOrderTea(baseProduct)&&(inventoryControlEnabled||ready)
       ? { ...baseProduct, price_vnd: ready||stock.price_vnd == null ? baseProduct.price_vnd : stock.price_vnd,
           stockAvailable: Number(stock.quantity) - Number(stock.reserved_quantity || 0) }
       : { ...baseProduct, stockAvailable: 99 };
@@ -710,7 +712,7 @@
       const order = result.order;
       for (const item of submittedItems) {
         const stock = inventoryRows.find(i => String(i.product_id) === String(item.productId) && String(i.location_id) === String(locationId));
-        if (stock) stock.reserved_quantity = Number(stock.reserved_quantity || 0) + Number(item.quantity);
+        if (stock && !madeToOrderTea(products.find(p=>p.id===item.productId))) stock.reserved_quantity = Number(stock.reserved_quantity || 0) + Number(item.quantity);
       }
       cart.clear(); renderCart(); renderProducts();
       if (resultEl) {
@@ -854,6 +856,7 @@
     const ready=locations.find(l=>String(l.id)===String(locationId))?.ready_stock_enabled===true;
     return products.flatMap(p=>{
       if(p.catalog_preview||p.price_vnd==null||p.sku?.startsWith('UMMA-COMBO-'))return [];
+      if(madeToOrderTea(p)){const setting=assortmentFor(p.id);return setting?.hidden||setting?.selling===false||setting?.kind==='request_only'?[]:[p];}
       const stock=inventoryRows.find(i=>String(i.product_id)===String(p.id)&&String(i.location_id)===String(locationId));
       if(ready&&(!stock?.ready_stock_confirmed||stock.ready_stock_state!=='ready'||stock.is_available===false))return [];
       if(inventoryControlEnabled&&(!stock||stock.is_available===false))return [];
