@@ -14,7 +14,8 @@ const dishes=[{id:'plov',name_ru:'Плов',price_vnd:120000},{id:'manti',name_r
 let stock=[{id:'plov',available:3,plannedQuantity:12,plannedAvailable:7,plannedReadyAt:'2026-11-11T11:30:00Z',planRevision:'batch-1'},
  {id:'manti',available:0,plannedQuantity:8,plannedAvailable:6,plannedReadyAt:'2026-11-11T12:00:00Z',planRevision:'batch-2'}];
 let catalogCalls=0;
-let created, settled, handover, internalIssue, correction;
+let created, settled, handover, internalIssue, correction, qrCorrection;
+w.confirm=()=>true;w.qrcode=()=>({addData(){},make(){},createSvgTag(){return '<svg></svg>';}});
 const counterIssues=[];
 const paidPreorder={id:'counter-preorder',order_number:456,order_type:'pickup',location_id:'cafe',
  status:'pending',payment_status:'paid',created_via:'staff',staffRole:'cashier',canAcceptPayments:true,
@@ -45,14 +46,16 @@ w.fetch=async(url,o)=>{
   ]};
  }
  else if(url.endsWith('cafe-counter-edit')){
-  assert.equal(b.orderId,'unpaid-preorder');
+  assert.ok(['unpaid-preorder','unpaid-qr'].includes(b.orderId));
   if(b.action==='load')out={ok:true,revision:'a'.repeat(32),lines:openItems,deliveryFee:0,discount:0};
   if(b.action==='save'){
-   correction=b;
-   out={ok:true,totalVnd:360000};
+   if(b.orderId==='unpaid-qr'){qrCorrection=b;out={ok:true,totalVnd:390000};}
+   else {correction=b;out={ok:true,totalVnd:360000};}
   }
  }
+ else if(b.action==='payment'&&b.orderId==='unpaid-qr')out.payment={account:'123456789',reference:'UMMA 457',qrPayload:qrCorrection?'updated-qr':'original-qr'};
  else if(b.action==='list'&&settled)out.orders=[
+  {...paidPreorder,id:'unpaid-qr',order_number:457,payment_status:'pending',payment_method:'qr',payment_timing:'now',total_vnd:qrCorrection?390000:270000,cafe_order_items:qrCorrection?[...openItems,{id:'added-plov',product_name_ru:'Плов',quantity:1,unit_price_vnd:120000}]:openItems},
   {...paidPreorder,...(handover?{status:'completed',preorder_waiting:false}:{})},
   {...paidPreorder,id:'client-preorder',created_via:'customer'},
   {...paidPreorder,id:'unpaid-preorder',payment_status:'pending',payment_method:'cash',
@@ -134,6 +137,23 @@ assert.equal(editor.open,false);
 assert.deepEqual(correction.changes,[{lineId:'existing-manti',quantity:0},{lineId:'existing-plov',quantity:2}]);
 assert.deepEqual(correction.additions,[{productId:'plov',quantity:1,expectedUnitPriceVnd:120000}]);
 assert.match(d.querySelector('[data-counter-order=unpaid-preorder]').textContent,/360.000/);
+// A QR already displayed can be amended only after a cashier confirms no payment has arrived.
+d.querySelector('[data-counter-order=unpaid-qr] [data-counter-action=pay]').click();
+await tick();await tick();
+const addPayment=d.getElementById('counterPaymentEdit');
+assert.equal(addPayment.hidden,false);
+addPayment.click();await tick();
+assert.equal(editor.open,true);
+assert.equal(editor.querySelector('[data-edit-remove="0"]'),null,'existing paid-screen lines are read-only');
+picker.value='plov';picker.dispatchEvent(new w.Event('change',{bubbles:true}));
+d.getElementById('counterOrderEditAdd').click();
+dishDialog.querySelector('[data-pos-dish-submit]').click();
+d.getElementById('counterOrderEditForm').dispatchEvent(new w.Event('submit',{cancelable:true}));
+await tick();await tick();await tick();
+assert.deepEqual(qrCorrection.changes,[]);
+assert.deepEqual(qrCorrection.additions,[{productId:'plov',quantity:1,expectedUnitPriceVnd:120000,paymentNotReceived:true}]);
+assert.match(d.getElementById('counterPaymentSummary').textContent,/390.000/);
+d.getElementById('counterPaymentBack').click();await tick();
 const journal=d.getElementById('counterIssueJournal');
 journal.open=true;
 await tick();await tick();
