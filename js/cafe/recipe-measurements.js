@@ -21,6 +21,7 @@ const templates={
  "samsa-lamb":["filling","Начинка для самсы с бараниной","kg",[["Баранина","kg"],["Лук очищенный","kg","clean"],["Соль","g"],["Специи","g"]]],
  "samsa-chicken":["filling","Начинка для самсы с курицей","kg",[["Курица","kg"],["Лук очищенный","kg","clean"],["Соль","g"],["Специи","g"]]],
  "forming-manti":["forming","Манты с говядиной — сырые","pcs",[["Тесто для мантов","g","prepared"],["Начинка для мантов с говядиной","g","prepared"]]],
+ "cooking-manti-beef":["cooking","Манты с говядиной","portion",[["Манты с говядиной — сырые","pcs","prepared"]]],
  "forming-samsa":["forming","Самса — сырая","pcs",[["Тесто для самсы","g","prepared"],["Начинка для самсы","g","prepared"]]],
  "pilaf":["cooking","Плов с ягнятиной","portion",[["Ягнятина","g"],["Рис","g"],["Морковь","g"],["Лук репчатый","g"],["Масло растительное","g"],["Жир","g"],["Нут","g"],["Зира","g"],["Соль","g"],["Вода","ml"]]],
  "damlama-meat":["cooking","Дамлама с мясом","portion",[["Ягнятина","g"],["Картофель","g"],["Морковь","g"],["Лук репчатый","g"],["Капуста","g"],["Помидоры","g"],["Перец болгарский","g"],["Масло растительное","g"],["Соль","g"],["Специи","g"]]],
@@ -70,7 +71,8 @@ function preparationSteps(name,kind){
  if(/дамлама/.test(n))return ["Взвесить и подготовить все ингредиенты согласно норме; нарезать овощи.","Подготовить казан; добавить масло и мясо, если оно входит в рецептуру.","Уложить овощи и специи слоями согласно рецептуре кухни.","Накрыть и тушить по утверждённому режиму до готовности.","Проверить выход, порционировать и записать фактический расход."];
  if(kind==="filling"||/начинка/.test(n))return ["Взвесить мясо, очищенный лук, жир и специи по рассчитанной норме.","Измельчить мясо, лук и жир согласно технологии кухни.","Соединить ингредиенты, равномерно перемешать; проверить выход начинки.","Маркировать партию и передать на следующий этап."];
  if(kind==="dough"||/тесто/.test(n))return ["Взвесить ингредиенты по норме.","Замесить тесто в последовательности, установленной поваром.","Выдержать тесто по рецептуре, взвесить выход."];
- if(kind==="forming"||/лепка|сырые манты|манты.*сырые/.test(n))return ["Подготовить и взвесить тесто и начинку.","Разделить заготовки по норме на изделие.","Сформовать изделия, пересчитать и взвесить партию."];
+ if(kind==="forming"||/лепка|сырые манты|манты.*сырые/.test(n))return ["Подготовить и взвесить тесто и начинку.","Разделить заготовки по рассчитанной норме на изделие.","Сформовать изделия, пересчитать и взвесить партию."];
+ if(/манты/.test(n)&&kind!=="forming")return ["Подготовить сырые манты по норме и приготовить на пару по режиму кухни.","Проверить готовность, пересчитать и скомплектовать порции по утверждённой норме.","Записать фактический выпуск и расход."];
  if(kind==="prep")return ["Взвесить исходное сырьё.","Очистить и обработать.","Взвесить чистый выход и отходы."];
  if(kind==="portion"||/порция/.test(n))return ["Подготовить компоненты блюда по норме.","Взвесить компоненты каждой порции и скомплектовать.","Пересчитать готовые порции."];
  return ["Подготовить ингредиенты по рассчитанной норме.","Готовить в последовательности и режиме, зафиксированных в техкарте кухни.","Проверить готовность; взвесить или пересчитать фактический выпуск."];
@@ -131,7 +133,7 @@ function mount(root,{locationId,catalog=[],onApprove=null,canApprove=null} ){
   if(isVolume(item.base_unit)&&row.densityGml==null)row.densityGml=densityFor(item);
   if(!isVolume(item.base_unit))row.densityGml="";
   if(draft.kind==="prep")row.state="raw";
-  else if(item.source==="measurement")row.state=/очищенн|нетто/i.test(item.name)?"clean":"prepared";
+  else if(item.source==="measurement"||catalog.some(s=>s.id===item.id&&s.item_type==="semi_finished"))row.state=/очищенн|нетто/i.test(item.name)?"clean":"prepared";
   else if(/неочищенн|брутто/i.test(item.name))row.state="raw";
   else if(/очищенн|нетто/i.test(item.name))row.state="clean";
   else if(row.state==="clean"||row.state==="prepared")row.state="neutral";
@@ -141,8 +143,11 @@ function mount(root,{locationId,catalog=[],onApprove=null,canApprove=null} ){
    const current=itemFor(row);if(current){if(isVolume(current.base_unit)&&row.densityGml==null)row.densityGml=densityFor(current);continue;}if(!row.name)continue;
    const key=normalized(row.name), aliases={"мука":"мука","вода":"вода","яйца":"яйцо куриное","перец черный":"перец молотый","лук репчатый":"лук репчатый","морковь":"морковь","картофель":"картофель"};
    const needle=aliases[key]||key;
-   const candidates=eligible().filter(c=>(row.state!=="clean"&&row.state!=="prepared"||c.source==="measurement")&&normalized(c.name)===needle);
-   const prefix=candidates.length?candidates:eligible().filter(c=>(row.state!=="clean"&&row.state!=="prepared"||c.source==="measurement")&&normalized(c.name).startsWith(needle+" "));
+   const candidates=eligible().filter(c=>normalized(c.name)===needle);
+   const stockMatches=candidates.filter(c=>c.source==="stock");
+   if(stockMatches.length===1&&(row.state!=="clean"&&row.state!=="prepared"||catalog.some(s=>s.id===stockMatches[0].id&&s.item_type==="semi_finished"))){bindRow(row,stockMatches[0]);continue;}
+   const safeCandidates=candidates.filter(c=>row.state!=="clean"&&row.state!=="prepared"||c.source==="measurement");
+   const prefix=safeCandidates.length?safeCandidates:eligible().filter(c=>(row.state!=="clean"&&row.state!=="prepared"||c.source==="measurement")&&normalized(c.name).startsWith(needle+" "));
    if(prefix.length===1)bindRow(row,prefix[0]);
   }
  }
@@ -163,8 +168,15 @@ function mount(root,{locationId,catalog=[],onApprove=null,canApprove=null} ){
  const hasProgress=()=>Boolean(draft.outputQuantity!==""&&draft.outputQuantity!=null||draft.notes||draft.inputs.some(i=>i.quantity!=="")||draft.prepLosses.trimmings.length||draft.prepLosses.spoilageKg||draft.prepLosses.wasteKg);
  const set=(next,show=true)=>{draft=next;active=show;lossDetailsOpen=false;if(!draft.prepLosses)draft.prepLosses=freshLosses();pickerIndex=null;autoBind();persist();draw();};
  const toChooser=()=>{if(busy)return;if(hasProgress()&&!confirm("Начать другую карту? Несохранённые данные текущего замера будут заменены."))return;status.textContent="";set(fresh("other"),false);};
- const openTemplate=k=>{if(busy)return;status.textContent="";const next=fresh(k);if(k==="other")next.customStarted=true;set(next);form.scrollIntoView({block:"start"});};
+ const openTemplate=k=>{if(busy||hasProgress()&&!confirm("Начать другую карту? Текущий незавершённый замер будет заменён."))return;status.textContent="";const next=fresh(k);if(k==="other")next.customStarted=true;set(next);form.scrollIntoView({block:"start"});};
  const planPanel=el("section",null,{className:"owner-grid"});planPanel.append(el("h3","Готовить по сохранённому замеру"),el("p","Загрузка…"));chooser.append(planPanel,el("h3","Создать технологический замер"));
+ const mantiFlow=el("section",null,{className:"owner-card"});
+ mantiFlow.append(el("h3","Манты с говядиной — этапы производства"),el("small","Сохраняйте замеры по очереди. После утверждения и выпуска используйте готовые полуфабрикаты на следующем этапе."));
+ const mantiActions=el("div",null,{className:"owner-actions"});
+ for(const [k,label] of [["manti-beef","Начинка"],["manti-dough","Тесто"],["forming-manti","Лепка"],["cooking-manti-beef","Готовые порции"]]){
+  mantiActions.append(btn(label,()=>openTemplate(k)));
+ }
+ mantiFlow.append(mantiActions,el("small","Норма лепки для текущего замера: 20 г теста + 80 г начинки на 1 мант. Утвердите фактический результат отдельно."));chooser.append(mantiFlow);
  const groups={prep:"Очистка сырья",dough:"Тесто",filling:"Начинки",forming:"Лепка",cooking:"Горячие блюда / приготовление",portion:"Порции"};
  const categoryGrid=el("div",null,{className:"recipe-category-grid"});chooser.append(categoryGrid);
  for(const [kind,label] of Object.entries(groups)){
@@ -350,6 +362,27 @@ function mount(root,{locationId,catalog=[],onApprove=null,canApprove=null} ){
   catch(e){status.textContent=e.message+" Черновик сохранён на этом устройстве. Повторите попытку.";}
   finally{busy=false;draw();}
  };
+ function revise(r){
+      if(busy||hasProgress()&&!confirm("Заменить незавершённый замер?"))return false;
+      const b=r.prep_breakdown;
+      const prepLosses=b?{...freshLosses(),wasteMethod:b.wasteMethod,wasteKg:String(b.wasteG/1000),spoilageKg:String(b.spoilageG/1000),spoilageReason:b.spoilageReason,trimmings:b.trimmings.map(t=>({name:t.name,kg:String(t.quantityG/1000)}))}:freshLosses();
+      set({unitVersion:2,id:crypto.randomUUID(),kind:r.kind,name:r.name,outputUnit:r.output_unit,outputQuantity:String(r.output_quantity),outputManual:true,outputWeightG:r.output_weight_g==null?"":String(r.output_weight_g),notes:r.notes||"",prepLosses,inputs:r.inputs.map(i=>({...i,quantity:String(i.quantity),densityGml:i.densityGml??undefined}))});
+      status.textContent="Состав скопирован в новый замер. Исправьте только нужные строки; прежний замер не изменится.";
+      form.scrollIntoView({block:"start"});
+      return true;
+ }
+ function measurePrep(i){
+  if(busy||hasProgress()&&!confirm("Заменить незавершённый замер?"))return false;
+  const next=fresh(/лук/i.test(i.name)?"onion":"vegetable");
+  const item=received.find(c=>c.source==="stock"&&c.id===i.sourceId);
+  if(!item){status.textContent="Не удалось найти исходное сырьё в приходах.";return false;}
+  if(!/лук/i.test(i.name))next.name=item.name+" — очищенный";
+  next.inputs[0]={name:item.name,source:item.source,sourceId:item.id,quantity:"",unit:smallUnit(item.base_unit),state:"raw"};
+  set(next);
+  status.textContent="Укажите фактический вес сырья до очистки и весь выход после очистки. Не вводите предполагаемый вес.";
+  form.scrollIntoView({block:"start"});return true;
+ }
+ const approvalActions={revise,measurePrep};
  function renderPlans(rows){
   planPanel.replaceChildren(el("h3","Готовить по сохранённому замеру"),el("small","Предварительный расчёт по фактическому замеру; для складского выпуска требуется утверждённая техкарта."));
   const usable=rows.filter(r=>Number(r.output_quantity)>0&&r.inputs?.length);
@@ -379,7 +412,7 @@ function mount(root,{locationId,catalog=[],onApprove=null,canApprove=null} ){
      set({unitVersion:2,id:crypto.randomUUID(),kind:r.kind,name:r.name,outputUnit:base,outputQuantity:"",outputManual:!isMass(base)||r.kind==="prep"||r.kind==="cooking",outputWeightG:"",notes:r.notes||"",prepLosses:freshLosses(),inputs:planned});
      status.textContent="Нормы подставлены. После приготовления укажите фактический расход и выход.";form.scrollIntoView({block:"start"});
     },true));
-    if(onApprove){if(canApprove?.(r))result.append(btn("Утвердить состав как техкарту",()=>onApprove(r)));else result.append(el("small","Для утверждения свяжите все ингредиенты и полуфабрикаты с учётными позициями склада."));}
+    if(onApprove)result.append(btn(canApprove?.(r,rows)?"Утвердить состав как техкарту":"Проверить связь со складом",()=>onApprove(r,rows,approvalActions)));
    }
    qty.oninput=portion.oninput=render;unit.onchange=render;render();
   };
@@ -406,6 +439,8 @@ function mount(root,{locationId,catalog=[],onApprove=null,canApprove=null} ){
      }else card.append(el("p","Разница веса: "+fmt((g-n)/1000)+" кг · категории отходов не зафиксированы"));
     }
     if(r.notes)card.append(el("p",r.notes));
+    if(onApprove)card.append(btn(canApprove?.(r,rows)?"Утвердить техкарту":"Проверить связь со складом",()=>onApprove(r,rows,approvalActions),true));
+    card.append(btn("Уточнить состав и склад",()=>revise(r)));
     card.append(btn("Повторить замер по составу",()=>{if(busy)return;if(hasProgress()&&!confirm("Заменить незавершённый замер?"))return;set({unitVersion:2,id:crypto.randomUUID(),kind:r.kind,name:r.name,outputQuantity:"",outputManual:r.kind==="cooking",outputUnit:smallUnit(r.output_unit),outputWeightG:"",notes:r.notes||"",prepLosses:{...freshLosses(),trimmings:(r.prep_breakdown?.trimmings||[]).map(t=>({name:t.name,kg:""}))},inputs:r.inputs.map(i=>({...i,unit:smallUnit(i.unit),quantity:"",densityGml:i.densityGml??undefined}))});form.scrollIntoView({block:"start"});}));
     history.append(card);
    }
@@ -441,3 +476,4 @@ document.getElementById("counterRecipeClose")?.addEventListener("click",()=>coun
 document.addEventListener("umma:staff-tab",event=>{if(event.detail!=="pos"&&counterDialog?.open)counterDialog.close();if(event.detail==="pos")syncCounterRecipeAccess();});
 window.ummaRecipeMeasurements={mount,preparationSteps,scaleRecipeRows,planInBase,loadMeasurements:locationId=>api(locationId,"list")};
 })();
+

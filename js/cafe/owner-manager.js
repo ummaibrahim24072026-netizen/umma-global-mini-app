@@ -400,26 +400,126 @@
     }
     return box;
   }
-  function measurementInputs(r){
-     if(!r.inputs?.length)return null;
-     const totals=new Map();
-     for(const i of r.inputs){
-       const item=catalog(i.sourceId);
-       if(i.source!=="stock"||!item||item.item_type==="finished_good")return null;
-       const q=i.baseUnit===item.base_unit?Number(i.baseQuantity):calc(i.quantity,i.unit,item.base_unit);
-       if(!(q>0)||!Number.isFinite(q))return null;
-       totals.set(item.id,(totals.get(item.id)||0)+q);
-     }
-     return [...totals].map(([itemId,quantity])=>({itemId,quantity:roundQty(quantity)}));
-   }
-   function approveMeasurement(r){
-     if(data.role!=="owner")return;
-     const inputs=measurementInputs(r);if(!inputs)return status("Нужны ингредиенты, связанные со складскими позициями.",true);
-     const matches=data.stock.filter(s=>finished(s)&&normalize(s.name_ru)===normalize(r.name));
-     const item=matches.length===1?matches[0]:null;
-     const q=item?calc(r.output_quantity,r.output_unit,item.base_unit):NaN;
-     openManual("recipe",{question:"Основа: замер «"+r.name+"», выход "+displayQty(r.output_quantity,r.output_unit)+". Проверьте складскую позицию результата, единицу и состав перед утверждением.",lines:[item?{itemId:item.id,quantity:Number.isFinite(q)?q:""}:{}],inputs});
-   }
+  const latestStandard=id=>(data.standards||[]).find(r=>r.output_id===id);
+  const ledgerQty=q=>Number.isFinite(q)&&q>0&&q<=9999999&&Math.abs(q-Math.round(q*1000)/1000)<1e-8;
+  function sameStandard(r,item,inputs){
+    const standard=latestStandard(item.id),y=calc(r.output_quantity,r.output_unit,item.base_unit);
+    if(!standard||!inputs||!(y>0))return false;
+    const expected=byItem(standard.rows);
+    return expected.size===inputs.length&&inputs.every(x=>expected.has(x.itemId)&&
+      Math.abs(expected.get(x.itemId)/Number(standard.yield)-x.quantity/y)<1e-7);
+  }
+  function measurementInputs(r,measurements=[],visited=new Set()){
+    if(!r.inputs?.length||visited.has(r.id)||r.kind==="prep"&&(r.prep_breakdown?.trimmings?.length||Number(r.prep_breakdown?.spoilageG)>0))return null;
+    const path=new Set(visited).add(r.id),totals=new Map(),convertedByDensity=new Set();
+    for(const i of r.inputs){
+      let item=i.source==="stock"?catalog(i.sourceId):null;
+      if(i.source==="measurement"){
+        const ref=measurements.find(m=>m.id===i.sourceId);
+        if(!ref)return null;
+        const composition=measurementInputs(ref,measurements,path);
+        const matches=data.stock.filter(s=>s.item_type==="semi_finished"&&!s.linked_product_id&&
+          normalize(s.name_ru)===normalize(ref.name)&&sameStandard(ref,s,composition));
+        if(matches.length===1)item=matches[0];
+      }
+      if(!item||item.linked_product_id||item.item_type==="finished_good")return null;
+      if(i.state==="clean"&&item.item_type==="raw_material"&&!/очищенн|нетто/i.test(item.name_ru.replace(/неочищенн[^ ]*/gi,"")))return null;
+      const q=i.baseUnit===item.base_unit?Number(i.baseQuantity):calc(i.quantity,i.unit,item.base_unit);
+      if(!(q>0)||!Number.isFinite(q))return null;
+      totals.set(item.id,(totals.get(item.id)||0)+q);
+      if(Number(i.densityGml)>0&&["l","ml"].includes(item.base_unit)&&["kg","g"].includes(i.unit))convertedByDensity.add(item.id);
+    }
+    const rows=[...totals].map(([itemId,quantity])=>{
+      const exact=roundQty(quantity);
+      if(!ledgerQty(exact)&&convertedByDensity.has(itemId))return {itemId,quantity:Math.round(exact*1000)/1000,exactQuantity:exact};
+      return {itemId,quantity:exact};
+    });
+    return rows.every(r=>ledgerQty(r.quantity)&&(!["pcs","portion"].includes(catalog(r.itemId).base_unit)||Number.isInteger(r.quantity)))?rows:null;
+  }
+  function estimateRecipeCost(rows,area){
+    let total=0;
+    for(const row of rows){
+      const item=catalog(row.itemId),cost=area==="kitchen"?item?.kitchen_cost:item?.unit_cost;
+      if(cost==null||!Number.isFinite(Number(cost))||Number(cost)<0)return null;
+      total+=Number(cost)*row.quantity;
+    }
+    return total;
+  }
+  function approveMeasurement(r,measurements=[],actions=null,preferredId=null){
+    if(data.role!=="owner"||pending)return;
+    const inputs=measurementInputs(r,measurements);
+    const box=el("section",null,{className:"owner-card owner-approval"});
+    box.append(el("h2","Утверждение техкарты"),el("strong",r.name),
+      el("p","Фактический выход: "+displayQty(r.output_quantity,r.output_unit)));
+    if(!inputs||!ledgerQty(Number(r.output_quantity))){
+      box.append(el("p","Сначала утвердите техкарты использованных заготовок. Для утверждения нужны складские позиции, положительный выход и допустимая точность количества. Замер сохранён; остатки не изменены.",{className:"owner-review"}));
+      if(r.kind==="prep"&&(r.prep_breakdown?.trimmings?.length||Number(r.prep_breakdown?.spoilageG)>0))box.append(el("p","Есть пригодные обрезки или порча. Нельзя относить их стоимость только на чистый выход; требуется отдельный учёт этих остатков."));
+      for(const i of r.inputs||[])if(i.state==="clean"&&i.source==="stock"&&catalog(i.sourceId)?.item_type==="raw_material"&&!/очищенн|нетто/i.test(product(i.sourceId).replace(/неочищенн[^ ]*/gi,""))){
+        box.append(el("p","Для «"+i.name+"» сначала сохраните и утвердите замер очистки (вес до и после), затем в сохранённом составе нажмите «Уточнить состав и склад», заменив связь на очищенную заготовку."));
+        if(actions?.measurePrep)box.append(btn("Замерить очистку: "+i.name,()=>{if(actions.measurePrep(i))editor.replaceChildren();},true));
+      }
+      for(const i of r.inputs||[])if(i.source==="measurement"){
+        const ref=measurements.find(m=>m.id===i.sourceId);
+        if(ref)box.append(btn("Проверить заготовку: "+ref.name,()=>approveMeasurement(ref,measurements,actions)));
+      }
+      if(actions?.revise)box.append(btn("Уточнить состав и склад",()=>{if(actions.revise(r))editor.replaceChildren();}));
+      box.append(btn("Закрыть",()=>editor.replaceChildren()));editor.replaceChildren(box);editor.scrollIntoView?.({block:"start"});return;
+    }
+    const sourceArea=inputs.some(i=>catalog(i.itemId)?.item_type==="semi_finished")?"kitchen":"main";
+    const estimate=estimateRecipeCost(inputs,sourceArea);
+    box.append(el("p",estimate==null?"Расчётная себестоимость появится, когда у всех ингредиентов будет учётная стоимость на выбранном складе.":"Расчётная себестоимость замера: "+vnd.format(estimate)+" · "+vnd.format(estimate/Number(r.output_quantity))+" / "+units[r.output_unit]+". Источник: "+areas[sourceArea],{className:"owner-message"}));
+    const defaultType=catalog(preferredId)?.item_type??(r.kind==="portion"||r.kind==="cooking"&&r.output_unit==="portion"?"finished_good":"semi_finished");
+    const type=select({semi_finished:"Полуфабрикат — для следующего этапа",finished_good:"Готовая продукция — для продажи"},defaultType);
+    const result=el("div",null,{className:"owner-grid"});
+    box.append(field("Что получаем после приготовления?",type),result,
+      el("h3","Состав на измеренный выход"),table(["Ингредиент / полуфабрикат","Расход"],inputs.map(i=>[product(i.itemId),quantity(i.quantity,i.itemId)+(i.exactQuantity!=null?" (по замеру "+quantity(i.exactQuantity,i.itemId)+")":"")])),
+      el("small","Утверждение фиксирует норму. Склад изменится только после фактического выпуска."));
+    if(inputs.some(i=>i.exactQuantity!=null))box.append(el("p","Пересчёт жидкости по плотности округлён до точности складского учёта (0,001 базовой единицы). Исходный вес в замере не изменён.",{className:"owner-review"}));
+    function draw(){
+      result.replaceChildren();
+      const candidates=data.stock.filter(s=>s.item_type===type.value&&!inputs.some(i=>i.itemId===s.id)&&ledgerQty(calc(r.output_quantity,r.output_unit,s.base_unit))&&
+        (!["pcs","portion"].includes(s.base_unit)||Number.isInteger(calc(r.output_quantity,r.output_unit,s.base_unit))));
+      const matches=candidates.filter(s=>normalize(s.name_ru)===normalize(r.name));
+      const choice=select(Object.fromEntries(candidates.map(s=>[s.id,s.name_ru+" · "+units[s.base_unit]])),candidates.some(s=>s.id===preferredId)?preferredId:matches.length===1?matches[0].id:"","Создать или выбрать готовую складскую позицию");
+      const detail=el("div",null,{className:"owner-grid"});
+      result.append(field("Складская карточка результата",choice),detail);
+      const preferredUnit=["g","kg"].includes(r.output_unit)?"kg":["ml","l"].includes(r.output_unit)?"l":r.output_unit;
+      const createUnit=ledgerQty(calc(r.output_quantity,r.output_unit,preferredUnit))?preferredUnit:r.output_unit;
+      function update(){
+        detail.replaceChildren();
+        const item=catalog(choice.value);
+        if(item){
+          const q=calc(r.output_quantity,r.output_unit,item.base_unit);
+          detail.append(el("p","Выход по техкарте: "+displayQty(q,item.base_unit)));
+          if(sameStandard(r,item,inputs)){
+            detail.append(el("p","Этот состав уже утверждён. Повторное утверждение не требуется.",{className:"owner-message"}),
+              btn("Готово",()=>editor.replaceChildren(),true));return;
+          }
+          const submit=btn("Утвердить техкарту",()=>run(()=>post({key:crypto.randomUUID(),payload:{kind:"recipe",source:"manual",lines:[{itemId:item.id,quantity:String(q),unit:item.base_unit}],inputs:inputs.map(i=>({itemId:i.itemId,quantity:String(i.quantity),unit:catalog(i.itemId).base_unit}))}}),"Утверждаем техкарту…"),true);
+          detail.append(el("p",latestStandard(item.id)?"Будет создана новая версия техкарты.":"Будет создана первая версия техкарты."),submit);
+        }else{
+          const name=el("input",null,{value:r.name,maxLength:120});
+          const duplicate=data.stock.some(s=>normalize(s.name_ru)===normalize(r.name));
+          if(duplicate)detail.append(el("p","В каталоге есть позиция с таким названием. Проверьте тип и единицу, прежде чем создавать новую.",{className:"owner-review"}));
+          detail.append(field("Название новой складской карточки",name),el("p","Единица учёта: "+units[createUnit]));
+          const links=type.value==="finished_good"&&createUnit==="portion"?select(Object.fromEntries((data.menuLinks||[]).map(p=>[p.id,p.name])),null,"Без связи с меню"):null;
+          if(links)detail.append(field("Блюдо клиентского меню (если есть)",links));
+          detail.append(btn("Создать карточку результата",()=>run(async()=>{
+            const newName=name.value.trim(),linked=links?.value;
+            if(!linked&&(!newName||newName.length>120||data.stock.some(s=>normalize(s.name_ru)===normalize(newName))))throw Error("Выберите существующую позицию или укажите уникальное название.");
+            const payload={kind:"item",source:"manual",itemType:type.value,unit:createUnit,name:newName};
+            if(linked)payload.productId=linked;
+            await post({key:crypto.randomUUID(),payload});
+            const created=data.stock.filter(s=>linked?s.linked_product_id===linked:s.item_type===type.value&&s.base_unit===createUnit&&normalize(s.name_ru)===normalize(newName));
+            if(created.length===1){approveMeasurement(r,measurements,actions,created[0].id);status("Карточка создана. Подтвердите техкарту; остатки пока не изменены.");}
+            else status("Карточка создана. Обновите склад и повторно откройте сохранённый замер.",true);
+          },"Создаём складскую карточку…"),true));
+        }
+      }
+      choice.onchange=update;update();
+    }
+    type.onchange=draw;draw();box.append(btn("Отмена",()=>editor.replaceChildren()));editor.replaceChildren(box);editor.scrollIntoView?.({block:"start"});
+  }
    function productionPlanner(){
      const box=el("section",null,{className:"owner-card owner-grid"});
      box.append(el("h3","Приготовить по техкарте"));
@@ -430,14 +530,15 @@
        return box;
      }
      const choice=select(Object.fromEntries(standards.map(r=>[r.id,product(r.output_id)])),"","Выберите блюдо или заготовку");
-     const panel=el("div",null,{className:"owner-grid"});box.append(field("Блюдо",choice),panel);
+     const panel=el("div",null,{className:"owner-grid"});box.append(field("Блюдо или полуфабрикат",choice),panel);
+     box.openRecipe=id=>{choice.value=id;choice.onchange();box.scrollIntoView?.({block:"start",behavior:"smooth"});};
      choice.onchange=()=>{
        panel.replaceChildren();const r=standards.find(x=>String(x.id)===choice.value);if(!r)return;
        const item=catalog(r.output_id),base=item.base_unit,mass=["g","kg"].includes(base);
        const qty=el("input",null,{type:"text",inputMode:"decimal",value:mass?String(calc(r.yield,base,"kg")):String(r.yield)});
        const unit=select(mass?{kg:"кг",g:"г",portion:"порции"}:{[base]:units[base]||base},mass?"kg":base);
        const portion=el("input",null,{type:"text",inputMode:"decimal",placeholder:"Например, 300"}),portionField=field("Вес одной порции, г",portion);
-       const area=select(areas,"main");
+       const area=select(areas,r.rows.some(i=>catalog(i.itemId)?.item_type==="semi_finished")?"kitchen":"main");
        const output=el("div",null,{className:"owner-grid"}),instruction=el("div",null,{className:"owner-grid"});
        panel.append(field("Сколько приготовить",qty),field("Единица",unit),portionField,field("Откуда списывать после выпуска",area),output,instruction);
        // A measurement note is shown only when the result and exact ingredient norms match.
@@ -446,27 +547,35 @@
          if(cafe!==location||choice.value!==String(r.id)||!instruction.isConnected)return;
          const reference=measurements.find(m=>{
            if(!m.notes||normalize(m.name)!==normalize(item.name_ru))return false;
-           const y=calc(m.output_quantity,m.output_unit,base),inputs=measurementInputs(m);
+           const y=calc(m.output_quantity,m.output_unit,base),inputs=measurementInputs(m,measurements);
            if(!inputs||!(y>0)||Math.abs(y-Number(r.yield))>1e-6)return false;
            const expected=byItem(r.rows);return expected.size===inputs.length&&inputs.every(x=>expected.has(x.itemId)&&Math.abs(expected.get(x.itemId)-x.quantity)<1e-6);
          });
-         if(reference){instruction.append(el("strong","Инструкция из совпадающего замера"),el("p",reference.notes,{style:"white-space:pre-wrap"}));}
+         if(reference){instruction.append(el("strong","Инструкция вашей кухни"),el("p",reference.notes,{style:"white-space:pre-wrap"}));}
        }).catch(()=>{});
        function draw(){
          portionField.hidden=!(mass&&unit.value==="portion");output.replaceChildren();
          const target=tools.planInBase(qty.value,unit.value,base,portion.value);
          const rows=tools.scaleRecipeRows(r.rows,target,Number(r.yield));
-         if(!rows||((base==="pcs"||base==="portion")&&!Number.isInteger(target))){output.append(el("p","Укажите допустимое количество выпуска."));return;}
-         output.append(el("h3","Подготовить ингредиенты"),table(["Ингредиент","Количество","Остаток"],rows.map(i=>{
+         if(!rows||!ledgerQty(target)||((base==="pcs"||base==="portion")&&!Number.isInteger(target))){output.append(el("p","Укажите допустимое количество выпуска."));return;}
+         output.append(el("h3","Подготовить ингредиенты"),table(["Ингредиент","Количество на задание","На единицу выпуска","Остаток"],rows.map(i=>{
            const p=catalog(i.itemId),available=Number(area.value==="kitchen"?p.kitchen:p.quantity);
-           return [p.name_ru,quantity(i.quantity,i.itemId),Number.isFinite(available)?quantity(available,i.itemId)+(available<i.quantity?" · недостаточно":""):"—"];
+           return [p.name_ru,quantity(i.quantity,i.itemId),quantity(i.quantity/target,i.itemId),Number.isFinite(available)?quantity(available,i.itemId)+(available<i.quantity?" · недостаточно":""):"—"];
          })),el("h3","Последовательность приготовления"),el("small","Рабочий шаблон. Режимы, время и порядок уточняются по утверждённой инструкции кухни."));
          const steps=el("ol");for(const step of tools.preparationSteps(item.name_ru,""))steps.append(el("li",step));output.append(steps);
-         if(rows.some(i=>catalog(i.itemId).base_unit==="pcs"&&!Number.isInteger(i.quantity)))output.append(el("p","Некоторые ингредиенты рассчитаны дробным количеством штук. При выпуске укажите фактически использованное целое количество либо уточните единицу учёта."));
-         output.append(btn("Начать приготовление",()=>{
+         if(rows.some(i=>["pcs","portion"].includes(catalog(i.itemId).base_unit)&&!Number.isInteger(i.quantity)))output.append(el("p","Некоторые ингредиенты рассчитаны дробным количеством штук. При выпуске укажите фактически использованное целое количество либо уточните единицу учёта."));
+         if(rows.some(i=>!ledgerQty(i.quantity)))output.append(el("p","Норма содержит доли складской единицы. В форме выпуска количество округлено до допустимой точности; обязательно проверьте фактический расход."));
+         const missing=rows.filter(i=>Number(area.value==="kitchen"?catalog(i.itemId).kitchen:catalog(i.itemId).quantity)<i.quantity);
+         if(data.role!=="kitchen"){
+           const cost=estimateRecipeCost(rows,area.value);
+           output.append(el("p",cost==null?"Расчётная себестоимость: не все ингредиенты оценены. После выпуска стоимость берётся из складского движения.":"Расчётная сырьевая себестоимость: "+vnd.format(cost)+" · "+vnd.format(cost/target)+" / "+(units[base]||base),{className:"owner-message"}));
+         }
+         if(missing.length)output.append(el("p","Не хватает на выбранном складе: "+missing.map(i=>product(i.itemId)).join(", ")+". Сначала приготовьте заготовки или переместите ингредиенты на кухню.",{className:"owner-review"}));
+         const start=btn("Начать приготовление",()=>{
            if(editor.firstChild&&!confirm("Закрыть незавершённую форму?"))return;
-           openManual("production",{question:"План по утверждённой техкарте. После приготовления внесите фактическое количество выпуска и расход; только затем подтвердите проведение.",inputArea:area.value,plannedQuantity:target,lines:[{itemId:r.output_id,quantity:target}],inputs:rows.map(i=>({itemId:i.itemId,quantity:i.quantity}))});
-         },true));
+           openManual("production",{question:"План по утверждённой техкарте. После приготовления внесите фактическое количество выпуска и расход; только затем подтвердите проведение.",inputArea:area.value,plannedQuantity:target,standardId:r.id,lines:[{itemId:r.output_id,quantity:target}],inputs:rows.map(i=>({itemId:i.itemId,quantity:ledgerQty(i.quantity)?i.quantity:Math.round(i.quantity*1000)/1000}))});
+         },true);
+         start.disabled=missing.length>0;output.append(start);
        }
        qty.oninput=portion.oninput=draw;unit.onchange=area.onchange=draw;draw();
      };
@@ -474,8 +583,8 @@
    }
    function recipePanel(){
     const box=el("section",null,{className:"owner-card"});
-    box.append(productionPlanner());
-     if(window.ummaRecipeMeasurements && ["owner","manager","kitchen"].includes(data.role)) window.ummaRecipeMeasurements.mount(box,{locationId:cafe,catalog:data.stock||[],onApprove:data.role==="owner"?approveMeasurement:null,canApprove:r=>Boolean(measurementInputs(r))});
+    const planner=productionPlanner();box.append(planner);
+     if(window.ummaRecipeMeasurements && ["owner","manager","kitchen"].includes(data.role)) window.ummaRecipeMeasurements.mount(box,{locationId:cafe,catalog:data.stock||[],onApprove:data.role==="owner"?approveMeasurement:null,canApprove:(r,measurements)=>Boolean(measurementInputs(r,measurements))});
     if(data.role==="owner") box.append(btn("Задать техкарту вручную",()=>openManual("recipe"),true));
     const standards=data.standards || [];
     if(!standards.length) box.append(el("p","Техкарт пока нет. Можно задать состав вручную или взять за основу фактическую партию из раздела «Производство»."));
@@ -483,7 +592,8 @@
     for(const r of standards){
       const card=el("details",null,{className:"owner-batch"});
       card.append(el("summary",product(r.output_id)+" · версия "+r.version+(seen.has(r.output_id) ? "" : " · действующая")));
-      seen.add(r.output_id);
+      const current=!seen.has(r.output_id);seen.add(r.output_id);
+      if(current&&planner.openRecipe)card.append(btn("Приготовить",()=>planner.openRecipe(r.id),true));
       card.append(el("p","Выход "+quantity(r.yield,r.output_id)+" · утверждена "+formatDate.format(new Date(r.approved_at))),
         table(["Ингредиент","На весь выход","На единицу"],r.rows.map(i=>[product(i.itemId),quantity(i.quantity,i.itemId),quantity(i.quantity/r.yield,i.itemId)])));
       if(data.role==="owner" && catalog(r.output_id) && r.rows.every(i=>catalog(i.itemId))){
@@ -940,10 +1050,11 @@
       }
       item.onchange=()=>{setUnits();countLabel();update();};
       place.onchange=countLabel;
-      part.append(field(ingredient ? "Ингредиент" : production ? "Продукция" : "Позиция",item),field(production && !ingredient ? (kind==="recipe" ? "Выход по техкарте" : "Фактический выпуск") : "Количество",qty),field("Единица",unit));
+      part.append(field(ingredient ? "Ингредиент" : production ? "Результат приготовления" : "Позиция",item),field(production && !ingredient ? (kind==="recipe" ? "Выход по техкарте" : "Фактический выпуск") : "Количество",qty),field("Единица",unit));
       if(kind==="count"){part.append(field("Место",place),current);countLabel();}
       if(price){price.required=true;part.append(field("Цена за выбранную единицу, VND",price),field("Сумма по накладной, VND",total));}
       if(draft.full) {item.disabled=true;unit.disabled=true;place.disabled=true;}
+      if(kind==="production"&&draft.standardId&&!ingredient){item.disabled=true;unit.disabled=true;}
       if(!draft.full && (!production || ingredient)) part.append(btn("Убрать",()=>{rows.splice(rows.indexOf(row),1);part.remove();update();}));
       list.append(part);
     }
@@ -1007,6 +1118,10 @@
         const inputs=rows.filter(row=>row.ingredient && row.item.value && Number(row.qty.value)>0)
           .map(row=>({itemId:row.item.value,quantity:calc(row.qty.value,row.unit.value,catalog(row.item.value)?.base_unit)}));
         if(!inputs.length) return;
+        if(kind==="production"&&data.role!=="kitchen"){
+          const cost=estimateRecipeCost(inputs,fields.inputArea.value);
+          preview.append(el("p",cost==null?"Себестоимость не определена: проверьте оценку ингредиентов.":"Предварительная себестоимость фактического расхода: "+vnd.format(cost)+" · "+vnd.format(cost/output)+" за единицу"));
+        }
         const batch={standard:kind==="production" ? standard : null,usageBasis:"actual",rows:inputs,yield:output,outputId:main.item.value};
         preview.append(el("h3",batch.standard ? "Норма и фактический расход" : "Расход на единицу продукции"),
           table(["Ингредиент","Расход партии","Норма на выпуск","Отклонение","На единицу"],comparison(batch)));
@@ -1028,13 +1143,13 @@
     }
     form.append(preview);
     form.append(field(kind==="recipe" ? "Утверждаю состав" : "Проверил позиции и подтверждаю проведение",
-      el("input",null,{type:"checkbox",required:true})),el("button","Провести",{type:"submit",className:"owner-primary"}),
+      el("input",null,{type:"checkbox",required:true})),el("button",kind==="recipe"?"Утвердить техкарту":"Провести",{type:"submit",className:"owner-primary"}),
       btn("Отмена",()=>{if(!busy) editor.replaceChildren();}));
     form.onsubmit=e=>{
       e.preventDefault();
       const payload={kind,source:draft.source};
       if(draft.hash) payload.hash=draft.hash;
-      if(kind==="production") payload.standardId=(data.standards || []).find(r=>r.output_id===rows[0].item.value)?.id ?? null;
+      if(kind==="production") payload.standardId=draft.standardId??(data.standards || []).find(r=>r.output_id===rows[0].item.value)?.id ?? null;
       for(const [field,input] of Object.entries(fields)){
         if(field==="full") payload.full=input.value==="full";
         else if(!input.disabled && input.value!=="") payload[field]=input.value;
@@ -1186,3 +1301,4 @@
   });
   if(root?.ummaLocations && !root.closest("#webIngredients")?.hidden) init();
 })();
+
