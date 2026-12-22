@@ -122,7 +122,7 @@ function available(){
     return {...p,...c,...window.ummaCafeCombo.quote(config,window.ummaCafeCombo.defaults(config))};
   }
   const quantity=ready?(!i?.ready_stock_confirmed||i.ready_stock_state!=='ready'||i.is_available===false?0:Math.max(0,Math.floor(Number(i.quantity)-Number(i.reserved_quantity||0)))):managed?(i?.is_available===false?0:Math.max(0,Number(i?.quantity||0)-Number(i?.reserved_quantity||0))):99;
-  return {...p,price_vnd:!ready&&managed&&i?.price_vnd!=null?Number(i.price_vnd):Number(p.price_vnd),stockManaged:ready||managed||c?.stockManaged,variantOf:c?.variantOf,eggUnitsPerPortion:c?.eggUnitsPerPortion,eggStockAvailable:c?.eggStockAvailable,available:c?Math.max(0,Number(c.available)||0):quantity,plannedQuantity:c?.plannedQuantity||0,plannedAvailable:Math.max(0,Number(c?.plannedAvailable)||0),plannedReadyAt:c?.plannedReadyAt,planRevision:c?.planRevision};
+  return {...p,price_vnd:!ready&&managed&&i?.price_vnd!=null?Number(i.price_vnd):Number(p.price_vnd),stockManaged:typeof c?.stockManaged==='boolean'?c.stockManaged:ready||managed,variantOf:c?.variantOf,eggUnitsPerPortion:c?.eggUnitsPerPortion,eggStockAvailable:c?.eggStockAvailable,available:c?Math.max(0,Number(c.available)||0):quantity,plannedQuantity:c?.plannedQuantity||0,plannedAvailable:Math.max(0,Number(c?.plannedAvailable)||0),plannedReadyAt:c?.plannedReadyAt,planRevision:c?.planRevision};
  });
 }
 function readyLimit(product, currentProducts){
