@@ -22,6 +22,10 @@ const templates={
  "samsa-chicken":["filling","Начинка для самсы с курицей","kg",[["Курица","kg"],["Лук очищенный","kg","clean"],["Соль","g"],["Специи","g"]]],
  "forming-manti":["forming","Манты с говядиной — сырые","pcs",[["Тесто для мантов","g","prepared"],["Начинка для мантов с говядиной","g","prepared"]]],
  "forming-samsa":["forming","Самса — сырая","pcs",[["Тесто для самсы","g","prepared"],["Начинка для самсы","g","prepared"]]],
+ "pilaf":["cooking","Плов с ягнятиной","portion",[["Ягнятина","g"],["Рис","g"],["Морковь","g"],["Лук репчатый","g"],["Масло растительное","g"],["Жир","g"],["Нут","g"],["Зира","g"],["Соль","g"],["Вода","ml"]]],
+ "damlama-meat":["cooking","Дамлама с мясом","portion",[["Ягнятина","g"],["Картофель","g"],["Морковь","g"],["Лук репчатый","g"],["Капуста","g"],["Помидоры","g"],["Перец болгарский","g"],["Масло растительное","g"],["Соль","g"],["Специи","g"]]],
+ "damlama-veg":["cooking","Дамлама овощная","portion",[["Картофель","g"],["Морковь","g"],["Лук репчатый","g"],["Капуста","g"],["Помидоры","g"],["Перец болгарский","g"],["Масло растительное","g"],["Соль","g"],["Специи","g"]]],
+ "hot-other":["cooking","Другое горячее блюдо","portion",[]],
  "cooking":["cooking","Готовые манты","pcs",[["Манты сырые","pcs","prepared"]]],
  "portion":["portion","Порция мантов","portion",[["Манты готовые","pcs","prepared"],["Соус","g","prepared"]]],
  "other":["other","","kg",[]]
@@ -60,6 +64,32 @@ function switchUnit(obj,qtyKey,unitKey,to,density,base,name){
  obj[unitKey]=to;return true;
 }
 const densityFor=item=>item?.density_g_ml??"";
+function preparationSteps(name,kind){
+ const n=String(name||"").toLowerCase();
+ if(/плов/.test(n))return ["Взвесить ингредиенты по рассчитанной норме; подготовить рис, мясо и овощи.","Разогреть казан и жир/масло по рецептуре. Обжарить мясо, лук и морковь в принятой на кухне последовательности.","Приготовить зирвак: добавить специи, воду и нут, если он входит в состав.","Выложить подготовленный рис; довести до готовности по утверждённому режиму.","Проверить выход, разложить по порциям согласно карте комплектации; записать фактический расход."];
+ if(/дамлама/.test(n))return ["Взвесить и подготовить все ингредиенты согласно норме; нарезать овощи.","Подготовить казан; добавить масло и мясо, если оно входит в рецептуру.","Уложить овощи и специи слоями согласно рецептуре кухни.","Накрыть и тушить по утверждённому режиму до готовности.","Проверить выход, порционировать и записать фактический расход."];
+ if(kind==="filling"||/начинка/.test(n))return ["Взвесить мясо, очищенный лук, жир и специи по рассчитанной норме.","Измельчить мясо, лук и жир согласно технологии кухни.","Соединить ингредиенты, равномерно перемешать; проверить выход начинки.","Маркировать партию и передать на следующий этап."];
+ if(kind==="dough"||/тесто/.test(n))return ["Взвесить ингредиенты по норме.","Замесить тесто в последовательности, установленной поваром.","Выдержать тесто по рецептуре, взвесить выход."];
+ if(kind==="forming"||/лепка|сырые манты|манты.*сырые/.test(n))return ["Подготовить и взвесить тесто и начинку.","Разделить заготовки по норме на изделие.","Сформовать изделия, пересчитать и взвесить партию."];
+ if(kind==="prep")return ["Взвесить исходное сырьё.","Очистить и обработать.","Взвесить чистый выход и отходы."];
+ if(kind==="portion"||/порция/.test(n))return ["Подготовить компоненты блюда по норме.","Взвесить компоненты каждой порции и скомплектовать.","Пересчитать готовые порции."];
+ return ["Подготовить ингредиенты по рассчитанной норме.","Готовить в последовательности и режиме, зафиксированных в техкарте кухни.","Проверить готовность; взвесить или пересчитать фактический выпуск."];
+}
+function scaleRecipeRows(rows,target,base){
+ if(!(Number.isFinite(target)&&target>0&&Number.isFinite(base)&&base>0)||!rows.length)return null;
+ const scaled=rows.map(row=>({...row,quantity:roundQuantity(Number(row.quantity)*target/base)}));
+ return scaled.every(row=>Number.isFinite(row.quantity)&&row.quantity>0)?scaled:null;
+}
+function planInBase(value,unit,base,portionG){
+ const n=parseQuantity(value);
+ if(!(n>0))return NaN;
+ if(unit===base)return n;
+ if(unit==="portion"&&isMass(base)&&parseQuantity(portionG)>0)return convertQuantity(n*parseQuantity(portionG),"g",base,NaN);
+ return convertQuantity(n,unit,base,NaN);
+}
+function stepsList(name,kind){
+ const list=el("ol");for(const step of preparationSteps(name,kind))list.append(el("li",step));return list;
+}
 function inputMassTotal(rows){
  if(!rows.length)return NaN;
  let total=0;
@@ -86,9 +116,9 @@ const fmtStock=v=>new Intl.NumberFormat("ru-RU",{maximumFractionDigits:9}).forma
 const date=v=>new Intl.DateTimeFormat("ru-RU",{timeZone:"Asia/Ho_Chi_Minh",dateStyle:"short",timeStyle:"short"}).format(new Date(v));
 const grams=(n,u)=>u==="kg"?parseQuantity(n)*1000:u==="g"?parseQuantity(n):NaN;
 const freshLosses=()=>({wasteMethod:"calculated",wasteKg:"",spoilageKg:"",spoilageReason:"",trimmings:[]});
-const fresh=key=>{const [kind,name,outputUnit,rows]=templates[key]||templates.other;return {unitVersion:2,id:crypto.randomUUID(),templateKey:key,kind,name,outputUnit:smallUnit(outputUnit),outputQuantity:"",outputWeightG:"",notes:"",prepLosses:freshLosses(),inputs:rows.map(([name,unit,state])=>({name,unit:smallUnit(unit),state:state||"neutral",quantity:""}))};};
+const fresh=key=>{const [kind,name,outputUnit,rows]=templates[key]||templates.other;return {unitVersion:2,id:crypto.randomUUID(),templateKey:key,kind,name,outputUnit:smallUnit(outputUnit),outputManual:kind==="cooking",outputQuantity:"",outputWeightG:"",notes:"",prepLosses:freshLosses(),inputs:rows.map(([name,unit,state])=>({name,unit:smallUnit(unit),state:state||"neutral",quantity:""}))};};
 const api=async(locationId,action,draft)=>{const response=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json","x-umma-staff":window.ummaStaffAuth.credential()},body:JSON.stringify({locationId,action,draft}),cache:"no-store",signal:AbortSignal.timeout(20000)});const result=await response.json();if(!response.ok||!result.ok)throw Error(result.error||"Сервис недоступен");return result.data;};
-function mount(root,{locationId,catalog=[]}){
+function mount(root,{locationId,catalog=[],onApprove=null,canApprove=null} ){
  const key="umma:recipe-measurement:"+window.ummaStaffAuth.actorId()+":"+locationId;
  let draft=fresh("other"),busy=false,received=[],catalogReady=false,pickerIndex=null,active=false,lossDetailsOpen=false;
  const eligible=()=>received.filter(c=>draft.kind!=="prep"||(c.source==="stock"&&["kg","g"].includes(c.base_unit)));
@@ -134,11 +164,11 @@ function mount(root,{locationId,catalog=[]}){
  const set=(next,show=true)=>{draft=next;active=show;lossDetailsOpen=false;if(!draft.prepLosses)draft.prepLosses=freshLosses();pickerIndex=null;autoBind();persist();draw();};
  const toChooser=()=>{if(busy)return;if(hasProgress()&&!confirm("Начать другую карту? Несохранённые данные текущего замера будут заменены."))return;status.textContent="";set(fresh("other"),false);};
  const openTemplate=k=>{if(busy)return;status.textContent="";const next=fresh(k);if(k==="other")next.customStarted=true;set(next);form.scrollIntoView({block:"start"});};
- chooser.append(el("h3","Что готовим?"));
- const groups={prep:"Очистка сырья",dough:"Тесто",filling:"Начинки",forming:"Лепка",cooking:"Приготовление",portion:"Порции"};
+ const planPanel=el("section",null,{className:"owner-grid"});planPanel.append(el("h3","Готовить по сохранённому замеру"),el("p","Загрузка…"));chooser.append(planPanel,el("h3","Создать технологический замер"));
+ const groups={prep:"Очистка сырья",dough:"Тесто",filling:"Начинки",forming:"Лепка",cooking:"Горячие блюда / приготовление",portion:"Порции"};
  const categoryGrid=el("div",null,{className:"recipe-category-grid"});chooser.append(categoryGrid);
  for(const [kind,label] of Object.entries(groups)){
-  const group=el("details",null,{className:"recipe-category"});
+  const group=el("details",null,{className:"recipe-category",open:kind==="cooking"});
   const summary=el("summary",null);const art=el("span",null,{className:"recipe-category-photo recipe-category-photo-"+kind});art.setAttribute("aria-hidden","true");
   const chevron=el("span",null,{className:"recipe-category-chevron"});chevron.setAttribute("aria-hidden","true");
   summary.append(art,el("span",label,{className:"recipe-category-label"}),chevron);group.append(summary);
@@ -190,7 +220,7 @@ function mount(root,{locationId,catalog=[]}){
   form.replaceChildren();wasteDisplay=null;spoilageReasonField=null;calc=null;autoOutputField=null;autoOutputHint=null;
   chooser.hidden=active;form.hidden=!active;historyPanel.hidden=active;
   if(!active)return;
-  const kind=select(kinds,draft.kind);kind.onchange=()=>{draft.kind=kind.value;draft.outputQuantity="";draft.outputManual=false;if(draft.kind==="prep"){draft.inputs=[{name:draft.inputs[0]?.name||"",unit:"g",state:"raw",quantity:""}];draft.outputUnit="g";draft.prepLosses=freshLosses();}persist();draw();};
+  const kind=select(kinds,draft.kind);kind.onchange=()=>{draft.kind=kind.value;draft.outputQuantity="";draft.outputManual=draft.kind==="cooking";if(draft.kind==="prep"){draft.inputs=[{name:draft.inputs[0]?.name||"",unit:"g",state:"raw",quantity:""}];draft.outputUnit="g";draft.prepLosses=freshLosses();}persist();draw();};
   const heading=el("div",null,{className:"recipe-form-heading"}),headingTitle=el("h3",draft.name||"Новая технологическая карта");heading.append(headingTitle,btn("Сменить",toChooser));form.append(heading);
   const details=el("details",null,{className:"recipe-edit-details",open:!draft.name});const nameInput=update(draft,"name",input(draft.name,{maxLength:160,placeholder:"Например, начинка для мантов"}));nameInput.addEventListener("input",()=>{headingTitle.textContent=draft.name||"Новая технологическая карта";});details.append(el("summary","Название и этап"),field("Этап",kind),field("Название результата",nameInput));form.append(details);
   form.append(el("h3",draft.kind==="prep"?"Вес до очистки (брутто)":"Ингредиенты"));
@@ -301,7 +331,7 @@ function mount(root,{locationId,catalog=[]}){
   }
   if(draft.kind!=="prep"&&["forming","cooking","portion"].includes(draft.kind))form.append(field("Общий вес готовой партии, г (необязательно)",update(draft,"outputWeightG",number(draft.outputWeightG))));
   calc=el("p",null,{className:"owner-message"});form.append(calc);
-  const notes=el("textarea",null,{value:draft.notes,maxLength:1500,"ariaLabel":"Комментарий",placeholder:"Особенности рецепта, время приготовления, потери"});const extra=el("details",null,{className:"recipe-edit-details",open:!!draft.notes});extra.append(el("summary","Комментарий (необязательно)"),update(draft,"notes",notes));form.append(extra);
+  const notes=el("textarea",null,{value:draft.notes,maxLength:1500,"ariaLabel":"Технология и комментарии",placeholder:"Уточните последовательность, время, режим, нарезку и особенности вашей рецептуры"});const extra=el("details",null,{className:"recipe-edit-details",open:!!draft.notes||draft.kind==="cooking"});extra.append(el("summary","Технология приготовления и комментарии"),el("small","Шаблон последовательности — уточните его с поваром; нормы не заполнены автоматически."),stepsList(draft.name,draft.kind),field("Инструкция вашей кухни",update(draft,"notes",notes)));form.append(extra);
   const save=el("button","Сохранить замер",{type:"submit",className:"owner-primary",disabled:busy});form.append(save);summary();
  }
  form.onsubmit=async e=>{
@@ -320,10 +350,44 @@ function mount(root,{locationId,catalog=[]}){
   catch(e){status.textContent=e.message+" Черновик сохранён на этом устройстве. Повторите попытку.";}
   finally{busy=false;draw();}
  };
+ function renderPlans(rows){
+  planPanel.replaceChildren(el("h3","Готовить по сохранённому замеру"),el("small","Предварительный расчёт по фактическому замеру; для складского выпуска требуется утверждённая техкарта."));
+  const usable=rows.filter(r=>Number(r.output_quantity)>0&&r.inputs?.length);
+  if(!usable.length){planPanel.append(el("p","Сначала сохраните замер блюда или заготовки."));return;}
+  const choose=el("select");choose.setAttribute("aria-label","Выберите блюдо");
+  choose.append(el("option","Выберите блюдо или заготовку",{value:""}));
+  for(const r of usable)choose.append(el("option",r.name+" · "+fmt(r.output_quantity)+" "+units[r.output_unit]+" · "+date(r.created_at),{value:r.id}));
+  const body=el("div",null,{className:"owner-grid"});planPanel.append(field("Блюдо",choose),body);
+  choose.onchange=()=>{
+   body.replaceChildren();const r=usable.find(x=>x.id===choose.value);if(!r)return;
+   const base=r.output_unit,qty=number(isMass(base)?String(convertQuantity(Number(r.output_quantity),base,"kg",NaN)):String(r.output_quantity));
+   const opts=isMass(base)?{kg:"кг",g:"г",portion:"порции"}:{[base]:units[base]};
+   const unit=select(opts,isMass(base)?"kg":base),portion=number(""),portionField=field("Вес одной порции, г",portion);
+   const result=el("div",null,{className:"owner-grid"});
+   body.append(field("Сколько приготовить",qty),field("Единица",unit),portionField,result);
+   function render(){
+    portionField.hidden=unit.value!=="portion"||!isMass(base);
+    result.replaceChildren();const target=planInBase(qty.value,unit.value,base,portion.value);
+    const scaled=scaleRecipeRows(r.inputs,target,Number(r.output_quantity));
+    if(!scaled){result.append(el("p","Укажите объём приготовления"+(portionField.hidden?".":" и вес порции.")));return;}
+    result.append(el("h3","Ингредиенты к подготовке"));
+    const list=el("ul");for(const i of scaled)list.append(el("li",i.name+" — "+fmtStock(i.quantity)+" "+units[i.unit]+(i.unit==="pcs"&&!Number.isInteger(i.quantity)?" (взвесьте или уточните дробное количество)":"")));result.append(list,el("h3","Последовательность приготовления"),stepsList(r.name,r.kind));
+    if(r.notes)result.append(el("strong","Инструкция / комментарии кухни"),el("p",r.notes));
+    result.append(btn("Начать новый замер по расчёту",()=>{
+     if(busy||hasProgress()&&!confirm("Заменить текущий незавершённый замер?"))return;
+     const planned=scaled.map(i=>({...i,quantity:String(i.quantity),densityGml:i.densityGml??undefined}));
+     set({unitVersion:2,id:crypto.randomUUID(),kind:r.kind,name:r.name,outputUnit:base,outputQuantity:"",outputManual:!isMass(base)||r.kind==="prep"||r.kind==="cooking",outputWeightG:"",notes:r.notes||"",prepLosses:freshLosses(),inputs:planned});
+     status.textContent="Нормы подставлены. После приготовления укажите фактический расход и выход.";form.scrollIntoView({block:"start"});
+    },true));
+    if(onApprove){if(canApprove?.(r))result.append(btn("Утвердить состав как техкарту",()=>onApprove(r)));else result.append(el("small","Для утверждения свяжите все ингредиенты и полуфабрикаты с учётными позициями склада."));}
+   }
+   qty.oninput=portion.oninput=render;unit.onchange=render;render();
+  };
+ }
  async function load(){
   history.replaceChildren(el("p","Загрузка…"));
   try{const rows=await api(locationId,"list");
-   history.replaceChildren();
+   history.replaceChildren();renderPlans(rows);
    if(!rows.length){history.append(el("p","Замеров пока нет."));return;}
    for(const r of rows){
     const card=el("details",null,{className:"owner-batch"});
@@ -342,10 +406,10 @@ function mount(root,{locationId,catalog=[]}){
      }else card.append(el("p","Разница веса: "+fmt((g-n)/1000)+" кг · категории отходов не зафиксированы"));
     }
     if(r.notes)card.append(el("p",r.notes));
-    card.append(btn("Повторить замер по составу",()=>{if(busy)return;if(hasProgress()&&!confirm("Заменить незавершённый замер?"))return;set({unitVersion:2,id:crypto.randomUUID(),kind:r.kind,name:r.name,outputQuantity:"",outputUnit:smallUnit(r.output_unit),outputWeightG:"",notes:"",prepLosses:{...freshLosses(),trimmings:(r.prep_breakdown?.trimmings||[]).map(t=>({name:t.name,kg:""}))},inputs:r.inputs.map(i=>({...i,unit:smallUnit(i.unit),quantity:"",densityGml:i.densityGml??undefined}))});form.scrollIntoView({block:"start"});}));
+    card.append(btn("Повторить замер по составу",()=>{if(busy)return;if(hasProgress()&&!confirm("Заменить незавершённый замер?"))return;set({unitVersion:2,id:crypto.randomUUID(),kind:r.kind,name:r.name,outputQuantity:"",outputManual:r.kind==="cooking",outputUnit:smallUnit(r.output_unit),outputWeightG:"",notes:r.notes||"",prepLosses:{...freshLosses(),trimmings:(r.prep_breakdown?.trimmings||[]).map(t=>({name:t.name,kg:""}))},inputs:r.inputs.map(i=>({...i,unit:smallUnit(i.unit),quantity:"",densityGml:i.densityGml??undefined}))});form.scrollIntoView({block:"start"});}));
     history.append(card);
    }
-  }catch(e){history.replaceChildren(el("p",e.message));}
+  }catch(e){history.replaceChildren(el("p",e.message));planPanel.replaceChildren(el("h3","Готовить по сохранённому замеру"),el("p",e.message));}
  }
  draw();void load();void loadCatalog();
 }
@@ -375,5 +439,5 @@ counterOpen?.addEventListener("click",()=>{
 });
 document.getElementById("counterRecipeClose")?.addEventListener("click",()=>counterDialog?.close());
 document.addEventListener("umma:staff-tab",event=>{if(event.detail!=="pos"&&counterDialog?.open)counterDialog.close();if(event.detail==="pos")syncCounterRecipeAccess();});
-window.ummaRecipeMeasurements={mount};
+window.ummaRecipeMeasurements={mount,preparationSteps,scaleRecipeRows,planInBase,loadMeasurements:locationId=>api(locationId,"list")};
 })();
