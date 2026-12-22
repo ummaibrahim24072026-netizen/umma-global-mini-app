@@ -60,6 +60,20 @@ function switchUnit(obj,qtyKey,unitKey,to,density,base,name){
  obj[unitKey]=to;return true;
 }
 const densityFor=item=>item?.density_g_ml??"";
+function inputMassTotal(rows){
+ if(!rows.length)return NaN;
+ let total=0;
+ for(const row of rows){
+  const n=parseQuantity(row.quantity),density=parseQuantity(row.densityGml);
+  if(!(n>0)||!Number.isFinite(n))return NaN;
+  const g=isMass(row.unit)?convertQuantity(n,row.unit,"g",NaN):isVolume(row.unit)&&validDensity(density)?convertQuantity(n,row.unit,"g",density):NaN;
+  if(!Number.isFinite(g))return NaN;
+  total+=g;
+ }
+ return roundQuantity(total);
+}
+const autoOutput=d=>d.kind!=="prep"&&isMass(d.outputUnit)&&!d.outputManual;
+const effectiveOutput=d=>autoOutput(d)?convertQuantity(inputMassTotal(d.inputs),"g",d.outputUnit,NaN):parseQuantity(d.outputQuantity);
 const normalized=s=>String(s||"").toLowerCase().replaceAll("ё","е").replace(/[^а-яa-z0-9]+/gi," ").trim();
 const el=(tag,text,props={})=>{const n=Object.assign(document.createElement(tag),props);if(text!=null)n.textContent=text;return n;};
 const btn=(text,fn,primary=false)=>el("button",text,{type:"button",onclick:fn,className:primary?"owner-primary":""});
@@ -108,6 +122,7 @@ function mount(root,{locationId,catalog=[]}){
  }
  try{const saved=JSON.parse(localStorage.getItem(key)||"null");if(saved?.id&&Array.isArray(saved.inputs)&&kinds[saved.kind])draft=saved;}catch{}
  if(draft.unitVersion!==2){for(const row of draft.inputs){switchUnit(row,"quantity","unit",smallUnit(row.unit),NaN,row.unit,row.name);}switchUnit(draft,"outputQuantity","outputUnit",smallUnit(draft.outputUnit),NaN,draft.outputUnit,draft.name);draft.unitVersion=2;}
+ if(draft.outputManual==null){draft.outputManual=draft.kind!=="prep"&&parseQuantity(draft.outputQuantity)>0;if(draft.kind!=="prep"&&!draft.outputManual)draft.outputQuantity="";}
  if(!draft.prepLosses||!Array.isArray(draft.prepLosses.trimmings))draft.prepLosses=freshLosses();
  active=Boolean(draft.name||draft.inputs.length||draft.templateKey==="other"&&draft.customStarted);
  const persist=()=>{try{localStorage.setItem(key,JSON.stringify(draft));}catch{}};
@@ -136,7 +151,7 @@ function mount(root,{locationId,catalog=[]}){
  const custom=btn("+ Другая технологическая карта",()=>openTemplate("other"));custom.className="recipe-add";chooser.append(custom);
  wrap.append(chooser,form,status,historyPanel);root.append(wrap);
  function update(obj,prop,node){node.addEventListener("input",()=>{obj[prop]=node.value;persist();summary();});node.addEventListener("change",()=>{obj[prop]=node.value;persist();summary();});return node;}
- let calc,wasteDisplay,spoilageReasonField;
+ let calc,wasteDisplay,spoilageReasonField,autoOutputField,autoOutputHint;
  const roundG=v=>Math.round(v*1000)/1000;
  const toG=v=>v===""||v==null?0:roundG(parseQuantity(v)*1000);
  function lossInput(obj,key){const n=number(obj[key]===""||obj[key]==null?"":Number.isFinite(toG(obj[key]))?String(toG(obj[key])):String(obj[key]));n.addEventListener("input",()=>{const v=parseQuantity(n.value);obj[key]=n.value===""?"":Number.isFinite(v)?String(v/1000):n.value;persist();summary();});return n;}
@@ -152,7 +167,12 @@ function mount(root,{locationId,catalog=[]}){
   return {gross,net,spoiled,trimming,remaining,waste,difference,ready,valid};
  }
  function summary(){
-  if(!calc)return;
+  if(autoOutputField){
+    const total=effectiveOutput(draft);
+    autoOutputField.value=Number.isFinite(total)&&total>0?String(total):"";
+    autoOutputHint.textContent=Number.isFinite(total)&&total>0?"Рассчитано по ингредиентам. Если вес изменился после приготовления, укажите его вручную.":"Заполните количества. Для мл/л нужна плотность; для штук укажите вес партии вручную.";
+   }
+   if(!calc)return;
   if(draft.kind==="prep"){
    const b=prepBalance();
    if(wasteDisplay)wasteDisplay.textContent=b.ready&&b.remaining>=0?fmt(draft.prepLosses.wasteMethod==="calculated"?b.remaining:b.waste)+" г":"— г";
@@ -167,10 +187,10 @@ function mount(root,{locationId,catalog=[]}){
   }else calc.textContent="";
  }
  function draw(){
-  form.replaceChildren();wasteDisplay=null;spoilageReasonField=null;calc=null;
+  form.replaceChildren();wasteDisplay=null;spoilageReasonField=null;calc=null;autoOutputField=null;autoOutputHint=null;
   chooser.hidden=active;form.hidden=!active;historyPanel.hidden=active;
   if(!active)return;
-  const kind=select(kinds,draft.kind);kind.onchange=()=>{draft.kind=kind.value;if(draft.kind==="prep"){draft.inputs=[{name:draft.inputs[0]?.name||"",unit:"g",state:"raw",quantity:""}];draft.outputUnit="g";draft.prepLosses=freshLosses();}persist();draw();};
+  const kind=select(kinds,draft.kind);kind.onchange=()=>{draft.kind=kind.value;draft.outputQuantity="";draft.outputManual=false;if(draft.kind==="prep"){draft.inputs=[{name:draft.inputs[0]?.name||"",unit:"g",state:"raw",quantity:""}];draft.outputUnit="g";draft.prepLosses=freshLosses();}persist();draw();};
   const heading=el("div",null,{className:"recipe-form-heading"}),headingTitle=el("h3",draft.name||"Новая технологическая карта");heading.append(headingTitle,btn("Сменить",toChooser));form.append(heading);
   const details=el("details",null,{className:"recipe-edit-details",open:!draft.name});const nameInput=update(draft,"name",input(draft.name,{maxLength:160,placeholder:"Например, начинка для мантов"}));nameInput.addEventListener("input",()=>{headingTitle.textContent=draft.name||"Новая технологическая карта";});details.append(el("summary","Название и этап"),field("Этап",kind),field("Название результата",nameInput));form.append(details);
   form.append(el("h3",draft.kind==="prep"?"Вес до очистки (брутто)":"Ингредиенты"));
@@ -236,16 +256,24 @@ function mount(root,{locationId,catalog=[]}){
    }
    query.addEventListener("input",search);search();form.replaceChildren(panel);panel.scrollIntoView({block:"start"});return;
   }
-  form.append(el("h3",draft.kind==="prep"?"Вес после очистки (нетто)":"Фактический выход всей партии"));
+  form.append(el("h3",draft.kind==="prep"?"Вес после очистки (нетто)":autoOutput(draft)?"Расчётный выход всей партии":"Фактический выход всей партии"));
   const out=el("div",null,{className:"owner-actions recipe-output"});
   const outputNumber=number(draft.outputQuantity);if(draft.kind==="prep")outputNumber.min="0";
+   if(autoOutput(draft)){outputNumber.readOnly=true;autoOutputField=outputNumber;}
   const outputUnit=select(draft.kind==="prep"?{g:"г",kg:"кг"}:units,draft.outputUnit);
   outputUnit.onchange=()=>{
-   if(!switchUnit(draft,"outputQuantity","outputUnit",outputUnit.value,NaN,draft.outputUnit,"")){
+   if(autoOutput(draft)){draft.outputQuantity="";draft.outputUnit=outputUnit.value;draft.outputManual=false;persist();draw();return;}
+    if(!switchUnit(draft,"outputQuantity","outputUnit",outputUnit.value,NaN,draft.outputUnit,"")){
     outputUnit.value=draft.outputUnit;status.textContent="Очистите количество, чтобы выбрать другую размерность выхода.";return;
    }status.textContent="";persist();draw();
   };
-  out.append(field(draft.kind==="prep"?"Чистый вес":"Количество",update(draft,"outputQuantity",outputNumber)),field("Единица",outputUnit));form.append(out);
+  out.append(field(draft.kind==="prep"?"Чистый вес":"Количество",autoOutput(draft)?outputNumber:update(draft,"outputQuantity",outputNumber)),field("Единица",outputUnit));form.append(out);
+   if(draft.kind!=="prep"&&isMass(draft.outputUnit)){
+    if(autoOutput(draft)){
+     autoOutputHint=el("small",null,{className:"recipe-stock-equivalent"});form.append(autoOutputHint);
+     form.append(btn("Указать фактический вес",()=>{const n=effectiveOutput(draft);draft.outputManual=true;draft.outputQuantity=Number.isFinite(n)?String(n):"";persist();draw();form.querySelector(".recipe-output input")?.focus();}));
+    }else form.append(btn("Рассчитать по ингредиентам",()=>{draft.outputManual=false;draft.outputQuantity="";persist();draw();}));
+   }
   if(draft.kind==="prep"){
    const loss=draft.prepLosses;
    const panel=el("section",null,{className:"recipe-losses"});
@@ -278,9 +306,9 @@ function mount(root,{locationId,catalog=[]}){
  }
  form.onsubmit=async e=>{
   e.preventDefault();if(busy)return;
-  const payload={...draft,outputQuantity:parseQuantity(draft.outputQuantity),outputWeightG:draft.outputWeightG?parseQuantity(draft.outputWeightG):null,inputs:draft.inputs.map(i=>({...i,quantity:parseQuantity(i.quantity),densityGml:i.densityGml?parseQuantity(i.densityGml):null}))};
+  const payload={...draft,outputQuantity:effectiveOutput(draft),outputWeightG:draft.outputWeightG?parseQuantity(draft.outputWeightG):null,inputs:draft.inputs.map(i=>({...i,quantity:parseQuantity(i.quantity),densityGml:i.densityGml?parseQuantity(i.densityGml):null}))};
   if(!draft.name.trim()){status.textContent="Введите название технологической карты.";form.querySelector(".recipe-edit-details").open=true;form.querySelector(".recipe-edit-details input").focus();return;}
-  if(!catalogReady||!(payload.outputQuantity>0||(draft.kind==="prep"&&draft.outputQuantity!==""&&payload.outputQuantity===0))||!payload.inputs.length||payload.inputs.some(i=>!i.sourceId||!i.source||!i.name.trim()||!(i.quantity>0))){status.textContent="Выберите ингредиенты из склада, введите их количество и фактический выход. Неиспользованные строки уберите.";status.scrollIntoView({block:"nearest"});return;}
+  if(!catalogReady||!(payload.outputQuantity>0||(draft.kind==="prep"&&draft.outputQuantity!==""&&payload.outputQuantity===0))||!payload.inputs.length||payload.inputs.some(i=>!i.sourceId||!i.source||!i.name.trim()||!(i.quantity>0))){status.textContent=autoOutput(draft)&&!Number.isFinite(payload.outputQuantity)?"Заполните количество каждого ингредиента. Если вес не рассчитывается (штуки или жидкость без плотности), укажите фактический вес вручную.":"Выберите ингредиенты из склада, введите их количество и выход. Неиспользованные строки уберите.";status.scrollIntoView({block:"nearest"});return;}
   if(payload.inputs.some(i=>{const item=itemFor(i);return !item||!compatible(item.base_unit,item.name).includes(i.unit)||!Number.isFinite(convertQuantity(i.quantity,i.unit,item.base_unit,i.densityGml,item.base_unit,item.name))||i.densityGml!=null&&!validDensity(i.densityGml);})||draft.outputWeightG&&!Number.isFinite(payload.outputWeightG)){status.textContent="Проверьте количество и плотность жидких ингредиентов (г/мл).";return;}
   if(draft.kind==="prep"){
    const b=prepBalance(),loss=draft.prepLosses;
