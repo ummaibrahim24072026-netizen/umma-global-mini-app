@@ -192,3 +192,65 @@
 .owner-manager .recipe-trim-row button{font-size:.8rem}
 .owner-manager .recipe-loss-card input,.owner-manager .recipe-loss-card select{width:100%}
 @media(max-width:520px){.owner-manager .recipe-trim-row{grid-template-columns:minmax(0,1fr) auto}.owner-manager .recipe-trim-row>label:first-child{grid-column:1/-1}}
+
+/* One task at a time: select a card, measure, or pick a stock ingredient. */
+.owner-manager .recipe-measurement{--recipe-teal:#007d88;--recipe-soft:#effafa;--recipe-line:#dce9e9;--recipe-ink:#253239;max-width:800px;margin-inline:auto;font-size:16px}
+.owner-manager .recipe-measurement :is(button,input,select,textarea){min-height:46px}
+.owner-manager .recipe-measurement h3{font-size:1.08rem;line-height:1.35;margin:1.1rem 0 .45rem}
+.owner-manager .recipe-chooser>h3{font-size:1.35rem;margin:.2rem 0 .8rem}
+.owner-manager .recipe-category{border:1px solid var(--recipe-line);border-radius:12px;margin:.55rem 0;background:white;overflow:hidden}
+.owner-manager .recipe-category>summary{padding:.9rem 1rem;color:var(--recipe-teal);font-size:1.05rem}
+.owner-manager .recipe-category[open]>summary{background:var(--recipe-soft)}
+.owner-manager .recipe-template-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px;padding:10px}
+.owner-manager .recipe-template-tile{min-height:56px;text-align:left;padding:.8rem;border:1px solid #cfe3e5;border-radius:9px;font-weight:600;line-height:1.35}
+.owner-manager .recipe-template-tile:hover,.owner-manager .recipe-ingredient-identity:hover{border-color:#00b8c8;background:var(--recipe-soft)}
+.owner-manager .recipe-form-heading{display:flex;align-items:center;justify-content:space-between;gap:.7rem;margin:.25rem 0 .6rem}
+.owner-manager .recipe-form-heading h3{font-size:clamp(1.15rem,3vw,1.5rem);margin:0;min-width:0;overflow-wrap:anywhere}
+.owner-manager .recipe-form-heading button{flex-shrink:0;font-size:.9rem;color:var(--recipe-teal);border:1px solid var(--recipe-line)}
+.owner-manager .recipe-edit-details,.owner-manager .recipe-history,.owner-manager .recipe-loss-advanced{border:1px solid var(--recipe-line);border-radius:10px;margin:.65rem 0;padding:0 .8rem;background:#fff}
+.owner-manager .recipe-edit-details>summary,.owner-manager .recipe-history>summary,.owner-manager .recipe-loss-advanced>summary{padding:.8rem 0;color:#47666b;font-size:.9rem}
+.owner-manager .recipe-edit-details[open],.owner-manager .recipe-loss-advanced[open]{padding-bottom:.6rem}
+.owner-manager .recipe-edit-details input,.owner-manager .recipe-edit-details select{width:100%}
+.owner-manager .recipe-ingredient-row{grid-template-columns:minmax(0,1fr) minmax(128px,174px) 44px;gap:8px;padding:8px 0;align-items:center}
+.owner-manager .recipe-ingredient-row>.recipe-ingredient-identity{grid-column:1;grid-row:1;display:flex;width:100%;min-height:70px;text-align:left;padding:4px;border:1px solid transparent;border-radius:10px;font-size:.95rem;line-height:1.3}
+.owner-manager .recipe-ingredient-copy strong{overflow-wrap:anywhere}
+.owner-manager .recipe-ingredient-copy small{font-weight:400;font-size:.78rem}
+.owner-manager .recipe-chevron{color:#007d88;font-size:1.35rem;margin-left:auto}
+.owner-manager .recipe-qty-line{grid-column:2;grid-row:1;grid-template-columns:minmax(0,1fr) 65px}
+.owner-manager .recipe-qty-line input{font-size:1.12rem;font-weight:650}
+.owner-manager .recipe-ingredient-row>.recipe-remove{grid-column:3;grid-row:1;width:44px;min-height:44px;align-self:center;border:0;background:transparent;color:#687b7f;font-size:1.45rem;padding:0}
+.owner-manager .recipe-ingredient-row>.recipe-state-field{grid-column:1/-1;grid-row:2;display:flex;align-items:center;justify-content:flex-end;gap:.6rem;margin:0;font-size:.82rem;color:#567176}
+.owner-manager .recipe-state-field select{font-size:.85rem}
+.owner-manager .recipe-add{border:1px solid #a6dce0;background:#effafa;border-radius:10px;color:var(--recipe-teal);font-weight:700}
+.owner-manager .recipe-picker{margin:0;padding:10px;background:#fff;border-color:var(--recipe-line);scroll-margin-top:66px}
+.owner-manager .recipe-picker-list{max-height:min(60dvh,520px);grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));align-items:start}
+.owner-manager .recipe-picker-item{min-height:70px;border-color:var(--recipe-line);padding:6px;line-height:1.25}
+.owner-manager .recipe-picker-item .recipe-thumb{flex-basis:54px;width:54px;height:54px}
+.owner-manager .recipe-picker-item small{font-size:.72rem}
+.owner-manager .recipe-output{padding:8px 12px;display:grid;grid-template-columns:minmax(0,1fr) minmax(90px,125px);gap:10px;align-items:end}
+.owner-manager .recipe-output label{margin:0;font-size:.85rem;color:#40666a}
+.owner-manager .recipe-output input,.owner-manager .recipe-output select{width:100%;font-size:1.15rem;font-weight:650}
+.owner-manager .recipe-losses{gap:6px}
+.owner-manager .recipe-loss-card{border-color:var(--recipe-line)}
+.owner-manager .recipe-loss-value{background:transparent;padding:0;font-size:1.6rem;color:var(--recipe-teal)}
+.owner-manager .recipe-loss-advanced .recipe-loss-card{margin:.55rem 0}
+.owner-manager .recipe-measurement form>button[type=submit]{min-height:56px;background:#007d88;border-color:#007d88;color:white;font-size:1.05rem;border-radius:11px}
+.owner-manager .recipe-measurement .owner-message{line-height:1.5;margin:.65rem 0}
+.owner-manager .recipe-measurement form{scroll-margin-top:72px}
+#counterRecipeDialog .recipe-measurement{border:0;padding:4px 0;margin:0}
+#counterRecipeDialog .counter-recipe-heading{border-color:#e6d4b0}
+@media(max-width:520px){
+ .owner-manager .recipe-ingredient-row{grid-template-columns:minmax(0,1fr) minmax(115px,145px) 38px;gap:4px}
+ .owner-manager .recipe-ingredient-row>.recipe-remove{width:38px}
+ .owner-manager .recipe-ingredient-row>.recipe-ingredient-identity{padding:2px;font-size:.86rem;gap:6px}
+ .owner-manager .recipe-ingredient-row .recipe-thumb{flex-basis:40px;width:40px;height:40px;font-size:.55rem}
+ .owner-manager .recipe-qty-line{grid-template-columns:minmax(0,1fr) 53px;gap:4px}
+ .owner-manager .recipe-qty-line :is(input,select){padding-inline:3px}
+}
+@media(max-width:360px){
+ .owner-manager .recipe-ingredient-row{grid-template-columns:minmax(0,1fr) 44px}
+ .owner-manager .recipe-ingredient-row>.recipe-ingredient-identity{grid-column:1;grid-row:1}
+ .owner-manager .recipe-ingredient-row>.recipe-remove{grid-column:2;grid-row:1}
+ .owner-manager .recipe-qty-line{grid-row:2;grid-column:1/-1}
+ .owner-manager .recipe-ingredient-row>.recipe-state-field{grid-row:3}
+}
