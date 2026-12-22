@@ -22,8 +22,21 @@ const templates={
  "forming-samsa":["forming","Самса — сырая","pcs",[["Тесто для самсы","g","prepared"],["Начинка для самсы","g","prepared"]]],
  "cooking":["cooking","Готовые манты","pcs",[["Манты сырые","pcs","prepared"]]],
  "portion":["portion","Порция мантов","portion",[["Манты готовые","pcs","prepared"],["Соус","g","prepared"]]],
- "other":["other","","kg",[["","kg"]]]
+ "other":["other","","kg",[]]
 };
+// Photos already used by UMMA Market; a representative flour photo is public domain.
+const localPhotoRules=[
+ [/мук/i,"https://upload.wikimedia.org/wikipedia/commons/thumb/c/c6/Mj%C3%B8l.jpg/330px-Mj%C3%B8l.jpg"],
+ [/голяшк/i,"assets/market/beef-shank-acc.webp"],[/говядин/i,"assets/market/beef-shoulder-midfield.webp"],[/баранин|ягн[её]н/i,"assets/market/lamb-leg-kiewa.webp"],[/куриц|курин|куроч/i,"assets/market/chicken-fillet.webp"],[/яйц/i,"assets/market/eggs-happy-price.webp"],
+ [/болгарский перец/i,"assets/market/vegetables/red-bell-pepper.jpg"],[/перец/i,"assets/market/pepper-vipep.webp"],[/соль/i,"assets/market/salt-viet-salt.webp"],[/сахар/i,"assets/market/sugar-bien-hoa.webp"],[/лук/i,"assets/market/vegetables/onion.jpg"],[/морков/i,"assets/market/vegetables/carrot.jpg"],[/картоф/i,"assets/market/vegetables/potato.jpg"],[/св[её]кл/i,"assets/market/vegetables/beetroot.jpg"],[/огур/i,"assets/market/vegetables/cucumber.jpg"],[/чеснок/i,"assets/market/vegetables/garlic.jpg"],[/капуст/i,"assets/market/vegetables/white-cabbage.jpg"],[/помидор/i,"assets/market/vegetables/tomato.jpg"],[/моцарел/i,"assets/market/mozzarella-alba.webp"],[/масло сливоч/i,"assets/market/butter-anchor.webp"]];
+const photo=(name,url)=>{
+ const box=el("span",null,{className:"recipe-thumb"});
+ const src=(typeof url==="string"&&/^https:\/\//i.test(url)?url:null)||localPhotoRules.find(([rule])=>rule.test(name||""))?.[1];
+ if(src){const img=el("img",null,{src,alt:"",loading:"lazy",decoding:"async",referrerPolicy:"no-referrer"});img.onerror=()=>{img.remove();box.textContent="Фото нет";};box.append(img);}else box.textContent="Фото нет";
+ return box;
+};
+const compatible=(base,name)=>base==="kg"||base==="g"?["kg","g"]:base==="l"||base==="ml"?["l","ml"]:base==="pcs"&&/вода.*19\s*л/i.test(name)?["pcs","l","ml"]:[base];
+const normalized=s=>String(s||"").toLowerCase().replaceAll("ё","е").replace(/[^а-яa-z0-9]+/gi," ").trim();
 const el=(tag,text,props={})=>{const n=Object.assign(document.createElement(tag),props);if(text!=null)n.textContent=text;return n;};
 const btn=(text,fn,primary=false)=>el("button",text,{type:"button",onclick:fn,className:primary?"owner-primary":""});
 const field=(title,node)=>{let l=el("label",title);l.append(node);return l;};
@@ -37,19 +50,42 @@ const fresh=key=>{const [kind,name,outputUnit,rows]=templates[key]||templates.ot
 const api=async(locationId,action,draft)=>{const response=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json","x-umma-staff":window.ummaStaffAuth.credential()},body:JSON.stringify({locationId,action,draft}),cache:"no-store",signal:AbortSignal.timeout(20000)});const result=await response.json();if(!response.ok||!result.ok)throw Error(result.error||"Сервис недоступен");return result.data;};
 function mount(root,{locationId,catalog=[]}){
  const key="umma:recipe-measurement:"+window.ummaStaffAuth.actorId()+":"+locationId;
- let draft=fresh("other"),busy=false;
- try{const saved=JSON.parse(localStorage.getItem(key)||"null");if(saved?.id&&Array.isArray(saved.inputs)&&saved.inputs.length&&kinds[saved.kind])draft=saved;}catch{}
+ let draft=fresh("other"),busy=false,received=[],catalogReady=false,pickerIndex=null;
+ const eligible=()=>received.filter(c=>draft.kind!=="prep"||(c.source==="stock"&&["kg","g"].includes(c.base_unit)));
+ const itemFor=row=>received.find(c=>c.id===row.sourceId&&c.source===row.source);
+ function bindRow(row,item){
+  row.name=item.name;row.source=item.source;row.sourceId=item.id;
+  const options=compatible(item.base_unit,item.name);
+  if(!options.includes(row.unit))row.unit=item.base_unit;
+  if(draft.kind==="prep")row.state="raw";
+  else if(item.source==="measurement")row.state=/очищенн|нетто/i.test(item.name)?"clean":"prepared";
+  else if(/неочищенн|брутто/i.test(item.name))row.state="raw";
+  else if(/очищенн|нетто/i.test(item.name))row.state="clean";
+  else if(row.state==="clean"||row.state==="prepared")row.state="neutral";
+ }
+ function autoBind(){
+  for(const row of draft.inputs){
+   if(itemFor(row)||!row.name)continue;
+   const key=normalized(row.name), aliases={"мука":"мука","вода":"вода","яйца":"яйцо куриное","перец черный":"перец молотый","лук репчатый":"лук репчатый","морковь":"морковь","картофель":"картофель"};
+   const needle=aliases[key]||key;
+   const candidates=eligible().filter(c=>(row.state!=="clean"&&row.state!=="prepared"||c.source==="measurement")&&normalized(c.name)===needle);
+   const prefix=candidates.length?candidates:eligible().filter(c=>(row.state!=="clean"&&row.state!=="prepared"||c.source==="measurement")&&normalized(c.name).startsWith(needle+" "));
+   if(prefix.length===1)bindRow(row,prefix[0]);
+  }
+ }
+ async function loadCatalog(repaint=true){
+  try{received=await api(locationId,"catalog");catalogReady=true;autoBind();persist();if(repaint&&!busy)draw();}
+  catch(e){catalogReady=false;status.textContent="Не удалось загрузить склад: "+e.message; if(repaint&&!busy)draw();}
+ }
+ try{const saved=JSON.parse(localStorage.getItem(key)||"null");if(saved?.id&&Array.isArray(saved.inputs)&&kinds[saved.kind])draft=saved;}catch{}
  const persist=()=>{try{localStorage.setItem(key,JSON.stringify(draft));}catch{}};
  const wrap=el("section",null,{className:"owner-card recipe-measurement"});
- wrap.append(el("h2","Замеры повара"),el("p","Взвесьте сырьё и фактический выход. Черновик не списывает продукты и не изменяет действующие техкарты."));
+ wrap.append(el("h2","Замеры повара"));
  const template=select({"":"Выберите шаблон",...Object.fromEntries(Object.entries(templates).map(([k,v])=>[k,v[1]||"Своя карта"]))},"");
  const form=el("form",null,{className:"owner-grid"}),status=el("p",null,{className:"owner-message"}),history=el("div",null,{className:"owner-grid"});status.setAttribute("role","status");
- const datalist=el("datalist",null,{id:"recipe-measurement-catalog-"+crypto.randomUUID()});
- const names=new Set(catalog.filter(i=>i.is_active!==false&&!/тест|^B2B/i.test(i.name_ru||"")).map(i=>i.name_ru).filter(Boolean));
- for(const v of names)datalist.append(el("option",null,{value:v}));wrap.append(datalist);
- const set=(next)=>{draft=next;persist();draw();};
+ const set=(next)=>{draft=next;pickerIndex=null;autoBind();persist();draw();};
  template.onchange=()=>{if(!template.value||busy)return;if(draft.inputs.some(i=>Number(i.quantity)>0)&&!confirm("Заменить незавершённый замер новым шаблоном?")){template.value="";return;}set(fresh(template.value));template.value="";};
- wrap.append(field("Что измеряем",template),form,status,el("h3","Сохранённые замеры"),btn("Обновить список",()=>load()),history);root.append(wrap);
+ wrap.append(field("Выберите заготовку или блюдо",template),form,status,el("p","Замеры не списывают продукты со склада.",{className:"recipe-note"}),el("h3","Сохранённые замеры"),btn("Обновить список",()=>{void loadCatalog();void load();}),history);root.append(wrap);
  function update(obj,prop,node){node.addEventListener("input",()=>{obj[prop]=node.value;persist();summary();});node.addEventListener("change",()=>{obj[prop]=node.value;persist();summary();});return node;}
  let calc;
  function summary(){
@@ -65,31 +101,64 @@ function mount(root,{locationId,catalog=[]}){
   form.replaceChildren();
   const kind=select(kinds,draft.kind);kind.onchange=()=>{draft.kind=kind.value;if(draft.kind==="prep"){draft.inputs=[{name:draft.inputs[0]?.name||"",unit:"kg",state:"raw",quantity:""}];draft.outputUnit="kg";}persist();draw();};
   form.append(field("Этап",kind),field("Название результата",update(draft,"name",input(draft.name,{required:true,maxLength:160,placeholder:"Например, начинка для мантов"}))));
-  form.append(el("h3",draft.kind==="prep"?"Сырьё до очистки":"Фактически использовали"));
+  form.append(el("h3",draft.kind==="prep"?"Сырьё до очистки":"Ингредиенты"));
   for(const [i,row] of draft.inputs.entries()){
-   const card=el("div",null,{className:"owner-card"});const name=update(row,"name",input(row.name,{required:true,maxLength:160,placeholder:"Название ингредиента"}));name.setAttribute("list",datalist.id);
-   const unit=update(row,"unit",select(draft.kind==="prep"?{kg:"кг",g:"г"}:units,row.unit));
-   card.append(field("Ингредиент",name));
-   if(draft.kind!=="prep")card.append(field("Состояние",update(row,"state",select(states,row.state))));
-   const line=el("div",null,{className:"owner-actions"});line.append(field("Количество",update(row,"quantity",number(row.quantity))),field("Единица",unit));card.append(line);
-   if(draft.kind!=="prep"&&draft.inputs.length>1)card.append(btn("Убрать ингредиент",()=>{draft.inputs.splice(i,1);persist();draw();}));
+   const item=itemFor(row),card=el("div",null,{className:"recipe-ingredient-row"});
+   const identity=el("div",null,{className:"recipe-ingredient-identity"});
+   identity.append(photo(row.name,item?.image_url));
+   const copy=el("div",null,{className:"recipe-ingredient-copy"});
+   copy.append(el("strong",row.name||"Выберите ингредиент"));
+   if(item)copy.append(el("small",item.source==="measurement"?"Заготовка · замер":"Из приходов"));
+   else copy.append(el("small",catalogReady?"Выберите из склада":"Загрузка склада…",{className:"recipe-missing"}));
+   identity.append(copy,btn(item?"Заменить":"Выбрать",()=>{pickerIndex=i;draw();}));card.append(identity);
+   if(item){
+    const line=el("div",null,{className:"recipe-qty-line"});
+    const qty=update(row,"quantity",number(row.quantity));qty.placeholder="0";qty.setAttribute("aria-label","Количество "+row.name);
+    const opts=Object.fromEntries(compatible(item.base_unit,item.name).map(u=>[u,units[u]]));
+    const unit=update(row,"unit",select(opts,row.unit));unit.setAttribute("aria-label","Единица "+row.name);
+    line.append(qty,unit);card.append(line);
+    if(draft.kind!=="prep"&&item.source==="stock"&&/лук|морков|картоф|св[её]кл|капуст|огур|помидор|чеснок|перец болгар|укроп|тыкв/i.test(row.name)){
+      const possible={neutral:states.neutral,raw:states.raw};
+      if(/очищенн|нетто/i.test(item.name)&&!/неочищенн/i.test(item.name))possible.clean=states.clean;
+      card.append(field("Состояние",update(row,"state",select(possible,row.state))));
+    }
+   }
+   if(draft.kind!=="prep"&&draft.inputs.length>1)card.append(btn("Убрать",()=>{draft.inputs.splice(i,1);pickerIndex=null;persist();draw();}));
    form.append(card);
   }
-  if(draft.kind!=="prep"&&draft.inputs.length<50)form.append(btn("+ Добавить ингредиент",()=>{draft.inputs.push({name:"",unit:"g",state:"neutral",quantity:""});persist();draw();}));
+  if(draft.kind!=="prep"&&draft.inputs.length<50){const add=btn("+ Добавить ингредиент",()=>{pickerIndex=-1;draw();});add.className="recipe-add";form.append(add);}
+  if(pickerIndex!==null){
+   const panel=el("section",null,{className:"recipe-picker"});
+   const heading=el("div",null,{className:"recipe-picker-heading"});heading.append(el("strong","Выберите из приходов и заготовок"),btn("Закрыть",()=>{pickerIndex=null;draw();}));panel.append(heading);
+   const query=input("",{type:"search",placeholder:"Поиск: соль, перец, мясо"});query.setAttribute("aria-label","Поиск ингредиента");panel.append(query);
+   const list=el("div",null,{className:"recipe-picker-list"});panel.append(list);
+   function search(){
+    list.replaceChildren();
+    const key=normalized(query.value);
+    const items=eligible().filter(it=>normalized(it.name).includes(key)).slice(0,100);
+    if(!catalogReady)list.append(el("p","Склад ещё не загружен."),btn("Обновить склад",()=>loadCatalog()));
+    else if(!items.length)list.append(el("p","Нет в проведённых приходах. Сначала оформите поступление.",{className:"recipe-missing"}),btn("Обновить склад",()=>loadCatalog()));
+    for(const item of items){
+      const b=btn("",()=>{const row=pickerIndex===-1?{name:"",unit:item.base_unit,state:"neutral",quantity:""}:draft.inputs[pickerIndex];if(!row)return;bindRow(row,item);if(pickerIndex===-1)draft.inputs.push(row);pickerIndex=null;persist();draw();});
+      b.className="recipe-picker-item";b.append(photo(item.name,item.image_url),el("span",item.name),el("small",item.source==="measurement"?"Заготовка":units[item.base_unit]||item.base_unit));list.append(b);
+    }
+   }
+   query.addEventListener("input",search);search();form.append(panel);
+  }
   form.append(el("h3",draft.kind==="prep"?"Вес после очистки (нетто)":"Фактический выход всей партии"));
-  const out=el("div",null,{className:"owner-actions"});
+  const out=el("div",null,{className:"owner-actions recipe-output"});
   out.append(field("Количество",update(draft,"outputQuantity",number(draft.outputQuantity))),field("Единица",update(draft,"outputUnit",select(draft.kind==="prep"?{kg:"кг",g:"г"}:units,draft.outputUnit))));form.append(out);
-  if(draft.kind!=="prep")form.append(field("Дополнительно: общий вес результата, г (если измерили)",update(draft,"outputWeightG",number(draft.outputWeightG))));
+  if(draft.kind!=="prep"&&["forming","cooking","portion"].includes(draft.kind))form.append(field("Общий вес результата, г (необязательно)",update(draft,"outputWeightG",number(draft.outputWeightG))));
   calc=el("p",null,{className:"owner-message"});form.append(calc);
-  const notes=el("textarea",null,{value:draft.notes,maxLength:1500,placeholder:"Особенности рецепта, время приготовления, потери"});form.append(field("Комментарий",update(draft,"notes",notes)));
+  const notes=el("textarea",null,{value:draft.notes,maxLength:1500,placeholder:"Особенности рецепта, время приготовления, потери"});const extra=el("details",null,{open:!!draft.notes});extra.append(el("summary","Комментарий"),field("Комментарий",update(draft,"notes",notes)));form.append(extra);
   const save=el("button","Сохранить замер",{type:"submit",className:"owner-primary",disabled:busy});form.append(save);summary();
  }
  form.onsubmit=async e=>{
   e.preventDefault();if(busy)return;
   const payload={...draft,outputQuantity:Number(draft.outputQuantity),outputWeightG:draft.outputWeightG?Number(draft.outputWeightG):null,inputs:draft.inputs.map(i=>({...i,quantity:Number(i.quantity)}))};
-  if(!draft.name.trim()||!(payload.outputQuantity>0)||payload.inputs.some(i=>!i.name.trim()||!(i.quantity>0))){status.textContent="Заполните выход и количество каждого ингредиента. Неиспользованные строки уберите.";return;}
+  if(!catalogReady||!draft.name.trim()||!(payload.outputQuantity>0)||!payload.inputs.length||payload.inputs.some(i=>!i.sourceId||!i.source||!i.name.trim()||!(i.quantity>0))){status.textContent="Выберите ингредиенты из склада, введите их количество и фактический выход. Неиспользованные строки уберите.";return;}
   busy=true; Array.from(form.elements).forEach(n=>n.disabled=true);template.disabled=true;status.textContent="Сохраняем…";
-  try{const saved=await api(locationId,"save",payload);set(fresh("other"));status.textContent="Замер сохранён: "+saved.name+". Остатки не изменены.";await load();}
+  try{const saved=await api(locationId,"save",payload);set(fresh("other"));status.textContent="Замер сохранён: "+saved.name+". Остатки не изменены.";await load();await loadCatalog(false);}
   catch(e){status.textContent=e.message+" Черновик сохранён на этом устройстве. Повторите попытку.";}
   finally{busy=false;template.disabled=false;draw();}
  };
@@ -112,7 +181,7 @@ function mount(root,{locationId,catalog=[]}){
    }
   }catch(e){history.replaceChildren(el("p",e.message));}
  }
- draw();void load();
+ draw();void load();void loadCatalog();
 }
 // Combined cashier/kitchen employees can measure production without leaving the POS.
 const counterOpen=document.getElementById("counterRecipeOpen");

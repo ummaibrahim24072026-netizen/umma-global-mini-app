@@ -22,6 +22,12 @@ Deno.serve(async req=>{
   const access=await db.rpc("cafe_recipe_measurement_access",{p_actor:actor,p_location:b.locationId});
   if(access.error){console.error("measurement access",access.error.code);return json({ok:false,error:"Не удалось проверить доступ"},503);}
   if(!["owner","manager","kitchen"].includes(access.data))return json({ok:false,error:"Нет доступа к техкартам этого кафе"},403);
+  async function ingredientCatalog(){
+   const q=await db.rpc("cafe_recipe_ingredient_catalog",{p_actor:actor,p_location:b.locationId});
+   if(q.error)throw q.error;
+   return (q.data||[]) as Array<{id:string,name:string,base_unit:string,image_url:string|null,source:string}>;
+  }
+  if(b.action==="catalog")return json({ok:true,data:await ingredientCatalog()});
   if(b.action==="list"){
    const q=await db.from("cafe_recipe_measurements").select("*").eq("location_id",b.locationId).order("created_at",{ascending:false}).limit(100);
    if(q.error)throw q.error;
@@ -31,10 +37,17 @@ Deno.serve(async req=>{
   const d=b.draft;
   if(!d||typeof d.id!=="string"||!uuid.test(d.id)||!kinds.has(d.kind)||!txt(d.name,160)||!positive(d.outputQuantity)||!units.has(d.outputUnit)||(d.outputWeightG!=null&&!positive(d.outputWeightG,100000000))||!Array.isArray(d.inputs)||d.inputs.length<1||d.inputs.length>50||typeof d.notes!=="string"||d.notes.length>1500)
    return json({ok:false,error:"Заполните название, состав и фактический выход"},400);
+  const catalog=await ingredientCatalog();
+  const allowedUnits=(base:string,name:string)=>base==="kg"||base==="g"?["kg","g"]:base==="l"||base==="ml"?["l","ml"]:base==="pcs"&&/вода.*19\s*л/i.test(name)?["pcs","l","ml"]:[base];
   const inputs=[];
   for(const i of d.inputs){
    if(!i||!txt(i.name,160)||!positive(i.quantity)||!units.has(i.unit)||!states.has(i.state))return json({ok:false,error:"Проверьте количество и единицу каждого ингредиента"},400);
-   inputs.push({name:i.name.trim(),quantity:i.quantity,unit:i.unit,state:i.state});
+   const item=catalog.find(c=>c.id===i.sourceId&&c.source===i.source);
+   if(!item)return json({ok:false,error:"Выберите каждый ингредиент из проведённых приходов или сохранённых заготовок"},400);
+   if(!allowedUnits(item.base_unit,item.name).includes(i.unit))return json({ok:false,error:"Единица измерения не соответствует складской позиции: "+item.name},400);
+   if(d.kind==="prep"&&item.source!=="stock")return json({ok:false,error:"Для очистки выберите исходное сырьё со склада"},400);
+   if(item.source==="stock"&&i.state==="clean"&&!/очищенн(ый|ая|ое|ые)|нетто/i.test(item.name.replace(/неочищенн\w*/gi,"")))return json({ok:false,error:"Сначала сохраните замер очистки для "+item.name+" и выберите очищенную заготовку"},400);
+   inputs.push({name:item.name,quantity:i.quantity,unit:i.unit,state:i.state,source:item.source,sourceId:item.id});
   }
   if(d.kind==="prep"){
    const grams=(v:number,u:string)=>u==="kg"?v*1000:u==="g"?v:NaN;
@@ -46,7 +59,7 @@ Deno.serve(async req=>{
   if(saved.error?.code==="23505"){
    const previous=await db.from("cafe_recipe_measurements").select("*").eq("id",d.id).eq("location_id",b.locationId).eq("actor_id",actor).maybeSingle();
    if(previous.error||!previous.data)return json({ok:false,error:"Номер замера уже занят"},409);
-   const p=previous.data;const same=p.name===row.name&&p.kind===row.kind&&Number(p.output_quantity)===row.output_quantity&&p.output_unit===row.output_unit&&(p.output_weight_g==null?null:Number(p.output_weight_g))===row.output_weight_g&&p.notes===row.notes&&p.inputs.length===inputs.length&&p.inputs.every((x:any,i:number)=>x.name===inputs[i].name&&x.quantity===inputs[i].quantity&&x.unit===inputs[i].unit&&x.state===inputs[i].state);
+   const p=previous.data;const same=p.name===row.name&&p.kind===row.kind&&Number(p.output_quantity)===row.output_quantity&&p.output_unit===row.output_unit&&(p.output_weight_g==null?null:Number(p.output_weight_g))===row.output_weight_g&&p.notes===row.notes&&p.inputs.length===inputs.length&&p.inputs.every((x:any,i:number)=>x.name===inputs[i].name&&x.quantity===inputs[i].quantity&&x.unit===inputs[i].unit&&x.state===inputs[i].state&&x.source===inputs[i].source&&x.sourceId===inputs[i].sourceId);
    return same?json({ok:true,data:p}):json({ok:false,error:"Этот замер уже сохранён. Создайте новый замер для исправления."},409);
   }
   if(saved.error)throw saved.error;
