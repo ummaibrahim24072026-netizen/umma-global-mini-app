@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+const f=fs.readFileSync("js/cafe/recipe-measurements.js","utf8");
+const slice=f.slice(f.indexOf("const isMass="),f.indexOf("const normalized="));
+const u=vm.runInNewContext(slice+";({parseQuantity,convertQuantity,switchUnit,compatible})");
+assert.equal(u.parseQuantity("3,227"),3.227);
+assert.equal(u.parseQuantity("3.227"),3.227);
+assert.ok(Number.isNaN(u.parseQuantity("3,2.27")));
+assert.equal(u.convertQuantity(3.227,"kg","g",NaN,"kg",""),3227);
+assert.equal(u.convertQuantity(920,"g","l",.92,"l","Масло"),1);
+assert.equal(u.convertQuantity(1000,"ml","g",.92,"l","Масло"),920);
+assert.ok(Number.isNaN(u.convertQuantity(920,"g","l",NaN,"l","Масло")));
+assert.equal(u.convertQuantity(19000,"ml","pcs",NaN,"pcs","Вода 19 л"),1);
+const row={quantity:"1,496",unit:"kg"};assert.ok(u.switchUnit(row,"quantity","unit","g",NaN,"kg",""));assert.equal(row.quantity,"1496");
+assert.ok(!u.switchUnit(row,"quantity","unit","pcs",NaN,"kg",""));assert.equal(row.quantity,"1496");
+assert.equal(u.compatible("l","Масло").join(","),"ml,g,l,kg");
+console.log("recipe unit conversion: OK");

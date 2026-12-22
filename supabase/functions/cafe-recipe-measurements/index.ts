@@ -9,6 +9,16 @@ const states=new Set(["raw","clean","prepared","neutral"]);
 const hasPrepState=(item:{source:string,name:string})=>item.source==="stock"&&/лук|морков|картоф|св[её]кл|капуст|огур|помидор|чеснок|перец болгар|укроп|тыкв/i.test(item.name);
 const positive=(v:unknown,max=1000000)=>typeof v==="number"&&Number.isFinite(v)&&v>0&&v<=max;
 const txt=(v:unknown,max:number)=>typeof v==="string"&&v.trim().length>0&&v.trim().length<=max;
+const isMass=(u:string)=>["kg","g"].includes(u),isVolume=(u:string)=>["l","ml"].includes(u);
+const validDensity=(v:unknown):v is number=>typeof v==="number"&&Number.isFinite(v)&&v>=0.1&&v<=5;
+const allowedUnits=(base:string,name:string)=>isMass(base)?["g","kg"]:isVolume(base)?["ml","g","l","kg"]:base==="pcs"&&/вода.*19\s*л/i.test(name)?["ml","l","pcs"]:[base];
+function baseQuantity(n:number,unit:string,base:string,name:string,density:number|null):number {
+ if(unit===base)return n;
+ if(base==="pcs"&&/вода.*19\s*л/i.test(name))return unit==="l"?n/19:n/19000;
+ let q=n*(["kg","l"].includes(unit)?1000:1);
+ if(isMass(unit)!==isMass(base)){if(!validDensity(density))return NaN;q=isMass(unit)?q/density:q*density;}
+ return q/(["kg","l"].includes(base)?1000:1);
+}
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
  if(req.method!=="POST")return json({ok:false,error:"Метод не поддерживается"},405);
@@ -28,7 +38,18 @@ Deno.serve(async req=>{
    if(q.error)throw q.error;
    return (q.data||[]) as Array<{id:string,name:string,base_unit:string,image_url:string|null,source:string}>;
   }
-  if(b.action==="catalog")return json({ok:true,data:await ingredientCatalog()});
+  if(b.action==="catalog"){
+   const catalog=await ingredientCatalog();
+   if(!catalog.some(c=>isVolume(c.base_unit)))return json({ok:true,data:catalog});
+   const previous=await db.from("cafe_recipe_measurements").select("inputs").eq("location_id",b.locationId).order("created_at",{ascending:false}).limit(100);
+   if(previous.error)throw previous.error;
+   const known=new Map<string,number>();
+   for(const row of previous.data||[])for(const input of row.inputs||[]){
+    const key=input.source+":"+input.sourceId;
+    if(validDensity(input.densityGml)&&!known.has(key))known.set(key,input.densityGml);
+   }
+   return json({ok:true,data:catalog.map(c=>({...c,density_g_ml:isVolume(c.base_unit)?known.get(c.source+":"+c.id)??null:null}))});
+  }
   if(b.action==="list"){
    const q=await db.from("cafe_recipe_measurements").select("*").eq("location_id",b.locationId).order("created_at",{ascending:false}).limit(100);
    if(q.error)throw q.error;
@@ -39,7 +60,7 @@ Deno.serve(async req=>{
   if(!d||typeof d.id!=="string"||!uuid.test(d.id)||!kinds.has(d.kind)||!txt(d.name,160)||!(positive(d.outputQuantity)||(d.kind==="prep"&&d.outputQuantity===0))||!units.has(d.outputUnit)||(d.outputWeightG!=null&&!positive(d.outputWeightG,100000000))||!Array.isArray(d.inputs)||d.inputs.length<1||d.inputs.length>50||typeof d.notes!=="string"||d.notes.length>1500)
    return json({ok:false,error:"Заполните название, состав и фактический выход"},400);
   const catalog=await ingredientCatalog();
-  const allowedUnits=(base:string,name:string)=>base==="kg"||base==="g"?["kg","g"]:base==="l"||base==="ml"?["l","ml"]:base==="pcs"&&/вода.*19\s*л/i.test(name)?["pcs","l","ml"]:[base];
+
   const inputs=[];
   for(const i of d.inputs){
    if(!i||!txt(i.name,160)||!positive(i.quantity)||!units.has(i.unit)||!states.has(i.state))return json({ok:false,error:"Проверьте количество и единицу каждого ингредиента"},400);
@@ -48,7 +69,11 @@ Deno.serve(async req=>{
    if(!allowedUnits(item.base_unit,item.name).includes(i.unit))return json({ok:false,error:"Единица измерения не соответствует складской позиции: "+item.name},400);
    if(d.kind==="prep"&&item.source!=="stock")return json({ok:false,error:"Для очистки выберите исходное сырьё со склада"},400);
    if(item.source==="stock"&&i.state==="clean"&&!hasPrepState(item)&&!/очищенн(ый|ая|ое|ые)|нетто/i.test(item.name.replace(/неочищенн\w*/gi,"")))return json({ok:false,error:"Сначала сохраните замер очистки для "+item.name+" и выберите очищенную заготовку"},400);
-   inputs.push({name:item.name,quantity:i.quantity,unit:i.unit,state:i.state,source:item.source,sourceId:item.id});
+   const density=i.densityGml??null;
+   if(density!==null&&(!isVolume(item.base_unit)||!validDensity(density)))return json({ok:false,error:"Неверная плотность (г/мл): "+item.name},400);
+   const converted=baseQuantity(i.quantity,i.unit,item.base_unit,item.name,density);
+   if(!Number.isFinite(converted)||converted<=0)return json({ok:false,error:"Укажите плотность продукта в г/мл: "+item.name},400);
+   inputs.push({name:item.name,quantity:i.quantity,unit:i.unit,state:i.state,source:item.source,sourceId:item.id,baseUnit:item.base_unit,baseQuantity:converted,densityGml:density});
   }
   let prepBreakdown:null|{wasteG:number,spoilageG:number,wasteMethod:string,spoilageReason:string,trimmings:Array<{name:string,quantityG:number}>}=null;
   if(d.kind==="prep"){
@@ -77,7 +102,7 @@ Deno.serve(async req=>{
    const previous=await db.from("cafe_recipe_measurements").select("*").eq("id",d.id).eq("location_id",b.locationId).eq("actor_id",actor).maybeSingle();
    if(previous.error||!previous.data)return json({ok:false,error:"Номер замера уже занят"},409);
    const p=previous.data;const prior=p.prep_breakdown;const sameBreakdown=prepBreakdown===null?prior==null:prior!=null&&prior.wasteG===prepBreakdown.wasteG&&prior.spoilageG===prepBreakdown.spoilageG&&prior.wasteMethod===prepBreakdown.wasteMethod&&prior.spoilageReason===prepBreakdown.spoilageReason&&Array.isArray(prior.trimmings)&&prior.trimmings.length===prepBreakdown.trimmings.length&&prior.trimmings.every((t:any,i:number)=>t.name===prepBreakdown!.trimmings[i].name&&t.quantityG===prepBreakdown!.trimmings[i].quantityG);
-   const same=sameBreakdown&&p.name===row.name&&p.kind===row.kind&&Number(p.output_quantity)===row.output_quantity&&p.output_unit===row.output_unit&&(p.output_weight_g==null?null:Number(p.output_weight_g))===row.output_weight_g&&p.notes===row.notes&&p.inputs.length===inputs.length&&p.inputs.every((x:any,i:number)=>x.name===inputs[i].name&&x.quantity===inputs[i].quantity&&x.unit===inputs[i].unit&&x.state===inputs[i].state&&x.source===inputs[i].source&&x.sourceId===inputs[i].sourceId);
+   const same=sameBreakdown&&p.name===row.name&&p.kind===row.kind&&Number(p.output_quantity)===row.output_quantity&&p.output_unit===row.output_unit&&(p.output_weight_g==null?null:Number(p.output_weight_g))===row.output_weight_g&&p.notes===row.notes&&p.inputs.length===inputs.length&&p.inputs.every((x:any,i:number)=>x.name===inputs[i].name&&x.quantity===inputs[i].quantity&&x.unit===inputs[i].unit&&x.state===inputs[i].state&&x.source===inputs[i].source&&x.sourceId===inputs[i].sourceId&&(x.densityGml??null)===inputs[i].densityGml&&(x.baseUnit==null||x.baseUnit===inputs[i].baseUnit&&Math.abs(x.baseQuantity-inputs[i].baseQuantity)<1e-9));
    return same?json({ok:true,data:p}):json({ok:false,error:"Этот замер уже сохранён. Создайте новый замер для исправления."},409);
   }
   if(saved.error)throw saved.error;
