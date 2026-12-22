@@ -44,7 +44,7 @@ function mount(root,{locationId,catalog=[]}){
  wrap.append(el("h2","Замеры повара"),el("p","Взвесьте сырьё и фактический выход. Черновик не списывает продукты и не изменяет действующие техкарты."));
  const template=select({"":"Выберите шаблон",...Object.fromEntries(Object.entries(templates).map(([k,v])=>[k,v[1]||"Своя карта"]))},"");
  const form=el("form",null,{className:"owner-grid"}),status=el("p",null,{className:"owner-message"}),history=el("div",null,{className:"owner-grid"});status.setAttribute("role","status");
- const datalist=el("datalist",null,{id:"recipe-measurement-catalog"});
+ const datalist=el("datalist",null,{id:"recipe-measurement-catalog-"+crypto.randomUUID()});
  const names=new Set(catalog.filter(i=>i.is_active!==false&&!/тест|^B2B/i.test(i.name_ru||"")).map(i=>i.name_ru).filter(Boolean));
  for(const v of names)datalist.append(el("option",null,{value:v}));wrap.append(datalist);
  const set=(next)=>{draft=next;persist();draw();};
@@ -114,6 +114,31 @@ function mount(root,{locationId,catalog=[]}){
  }
  draw();void load();
 }
-document.addEventListener("umma:ingredient-stock-configure",event=>{const link=document.getElementById("recipeMeasurementShortcut");if(link)link.hidden=!event.detail?.locations?.length;});
+// Combined cashier/kitchen employees can measure production without leaving the POS.
+const counterOpen=document.getElementById("counterRecipeOpen");
+const counterDialog=document.getElementById("counterRecipeDialog");
+const counterLocation=document.getElementById("posLocation");
+let counterRecipeLocations=[];
+function counterRecipeVenue(){return counterRecipeLocations.find(l=>l.id===counterLocation?.value);}
+function syncCounterRecipeAccess(){if(counterOpen)counterOpen.hidden=!counterRecipeVenue();}
+document.addEventListener("umma:ingredient-stock-configure",event=>{
+ const link=document.getElementById("recipeMeasurementShortcut");
+ counterRecipeLocations=event.detail?.locations||[];
+ if(link)link.hidden=!counterRecipeLocations.length;
+ syncCounterRecipeAccess();
+});
+counterLocation?.addEventListener("change",syncCounterRecipeAccess);
+counterOpen?.addEventListener("click",()=>{
+ const venue=counterRecipeVenue();
+ if(!venue||!counterDialog||counterDialog.open)return;
+ const content=document.getElementById("counterRecipeContent");
+ document.getElementById("counterRecipeLocation").textContent=venue.name;
+ content.replaceChildren();
+ mount(content,{locationId:venue.id});
+ counterDialog.showModal();
+ counterDialog.scrollTop=0;
+});
+document.getElementById("counterRecipeClose")?.addEventListener("click",()=>counterDialog?.close());
+document.addEventListener("umma:staff-tab",event=>{if(event.detail!=="pos"&&counterDialog?.open)counterDialog.close();if(event.detail==="pos")syncCounterRecipeAccess();});
 window.ummaRecipeMeasurements={mount};
 })();
