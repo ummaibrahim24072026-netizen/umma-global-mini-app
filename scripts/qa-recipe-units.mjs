@@ -3,7 +3,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 const f=fs.readFileSync("js/cafe/recipe-measurements.js","utf8");
 const slice=f.slice(f.indexOf("const isMass="),f.indexOf("const normalized="));
-const u=vm.runInNewContext(slice+";({parseQuantity,convertQuantity,switchUnit,compatible,inputMassTotal,effectiveOutput,autoOutput})");
+const u=vm.runInNewContext(slice+";({parseQuantity,convertQuantity,switchUnit,compatible,inputMassTotal,effectiveOutput,autoOutput,scaleRecipeRows,planInBase,preparationSteps})");
 assert.equal(u.parseQuantity("3,227"),3.227);
 assert.equal(u.parseQuantity("3.227"),3.227);
 assert.ok(Number.isNaN(u.parseQuantity("3,2.27")));
@@ -29,3 +29,15 @@ assert.equal(u.effectiveOutput({...draft,outputManual:true,outputQuantity:"1500"
 assert.equal(u.effectiveOutput({...draft,kind:"prep",outputQuantity:"1000"}),1000);
 assert.equal(u.effectiveOutput({...draft,kind:"forming",outputUnit:"pcs",outputQuantity:"10"}),10);
 console.log("recipe batch auto output: OK");
+
+const batch=u.scaleRecipeRows([{name:"rice",quantity:300},{name:"meat",quantity:50}],20,1);
+assert.equal(batch[0].quantity,6000);
+assert.equal(batch[1].quantity,1000);
+assert.equal(u.planInBase("5","kg","g",""),5000);
+assert.equal(u.planInBase("20","portion","kg","350"),7);
+assert.equal(u.planInBase("20","portion","portion",""),20);
+assert.ok(Number.isNaN(u.planInBase("20","portion","kg","")));
+assert.equal(u.scaleRecipeRows([{quantity:100}],0,1),null);
+assert.ok(u.preparationSteps("Плов с ягнятиной","cooking").some(x=>x.includes("зирвак")));
+assert.ok(u.preparationSteps("Дамлама овощная","cooking").some(x=>x.includes("слоями")));
+console.log("production planner: OK");
