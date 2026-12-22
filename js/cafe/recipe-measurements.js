@@ -5,6 +5,7 @@ const API="https://zwzojugspldexyyljwpr.supabase.co/functions/v1/cafe-recipe-mea
 const kinds={prep:"Очистка / обработка",dough:"Тесто",filling:"Начинка",forming:"Формовка",cooking:"Приготовление",portion:"Комплектация",other:"Другая заготовка"};
 const units={kg:"кг",g:"г",l:"л",ml:"мл",pcs:"шт.",portion:"порц."};
 const states={neutral:"Без уточнения",raw:"Неочищенное / брутто",clean:"Очищенное / нетто",prepared:"Готовая заготовка"};
+const hasPrepState=item=>item?.source==="stock"&&/лук|морков|картоф|св[её]кл|капуст|огур|помидор|чеснок|перец болгар|укроп|тыкв/i.test(item.name);
 const templates={
  "onion":["prep","Лук очищенный","kg",[["Лук репчатый","kg","raw"]]],
  "carrot":["prep","Морковь очищенная","kg",[["Морковь","kg","raw"]]],
@@ -160,10 +161,12 @@ function mount(root,{locationId,catalog=[]}){
     const opts=Object.fromEntries(compatible(item.base_unit,item.name).map(u=>[u,units[u]]));
     const unit=update(row,"unit",select(opts,row.unit));unit.setAttribute("aria-label","Единица "+row.name);
     line.append(qty,unit);card.append(line);
-    if(draft.kind!=="prep"&&item.source==="stock"&&/лук|морков|картоф|св[её]кл|капуст|огур|помидор|чеснок|перец болгар|укроп|тыкв/i.test(row.name)){
-      const possible={neutral:states.neutral,raw:states.raw};
-      if(/очищенн|нетто/i.test(item.name)&&!/неочищенн/i.test(item.name))possible.clean=states.clean;
-      const stateField=field("Состояние",update(row,"state",select(possible,row.state)));stateField.className="recipe-state-field";card.append(stateField);
+    if(draft.kind!=="prep"&&hasPrepState(item)){
+      const possible={raw:states.raw,clean:states.clean};
+      const stateSelect=select(possible,row.state);
+      const placeholder=el("option","Выберите состояние",{value:"",disabled:true});stateSelect.prepend(placeholder);
+      stateSelect.value=Object.hasOwn(possible,row.state)?row.state:"";stateSelect.required=true;
+      const stateField=field("Состояние",update(row,"state",stateSelect));stateField.className="recipe-state-field";card.append(stateField);
     }
    }
    if(draft.kind!=="prep"){const remove=btn("×",()=>{draft.inputs.splice(i,1);pickerIndex=null;persist();draw();});remove.className="recipe-remove";remove.setAttribute("aria-label","Убрать "+(row.name||"ингредиент"));card.append(remove);}

@@ -6,6 +6,7 @@ const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const kinds=new Set(["prep","dough","filling","forming","cooking","portion","other"]);
 const units=new Set(["kg","g","l","ml","pcs","portion"]);
 const states=new Set(["raw","clean","prepared","neutral"]);
+const hasPrepState=(item:{source:string,name:string})=>item.source==="stock"&&/лук|морков|картоф|св[её]кл|капуст|огур|помидор|чеснок|перец болгар|укроп|тыкв/i.test(item.name);
 const positive=(v:unknown,max=1000000)=>typeof v==="number"&&Number.isFinite(v)&&v>0&&v<=max;
 const txt=(v:unknown,max:number)=>typeof v==="string"&&v.trim().length>0&&v.trim().length<=max;
 Deno.serve(async req=>{
@@ -46,7 +47,7 @@ Deno.serve(async req=>{
    if(!item)return json({ok:false,error:"Выберите каждый ингредиент из проведённых приходов или сохранённых заготовок"},400);
    if(!allowedUnits(item.base_unit,item.name).includes(i.unit))return json({ok:false,error:"Единица измерения не соответствует складской позиции: "+item.name},400);
    if(d.kind==="prep"&&item.source!=="stock")return json({ok:false,error:"Для очистки выберите исходное сырьё со склада"},400);
-   if(item.source==="stock"&&i.state==="clean"&&!/очищенн(ый|ая|ое|ые)|нетто/i.test(item.name.replace(/неочищенн\w*/gi,"")))return json({ok:false,error:"Сначала сохраните замер очистки для "+item.name+" и выберите очищенную заготовку"},400);
+   if(item.source==="stock"&&i.state==="clean"&&!hasPrepState(item)&&!/очищенн(ый|ая|ое|ые)|нетто/i.test(item.name.replace(/неочищенн\w*/gi,"")))return json({ok:false,error:"Сначала сохраните замер очистки для "+item.name+" и выберите очищенную заготовку"},400);
    inputs.push({name:item.name,quantity:i.quantity,unit:i.unit,state:i.state,source:item.source,sourceId:item.id});
   }
   let prepBreakdown:null|{wasteG:number,spoilageG:number,wasteMethod:string,spoilageReason:string,trimmings:Array<{name:string,quantityG:number}>}=null;
