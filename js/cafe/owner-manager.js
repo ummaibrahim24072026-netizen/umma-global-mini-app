@@ -402,6 +402,7 @@
   }
   function recipePanel(){
     const box=el("section",null,{className:"owner-card"});
+    if(window.ummaRecipeMeasurements && ["owner","manager","kitchen"].includes(data.role)) window.ummaRecipeMeasurements.mount(box,{locationId:cafe,catalog:data.stock||[]});
     if(data.role==="owner") box.append(btn("Задать техкарту вручную",()=>openManual("recipe"),true));
     const standards=data.standards || [];
     if(!standards.length) box.append(el("p","Техкарт пока нет. Можно задать состав вручную или взять за основу фактическую партию из раздела «Производство»."));
@@ -1021,7 +1022,8 @@
     const venues=root.ummaLocations || [];
     const title=el("header",null,{className:"owner-actions"});
     const embedded=!!root.closest("#webIngredients");
-    if(new URLSearchParams(window.location.search).get("section")==="purchases") activeTab="purchases";
+    const initialSection=new URLSearchParams(window.location.search).get("section");
+    if(["purchases","recipes"].includes(initialSection)) activeTab=initialSection;
     title.append(el("h1","Склад кафе",{id:"ingredientTitle"}));
     if(!embedded) title.append(el("a","В рабочий кабинет",{href:"staff.html?work=stock"}));
     root.append(title);

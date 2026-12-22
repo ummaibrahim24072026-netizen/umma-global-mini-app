@@ -1,0 +1,55 @@
+import { createClient } from "npm:@supabase/supabase-js@2.99.1";
+import { verifyWebStaffSession } from "../_shared/web-staff-auth.ts";
+const headers={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"POST,OPTIONS","Access-Control-Allow-Headers":"content-type,x-umma-staff","Cache-Control":"no-store"};
+const json=(v:unknown,status=200)=>Response.json(v,{status,headers});
+const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const kinds=new Set(["prep","dough","filling","forming","cooking","portion","other"]);
+const units=new Set(["kg","g","l","ml","pcs","portion"]);
+const states=new Set(["raw","clean","prepared","neutral"]);
+const positive=(v:unknown,max=1000000)=>typeof v==="number"&&Number.isFinite(v)&&v>0&&v<=max;
+const txt=(v:unknown,max:number)=>typeof v==="string"&&v.trim().length>0&&v.trim().length<=max;
+Deno.serve(async req=>{
+ if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
+ if(req.method!=="POST")return json({ok:false,error:"Метод не поддерживается"},405);
+ const db=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false}});
+ try {
+  let actor:number;
+  try{actor=await verifyWebStaffSession(db,req.headers.get("x-umma-staff")||"");}catch{return json({ok:false,error:"Войдите в рабочий кабинет заново"},401);}
+  if(Number(req.headers.get("content-length"))>50000)return json({ok:false,error:"Слишком много данных"},413);
+  const raw=await req.text();if(raw.length>50000)return json({ok:false,error:"Слишком много данных"},413);
+  let b:any;try{b=JSON.parse(raw);}catch{return json({ok:false,error:"Некорректный запрос"},400);}
+  if(!b||typeof b.locationId!=="string"||!uuid.test(b.locationId))return json({ok:false,error:"Выберите кафе"},400);
+  const access=await db.rpc("cafe_recipe_measurement_access",{p_actor:actor,p_location:b.locationId});
+  if(access.error){console.error("measurement access",access.error.code);return json({ok:false,error:"Не удалось проверить доступ"},503);}
+  if(!["owner","manager","kitchen"].includes(access.data))return json({ok:false,error:"Нет доступа к техкартам этого кафе"},403);
+  if(b.action==="list"){
+   const q=await db.from("cafe_recipe_measurements").select("*").eq("location_id",b.locationId).order("created_at",{ascending:false}).limit(100);
+   if(q.error)throw q.error;
+   return json({ok:true,data:q.data});
+  }
+  if(b.action!=="save")return json({ok:false,error:"Неизвестное действие"},400);
+  const d=b.draft;
+  if(!d||typeof d.id!=="string"||!uuid.test(d.id)||!kinds.has(d.kind)||!txt(d.name,160)||!positive(d.outputQuantity)||!units.has(d.outputUnit)||(d.outputWeightG!=null&&!positive(d.outputWeightG,100000000))||!Array.isArray(d.inputs)||d.inputs.length<1||d.inputs.length>50||typeof d.notes!=="string"||d.notes.length>1500)
+   return json({ok:false,error:"Заполните название, состав и фактический выход"},400);
+  const inputs=[];
+  for(const i of d.inputs){
+   if(!i||!txt(i.name,160)||!positive(i.quantity)||!units.has(i.unit)||!states.has(i.state))return json({ok:false,error:"Проверьте количество и единицу каждого ингредиента"},400);
+   inputs.push({name:i.name.trim(),quantity:i.quantity,unit:i.unit,state:i.state});
+  }
+  if(d.kind==="prep"){
+   const grams=(v:number,u:string)=>u==="kg"?v*1000:u==="g"?v:NaN;
+   const input=inputs[0],gross=grams(input.quantity,input.unit),net=grams(d.outputQuantity,d.outputUnit);
+   if(inputs.length!==1||input.state!=="raw"||!Number.isFinite(gross)||!Number.isFinite(net)||net>gross)return json({ok:false,error:"Для очистки укажите один неочищенный овощ, вес до и после очистки (г или кг)"},400);
+  }
+  const row={id:d.id,location_id:b.locationId,actor_id:actor,kind:d.kind,name:d.name.trim(),output_quantity:d.outputQuantity,output_unit:d.outputUnit,output_weight_g:d.outputWeightG??null,inputs,notes:d.notes.trim()};
+  const saved=await db.from("cafe_recipe_measurements").insert(row).select("*").single();
+  if(saved.error?.code==="23505"){
+   const previous=await db.from("cafe_recipe_measurements").select("*").eq("id",d.id).eq("location_id",b.locationId).eq("actor_id",actor).maybeSingle();
+   if(previous.error||!previous.data)return json({ok:false,error:"Номер замера уже занят"},409);
+   const p=previous.data;const same=p.name===row.name&&p.kind===row.kind&&Number(p.output_quantity)===row.output_quantity&&p.output_unit===row.output_unit&&(p.output_weight_g==null?null:Number(p.output_weight_g))===row.output_weight_g&&p.notes===row.notes&&p.inputs.length===inputs.length&&p.inputs.every((x:any,i:number)=>x.name===inputs[i].name&&x.quantity===inputs[i].quantity&&x.unit===inputs[i].unit&&x.state===inputs[i].state);
+   return same?json({ok:true,data:p}):json({ok:false,error:"Этот замер уже сохранён. Создайте новый замер для исправления."},409);
+  }
+  if(saved.error)throw saved.error;
+  return json({ok:true,data:saved.data},201);
+ } catch(e){console.error("recipe measurements",e instanceof Error?e.name:"database error");return json({ok:false,error:"Не удалось сохранить или загрузить замер. Повторите попытку."},503);}
+});
