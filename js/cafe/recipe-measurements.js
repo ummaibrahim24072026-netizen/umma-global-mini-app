@@ -93,13 +93,17 @@ function mount(root,{locationId,catalog=[]}){
  const openTemplate=k=>{if(busy)return;status.textContent="";const next=fresh(k);if(k==="other")next.customStarted=true;set(next);form.scrollIntoView({block:"start"});};
  chooser.append(el("h3","Что готовим?"));
  const groups={prep:"Очистка сырья",dough:"Тесто",filling:"Начинки",forming:"Лепка",cooking:"Приготовление",portion:"Порции"};
+ const categoryGrid=el("div",null,{className:"recipe-category-grid"});chooser.append(categoryGrid);
  for(const [kind,label] of Object.entries(groups)){
-  const group=el("details",null,{className:"recipe-category"});group.append(el("summary",label));
+  const group=el("details",null,{className:"recipe-category"});
+  const summary=el("summary",null);const art=el("span",null,{className:"recipe-category-photo recipe-category-photo-"+kind});art.setAttribute("aria-hidden","true");
+  const chevron=el("span",null,{className:"recipe-category-chevron"});chevron.setAttribute("aria-hidden","true");
+  summary.append(art,el("span",label,{className:"recipe-category-label"}),chevron);group.append(summary);
   const tiles=el("div",null,{className:"recipe-template-list"});
   for(const [k,v] of Object.entries(templates).filter(([,v])=>v[0]===kind)){
    const b=btn(v[1],()=>openTemplate(k));b.className="recipe-template-tile";tiles.append(b);
   }
-  group.append(tiles);chooser.append(group);
+  group.append(tiles);categoryGrid.append(group);
  }
  const custom=btn("+ Другая технологическая карта",()=>openTemplate("other"));custom.className="recipe-add";chooser.append(custom);
  wrap.append(chooser,form,status,historyPanel);root.append(wrap);
