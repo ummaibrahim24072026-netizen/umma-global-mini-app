@@ -35,7 +35,7 @@ Deno.serve(async req=>{
   }
   if(b.action!=="save")return json({ok:false,error:"Неизвестное действие"},400);
   const d=b.draft;
-  if(!d||typeof d.id!=="string"||!uuid.test(d.id)||!kinds.has(d.kind)||!txt(d.name,160)||!positive(d.outputQuantity)||!units.has(d.outputUnit)||(d.outputWeightG!=null&&!positive(d.outputWeightG,100000000))||!Array.isArray(d.inputs)||d.inputs.length<1||d.inputs.length>50||typeof d.notes!=="string"||d.notes.length>1500)
+  if(!d||typeof d.id!=="string"||!uuid.test(d.id)||!kinds.has(d.kind)||!txt(d.name,160)||!(positive(d.outputQuantity)||(d.kind==="prep"&&d.outputQuantity===0))||!units.has(d.outputUnit)||(d.outputWeightG!=null&&!positive(d.outputWeightG,100000000))||!Array.isArray(d.inputs)||d.inputs.length<1||d.inputs.length>50||typeof d.notes!=="string"||d.notes.length>1500)
    return json({ok:false,error:"Заполните название, состав и фактический выход"},400);
   const catalog=await ingredientCatalog();
   const allowedUnits=(base:string,name:string)=>base==="kg"||base==="g"?["kg","g"]:base==="l"||base==="ml"?["l","ml"]:base==="pcs"&&/вода.*19\s*л/i.test(name)?["pcs","l","ml"]:[base];
@@ -49,17 +49,34 @@ Deno.serve(async req=>{
    if(item.source==="stock"&&i.state==="clean"&&!/очищенн(ый|ая|ое|ые)|нетто/i.test(item.name.replace(/неочищенн\w*/gi,"")))return json({ok:false,error:"Сначала сохраните замер очистки для "+item.name+" и выберите очищенную заготовку"},400);
    inputs.push({name:item.name,quantity:i.quantity,unit:i.unit,state:i.state,source:item.source,sourceId:item.id});
   }
+  let prepBreakdown:null|{wasteG:number,spoilageG:number,wasteMethod:string,spoilageReason:string,trimmings:Array<{name:string,quantityG:number}>}=null;
   if(d.kind==="prep"){
    const grams=(v:number,u:string)=>u==="kg"?v*1000:u==="g"?v:NaN;
    const input=inputs[0],gross=grams(input.quantity,input.unit),net=grams(d.outputQuantity,d.outputUnit);
-   if(inputs.length!==1||input.state!=="raw"||!Number.isFinite(gross)||!Number.isFinite(net)||net>gross)return json({ok:false,error:"Для очистки укажите один неочищенный овощ, вес до и после очистки (г или кг)"},400);
+   if(inputs.length!==1||input.state!=="raw"||!Number.isFinite(gross)||!Number.isFinite(net)||net>gross||net<0)return json({ok:false,error:"Для обработки укажите одно исходное сырьё, вес до и после (г или кг)"},400);
+   const p=d.prepBreakdown;
+   const nonnegative=(v:unknown)=>typeof v==="number"&&Number.isFinite(v)&&v>=0&&v<=1000000000;
+   if(!p||!nonnegative(p.wasteG)||!nonnegative(p.spoilageG)||!["calculated","weighed"].includes(p.wasteMethod)||typeof p.spoilageReason!=="string"||p.spoilageReason.length>500||!Array.isArray(p.trimmings)||p.trimmings.length>20)
+    return json({ok:false,error:"Заполните раздельный учёт отходов (обновите приложение при необходимости)"},400);
+   if(p.spoilageG>0&&!p.spoilageReason.trim())return json({ok:false,error:"Укажите причину порчи"},400);
+   const trimmings:Array<{name:string,quantityG:number}>=[];
+   for(const t of p.trimmings){
+    if(!t||!txt(t.name,160)||!positive(t.quantityG,1000000000))return json({ok:false,error:"Укажите название и вес каждой пригодной обрезки"},400);
+    trimmings.push({name:t.name.trim(),quantityG:t.quantityG});
+   }
+   const trimTotal=trimmings.reduce((sum,t)=>sum+t.quantityG,0);
+   const difference=gross-net-p.wasteG-p.spoilageG-trimTotal;
+   if(net+p.spoilageG+trimTotal>gross+0.0000001||Math.abs(difference)>(p.wasteMethod==="calculated"?0.001:1)+0.0000001)return json({ok:false,error:"Не сходится баланс массы. Проверьте чистый выход, отходы, обрезки и порчу"},400);
+   prepBreakdown={wasteG:p.wasteG,spoilageG:p.spoilageG,wasteMethod:p.wasteMethod,spoilageReason:p.spoilageReason.trim(),trimmings};
+
   }
-  const row={id:d.id,location_id:b.locationId,actor_id:actor,kind:d.kind,name:d.name.trim(),output_quantity:d.outputQuantity,output_unit:d.outputUnit,output_weight_g:d.outputWeightG??null,inputs,notes:d.notes.trim()};
+  const row={id:d.id,location_id:b.locationId,actor_id:actor,kind:d.kind,name:d.name.trim(),output_quantity:d.outputQuantity,output_unit:d.outputUnit,output_weight_g:d.outputWeightG??null,inputs,notes:d.notes.trim(),prep_breakdown:prepBreakdown};
   const saved=await db.from("cafe_recipe_measurements").insert(row).select("*").single();
   if(saved.error?.code==="23505"){
    const previous=await db.from("cafe_recipe_measurements").select("*").eq("id",d.id).eq("location_id",b.locationId).eq("actor_id",actor).maybeSingle();
    if(previous.error||!previous.data)return json({ok:false,error:"Номер замера уже занят"},409);
-   const p=previous.data;const same=p.name===row.name&&p.kind===row.kind&&Number(p.output_quantity)===row.output_quantity&&p.output_unit===row.output_unit&&(p.output_weight_g==null?null:Number(p.output_weight_g))===row.output_weight_g&&p.notes===row.notes&&p.inputs.length===inputs.length&&p.inputs.every((x:any,i:number)=>x.name===inputs[i].name&&x.quantity===inputs[i].quantity&&x.unit===inputs[i].unit&&x.state===inputs[i].state&&x.source===inputs[i].source&&x.sourceId===inputs[i].sourceId);
+   const p=previous.data;const prior=p.prep_breakdown;const sameBreakdown=prepBreakdown===null?prior==null:prior!=null&&prior.wasteG===prepBreakdown.wasteG&&prior.spoilageG===prepBreakdown.spoilageG&&prior.wasteMethod===prepBreakdown.wasteMethod&&prior.spoilageReason===prepBreakdown.spoilageReason&&Array.isArray(prior.trimmings)&&prior.trimmings.length===prepBreakdown.trimmings.length&&prior.trimmings.every((t:any,i:number)=>t.name===prepBreakdown!.trimmings[i].name&&t.quantityG===prepBreakdown!.trimmings[i].quantityG);
+   const same=sameBreakdown&&p.name===row.name&&p.kind===row.kind&&Number(p.output_quantity)===row.output_quantity&&p.output_unit===row.output_unit&&(p.output_weight_g==null?null:Number(p.output_weight_g))===row.output_weight_g&&p.notes===row.notes&&p.inputs.length===inputs.length&&p.inputs.every((x:any,i:number)=>x.name===inputs[i].name&&x.quantity===inputs[i].quantity&&x.unit===inputs[i].unit&&x.state===inputs[i].state&&x.source===inputs[i].source&&x.sourceId===inputs[i].sourceId);
    return same?json({ok:true,data:p}):json({ok:false,error:"Этот замер уже сохранён. Создайте новый замер для исправления."},409);
   }
   if(saved.error)throw saved.error;

@@ -180,3 +180,15 @@
 .owner-manager .recipe-note{font-size:.8rem;color:#567176}
 .owner-manager .recipe-measurement form>button[type=submit]{width:100%;margin-top:12px}
 @media(max-width:600px){.owner-manager .recipe-ingredient-row{grid-template-columns:minmax(0,1fr) auto}.owner-manager .recipe-ingredient-identity{grid-column:1/-1}.owner-manager .recipe-qty-line{min-width:0}.owner-manager .recipe-thumb{flex-basis:54px;width:54px;height:54px}}
+
+/* Separate yield, normal waste, reusable trimmings and spoilage. */
+.owner-manager .recipe-losses{display:grid;gap:10px;margin-top:14px}
+.owner-manager .recipe-losses h3{margin:0}
+.owner-manager .recipe-loss-card{padding:12px;border:1px solid #dbe8e8;border-radius:12px;background:#fff;display:grid;gap:7px}
+.owner-manager .recipe-loss-heading{display:grid;gap:4px}
+.owner-manager .recipe-loss-heading small{color:#567176;font-size:.8rem}
+.owner-manager .recipe-loss-value{display:block;color:#008b98;font-size:1.4rem;padding:8px;background:#e5f8f8;border-radius:8px}
+.owner-manager .recipe-trim-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,140px) auto;align-items:end;gap:8px}
+.owner-manager .recipe-trim-row button{font-size:.8rem}
+.owner-manager .recipe-loss-card input,.owner-manager .recipe-loss-card select{width:100%}
+@media(max-width:520px){.owner-manager .recipe-trim-row{grid-template-columns:minmax(0,1fr) auto}.owner-manager .recipe-trim-row>label:first-child{grid-column:1/-1}}
