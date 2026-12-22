@@ -20,7 +20,7 @@
   const confirm = $("cafeDeliveryMapConfirm"), gps = $("cafeDeliveryMapLocate");
   function status(text) { $("cafeDeliveryMapStatus").textContent = text; }
   function stopPending() { geoRequest++; gps.disabled = !map; gps.textContent = "Моё местоположение"; }
-  function addBasemap() { disposeBasemap = window.UmmaMaps.basemap(map, $("cafeDeliveryMap"), status); }
+  function addBasemap() { disposeBasemap = window.UmmaMaps.basemap(map, $("cafeDeliveryMap"), status, {localLibraries:true}); }
   function available(point) { return valid(point) && (unrestricted || window.ummaDeliveryZone?.contains(zone, [point.lat, point.lng]) === true); }
   function availability() { if(unrestricted)return !confirmed?"required":available(confirmed)?"available":"required";return !Array.isArray(zone) ? "unavailable" : !confirmed ? "required" : available(confirmed) ? "available" : "outside"; }
   function notify() {

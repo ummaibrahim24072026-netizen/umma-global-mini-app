@@ -1136,7 +1136,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 #checkout #deliveryFields .delivery-map-actions {gap:5px;flex-wrap:nowrap}
 #checkout #deliveryFields .delivery-map-actions button {min-height:38px;padding:5px 8px;border-radius:10px;font-size:13px;margin:0}
 #checkout #deliveryPointState {font-size:11px;line-height:1.25;margin:0;min-height:14px;color:#006d74}
-#checkout #deliveryMap:not([hidden]) {flex:1 0 105px;height:auto;min-height:105px;max-height:310px;margin:0;max-width:100%;border:1px solid #acd3cc;border-radius:10px}
+#checkout #deliveryMap:not([hidden]) {flex:1 0 170px;height:auto;min-height:170px;max-height:310px;margin:0;max-width:100%;border:1px solid #acd3cc;border-radius:10px}
 #checkout #deliveryMap .leaflet-control-zoom a {width:32px;height:32px;line-height:32px}
 #checkout #deliveryMap .leaflet-control-attribution {font-size:8px}
 #checkout #deliveryFields .field {margin:0;font-size:12px;line-height:1.25;min-width:0;display:block}
@@ -1151,12 +1151,12 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 #checkout[data-stage="checkout"]:has(#checkoutReceiving:not([hidden]) #deliveryFields:not([hidden])) .receipt-lines {font-size:12px;margin:0 0 4px;line-height:1.15}
 #checkout[data-stage="checkout"]:has(#checkoutReceiving:not([hidden]) #deliveryFields:not([hidden])) .receipt-lines>div {padding:2px 0}
 #checkout[data-stage="checkout"]:has(#checkoutReceiving:not([hidden]) #deliveryFields:not([hidden])) #checkoutNext {min-height:42px;padding:7px 12px}
-@media (min-height:740px) {#checkout #deliveryMap:not([hidden]) {flex-basis:145px;min-height:145px}}
+@media (min-height:740px) {#checkout #deliveryMap:not([hidden]) {flex-basis:200px;min-height:200px}}
 @media (max-height:690px) {
  #checkout #checkoutProgress:has(~ #checkoutReceiving:not([hidden]) #deliveryFields:not([hidden])) {display:none}
  #checkout #checkoutReceiving:has(#deliveryFields:not([hidden])) .order-mode-picker legend {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
  #checkout #deliveryFields:not([hidden]) {gap:3px}
- #checkout #deliveryMap:not([hidden]) {flex-basis:100px;min-height:100px}
+ #checkout #deliveryMap:not([hidden]) {flex-basis:160px;min-height:160px}
 }
 </style>
 
@@ -1523,7 +1523,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
 </section><p id="syncState" class="guest-hint" role="status"></p><button type="button" id="newOrder" class="primary" data-i18n="Вернуться в меню">Вернуться к меню</button></section>
 </div></dialog>
 <script src="js/vendor/qrcode-generator.js?v=1"></script>
-<script src="js/maps/delivery-zone.js"></script><script src="js/maps/umma-maps.js?v=5"></script><script src="js/vendor/libphonenumber-1.13.17.min.js"></script><script src="js/cafe/delivery-phone.js?v=4"></script><script src="js/cafe/public-menu-delivery.js?v=20"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script><script src="js/cafe/public-menu-nearby.js?v=6"></script><script src="js/cafe/data-epoch.js?v=2"></script><script src="js/cafe/order-alerts.js?v=messages-hub-1"></script><script src="js/delivery/grab-tracking.js?v=grab-contact-2"></script><script src="js/cafe/order-inbox.js?v=grab-contact-2"></script><script src="js/cafe/public-menu-extras.js?v=umma-delivery-3"></script><script src="js/delivery/green-evidence.js?v=1"></script>
+<script src="js/maps/delivery-zone.js"></script><script src="js/maps/umma-maps.js?v=5"></script><script src="js/vendor/libphonenumber-1.13.17.min.js"></script><script src="js/cafe/delivery-phone.js?v=4"></script><script src="js/cafe/public-menu-delivery.js?v=21"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script><script src="js/cafe/public-menu-nearby.js?v=6"></script><script src="js/cafe/data-epoch.js?v=2"></script><script src="js/cafe/order-alerts.js?v=messages-hub-1"></script><script src="js/delivery/grab-tracking.js?v=grab-contact-2"></script><script src="js/cafe/order-inbox.js?v=grab-contact-2"></script><script src="js/cafe/public-menu-extras.js?v=umma-delivery-3"></script><script src="js/delivery/green-evidence.js?v=1"></script>
 <script src="js/cafe/product-photo.js?v=samsa-variants-1"></script>
 <script src="js/cafe/combo-configurator.js?v=approximate-portion-1"></script>
 <script src="js/cafe/public-storefront.js?v=market-all-art-1"></script>
@@ -1614,6 +1614,12 @@ try{
  }
 }catch{}
 const locationId='e22788bd-4734-4b3a-911e-ba103d52617a';
+window.ummaPublicDelivery?.setCafeLoader(async()=>{
+ const response=await fetch(API+'cafe-menu',{cache:'no-store',signal:AbortSignal.timeout(15000)});
+ if(!response.ok)return null;
+ const data=await response.json();
+ return (data.locations||[data.location]).find(l=>l?.id===locationId)||null;
+});
 const hiddenCustomerSkus=new Set([
  'UMMA-CAFE-BREAKFAST-SYRNIKI','UMMA-CAFE-BREAKFAST-OATMEAL','UMMA-CAFE-BREAKFAST-PANCAKES',
  'UMMA-CAFE-PLOV-HALF','UMMA-CAFE-SHURPA-HALF',

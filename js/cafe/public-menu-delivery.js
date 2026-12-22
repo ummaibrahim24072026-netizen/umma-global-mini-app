@@ -2,7 +2,7 @@
 (()=>{
 'use strict';
 const $=id=>document.getElementById(id),t=(key)=>window.ummaMenuI18n.t(key);
-let cafe=null,map=null,marker=null,point=null,loading=null,opening=null,generation=0,mapGeneration=0,resizeObserver=null;
+let cafe=null,map=null,marker=null,point=null,loading=null,opening=null,generation=0,mapGeneration=0,resizeObserver=null,disposeBasemap=null,cafeLoader=null,cafeRequest=null;
 const notifyPoint=()=>window.dispatchEvent(new Event('umma-menu:delivery-point-change'));
 let statusKey='Выберите точку доставки на карте.';
 const choosePoint='Выберите точку доставки на карте.';
@@ -11,6 +11,14 @@ const locateFailed='Не удалось определить местополо�
 const isDelivery=()=>$('orderType').value==='delivery';
 // HALAL UMMA uses live carrier availability instead of a fixed delivery polygon.
 const carrierDelivery=()=>cafe?.name==='HALAL UMMA';
+const hasCafe=()=>!!cafe&&(carrierDelivery()||Array.isArray(cafe.delivery_zone));
+const validCafeCenter=()=>cafe?.latitude!=null&&cafe?.longitude!=null&&Number.isFinite(Number(cafe.latitude))&&Number.isFinite(Number(cafe.longitude));
+function ensureCafe(){
+ if(hasCafe())return Promise.resolve(true);
+ if(!cafeLoader)return Promise.resolve(false);
+ if(!cafeRequest)cafeRequest=Promise.resolve().then(cafeLoader).then(value=>{if(value&&!hasCafe())cafe=value;return hasCafe();}).catch(()=>false).finally(()=>{cafeRequest=null;});
+ return cafeRequest;
+}
 const phone=$('deliveryPhone');
 let autoPhone='',phoneEdited=false;
 function applyPhone(value){
@@ -71,29 +79,32 @@ function select(p,resolveAddress=true){
  const next={latitude:Number(p.lat.toFixed(6)),longitude:Number(p.lng.toFixed(6))};
  if(point&&(point.latitude!==next.latitude||point.longitude!==next.longitude))details.value='';
  point=next;
- if(map&&window.L){if(marker)marker.setLatLng([p.lat,p.lng]);else marker=L.marker([p.lat,p.lng]).addTo(map);}
+ if(map&&window.L){
+  if(marker)marker.setLatLng([p.lat,p.lng]);
+  else {
+   marker=L.marker([p.lat,p.lng],{draggable:true,title:t('Точка доставки выбрана.')}).addTo(map);
+   marker.on?.('dragstart',()=>{generation++;});
+   marker.on?.('dragend',()=>{generation++;select(marker.getLatLng());});
+  }
+ }
  if(resolveAddress)fillAddress(point);
  else if(!resolvingAddress)text(exactAddress?'Точка доставки выбрана.':coordinateOnly);
  notifyPoint();
 }
 function leaflet(){
- if(window.L)return Promise.resolve();
+ if(window.L?.map)return Promise.resolve();
  if(loading)return loading;
  if(!document.getElementById('publicDeliveryMapCSS')){
   const css=document.createElement('link');
-  css.id='publicDeliveryMapCSS';css.rel='stylesheet';css.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
-  css.integrity='sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=';
-  css.crossOrigin='anonymous';
+  css.id='publicDeliveryMapCSS';css.rel='stylesheet';css.href=new URL('assets/vendor/leaflet/leaflet.css?v=1.9.4',document.baseURI).href;
   document.head.append(css);
  }
  loading=new Promise((resolve,reject)=>{
   const script=document.createElement('script');
   const fail=()=>{clearTimeout(timer);script.remove();reject(Error('Leaflet unavailable'));};
   const timer=setTimeout(fail,10000);
-  script.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
-  script.integrity='sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=';
-  script.crossOrigin='anonymous';
-  script.onload=()=>{clearTimeout(timer);window.L?resolve():fail();};
+  script.src=new URL('assets/vendor/leaflet/leaflet.js?v=1.9.4',document.baseURI).href;
+  script.onload=()=>{clearTimeout(timer);window.L?.map?resolve():fail();};
   script.onerror=fail;
   document.head.append(script);
  }).catch(error=>{loading=null;throw error;});
@@ -106,34 +117,43 @@ function fitVisibleMap(scroll=false){
 
 }
 function releaseMap(){
- mapGeneration++;
+ mapGeneration++;generation++;
  resizeObserver?.disconnect();resizeObserver=null;
- map?.remove?.();map=null;marker=null;$('deliveryMap').hidden=true;
+ disposeBasemap?.();disposeBasemap=null;
+ map?.remove?.();map=null;marker=null;$('deliveryMap').hidden=true;$('deliveryMapOpen').hidden=false;
 }
 function openMap(){
- if(!isDelivery())return;
+ if(!isDelivery()||!$('checkout')?.open||$('checkout').dataset.stage!=='checkout')return;
  const canvas=$('deliveryMap'),button=$('deliveryMapOpen');
  if(map){canvas.hidden=false;requestAnimationFrame(()=>fitVisibleMap(true));return;}
  if(opening)return opening;
- if(!cafe||(!carrierDelivery()&&!cafe.delivery_zone)){button.hidden=false;if(statusKey===choosePoint)text(mapUnavailable);return;}
- button.hidden=true;
+ button.hidden=false;
  const version=mapGeneration;
  opening=(async()=>{
   try{
+   if(!hasCafe()&&!await ensureCafe())throw Error('Cafe unavailable');
    await leaflet();
-   if(!isDelivery()||version!==mapGeneration||$('checkout')?.dataset.stage!=='checkout')return;
+   if(!isDelivery()||version!==mapGeneration||!$('checkout')?.open||$('checkout')?.dataset.stage!=='checkout')return;
+   if(!validCafeCenter())throw Error('Cafe coordinates unavailable');
    canvas.hidden=false;
    map=L.map(canvas,{scrollWheelZoom:false}).setView([Number(cafe.latitude),Number(cafe.longitude)],15);
    map.attributionControl?.setPrefix(false);
-   window.UmmaMaps.basemap(map,canvas,key=>{if(key==='Карта загружается с ошибками. Попробуйте позже.'&&statusKey===choosePoint)text(mapUnavailable);},{blueWater:true});
+   if(window.UmmaMaps?.basemap){
+    disposeBasemap=window.UmmaMaps.basemap(map,canvas,key=>{if(key==='Карта загружается с ошибками. Попробуйте позже.'&&statusKey===choosePoint){text(mapUnavailable);button.hidden=false;}},{blueWater:true,localLibraries:true});
+   }else{
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
+   }
    if(!carrierDelivery()&&cafe.delivery_zone)L.polygon(cafe.delivery_zone,{color:'#087b80',weight:2,fill:false,interactive:false}).addTo(map);
    map.on('click',e=>{generation++;select(e.latlng);});
+   map.on('dragstart',()=>{generation++;if(!point&&statusKey==='Определяем местоположение…')text(choosePoint);});
+   button.hidden=true;
    if(point){select({lat:point.latitude,lng:point.longitude},false);if(point)map.setView([point.latitude,point.longitude],17);}
    else if(statusKey===mapUnavailable)text(choosePoint);
    if(typeof ResizeObserver==='function'){resizeObserver=new ResizeObserver(()=>fitVisibleMap());resizeObserver.observe(canvas);}
    requestAnimationFrame(()=>requestAnimationFrame(()=>fitVisibleMap(true)));
   }catch{
-   resizeObserver?.disconnect();resizeObserver=null;map?.remove?.();map=null;marker=null;canvas.hidden=true;button.hidden=false;
+   if(version!==mapGeneration)return;
+   disposeBasemap?.();disposeBasemap=null;resizeObserver?.disconnect();resizeObserver=null;map?.remove?.();map=null;marker=null;canvas.hidden=true;button.hidden=false;
    if(statusKey===choosePoint)text(mapUnavailable);
   }finally{opening=null;if(version!==mapGeneration&&isDelivery()&&!map&&$('checkout')?.open&&$('checkout').dataset.stage==='checkout')void openMap();}
  })();
@@ -141,19 +161,19 @@ function openMap(){
 }
 function showLocatedPoint(){
  const checkout=$('checkout');
- if(!map||!checkout?.open||checkout.dataset.stage!=='checkout')return;
+ if(!point||!map||!checkout?.open||checkout.dataset.stage!=='checkout')return;
  map.invalidateSize({pan:false});
  map.setView([point.latitude,point.longitude],17,{animate:false});
 }
-$('deliveryMapOpen').onclick=openMap;
+$('deliveryMapOpen').onclick=()=>{if(map&&statusKey===mapUnavailable)releaseMap();return openMap();};
 $('deliveryLocate').onclick=()=>{
  const version=++generation;
  if(!navigator.geolocation){text(locateFailed);return;}
  text('Определяем местоположение…');
  openMap();
- navigator.geolocation.getCurrentPosition(p=>{
+ const accept=p=>{
   if(version!==generation||!isDelivery()||$('customerFields').disabled)return;
-  if(!cafe||(!carrierDelivery()&&!cafe.delivery_zone)){text(locateFailed);return;}
+  if(!hasCafe()){text(mapUnavailable);return;}
   select({lat:p.coords.latitude,lng:p.coords.longitude});
   if(!point)return;
   const reveal=()=>{
@@ -161,7 +181,13 @@ $('deliveryLocate').onclick=()=>{
   };
   if(map)reveal();
   else openMap()?.then(reveal);
- },()=>{if(version===generation)text(locateFailed);},{enableHighAccuracy:true,timeout:12000,maximumAge:0});
+ };
+ const failed=()=>{if(version===generation&&isDelivery())text(locateFailed);};
+ try{navigator.geolocation.getCurrentPosition(p=>{
+  if(version!==generation||!isDelivery())return;
+  if(hasCafe())accept(p);
+  else void ensureCafe().then(ok=>{if(ok)accept(p);else if(version===generation)text(mapUnavailable);});
+ },failed,{enableHighAccuracy:true,timeout:12000,maximumAge:0});}catch{failed();}
 };
 function mode(){
  generation++;if(!isDelivery())cancelAddress();const delivery=isDelivery();
@@ -184,7 +210,8 @@ window.ummaPublicDelivery={
   const canvas=$('deliveryMap');const reveal=()=>{if(isDelivery()&&$('checkout')?.open&&$('checkout').dataset.stage==='checkout'){requestAnimationFrame(()=>fitVisibleMap(true));}};
   const openingMap=openMap();if(openingMap)openingMap.then(reveal);else requestAnimationFrame(reveal);
  },
- setCafe(value){cafe=value;if(value)openMap();},
+ setCafe(value){if(value){cafe=value;openMap();}},
+ setCafeLoader(loader){cafeLoader=loader;},
  point:()=>point?{...point}:null,destinationAddress,
  fields(){if($('orderType').value!=='delivery')return {};if(!point)throw Error(t('Выберите точку доставки на карте.'));const address=destinationAddress();if(!address){syncDetails();details.reportValidity();throw Error(t(resolvingAddress?locatingAddress:coordinateOnly));}return {orderType:'delivery',address,phone:phone.deliveryPhone?.() ?? phone.value.trim(),...point};},
  resetPhone,
