@@ -244,8 +244,7 @@ const splitPilafNumbers=d=>{
 };
 function stageArt(kind,title,copy){
  const row=el("div",null,{className:"recipe-stage-guide"});
- row.append(el("span",null,{className:"recipe-category-photo recipe-category-photo-"+kind}),el("div",null,{className:"recipe-stage-copy"}));
- row.lastChild.append(el("strong",title),el("small",copy));return row;
+ const body=el("div",null,{className:"recipe-stage-copy"});body.append(el("strong",title),el("small",copy));row.append(el("span",null,{className:"recipe-category-photo recipe-category-photo-"+kind}),body);return row;
 }
 function mount(root,{locationId,catalog=[],menuLinks=[],standards=[],onApprove=null,canApprove=null} ){
  const key="umma:recipe-measurement:"+window.ummaStaffAuth.actorId()+":"+locationId;
