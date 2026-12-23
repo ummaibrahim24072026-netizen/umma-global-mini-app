@@ -410,7 +410,7 @@
       Math.abs(expected.get(x.itemId)/Number(standard.yield)-x.quantity/y)<1e-7);
   }
   function measurementInputs(r,measurements=[],visited=new Set()){
-    if(!r.inputs?.length||visited.has(r.id)||r.kind==="prep"&&(r.prep_breakdown?.trimmings?.length||Number(r.prep_breakdown?.spoilageG)>0))return null;
+    if(r.output_quantity==null||!r.inputs?.length||visited.has(r.id)||r.kind==="prep"&&(r.prep_breakdown?.trimmings?.length||Number(r.prep_breakdown?.spoilageG)>0))return null;
     const path=new Set(visited).add(r.id),totals=new Map(),convertedByDensity=new Set();
     for(const i of r.inputs){
       let item=i.source==="stock"?catalog(i.sourceId):null;

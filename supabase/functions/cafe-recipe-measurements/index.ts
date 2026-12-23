@@ -57,7 +57,7 @@ Deno.serve(async req=>{
   }
   if(b.action!=="save")return json({ok:false,error:"Неизвестное действие"},400);
   const d=b.draft;
-  if(!d||typeof d.id!=="string"||!uuid.test(d.id)||!kinds.has(d.kind)||!txt(d.name,160)||!(positive(d.outputQuantity)||(d.kind==="prep"&&d.outputQuantity===0))||!units.has(d.outputUnit)||(d.outputWeightG!=null&&!positive(d.outputWeightG,100000000))||!Array.isArray(d.inputs)||d.inputs.length<1||d.inputs.length>50||typeof d.notes!=="string"||d.notes.length>1500)
+  if(!d||typeof d.id!=="string"||!uuid.test(d.id)||!kinds.has(d.kind)||!txt(d.name,160)||!(positive(d.outputQuantity)||(["cooking","portion"].includes(d.kind)&&d.outputQuantity===null)||(d.kind==="prep"&&d.outputQuantity===0))||!units.has(d.outputUnit)||(d.outputWeightG!=null&&!positive(d.outputWeightG,100000000))||!Array.isArray(d.inputs)||d.inputs.length<1||d.inputs.length>50||typeof d.notes!=="string"||d.notes.length>1500)
    return json({ok:false,error:"Заполните название, состав и фактический выход"},400);
   const catalog=await ingredientCatalog();
 
@@ -102,8 +102,14 @@ Deno.serve(async req=>{
    const previous=await db.from("cafe_recipe_measurements").select("*").eq("id",d.id).eq("location_id",b.locationId).eq("actor_id",actor).maybeSingle();
    if(previous.error||!previous.data)return json({ok:false,error:"Номер замера уже занят"},409);
    const p=previous.data;const prior=p.prep_breakdown;const sameBreakdown=prepBreakdown===null?prior==null:prior!=null&&prior.wasteG===prepBreakdown.wasteG&&prior.spoilageG===prepBreakdown.spoilageG&&prior.wasteMethod===prepBreakdown.wasteMethod&&prior.spoilageReason===prepBreakdown.spoilageReason&&Array.isArray(prior.trimmings)&&prior.trimmings.length===prepBreakdown.trimmings.length&&prior.trimmings.every((t:any,i:number)=>t.name===prepBreakdown!.trimmings[i].name&&t.quantityG===prepBreakdown!.trimmings[i].quantityG);
-   const same=sameBreakdown&&p.name===row.name&&p.kind===row.kind&&Number(p.output_quantity)===row.output_quantity&&p.output_unit===row.output_unit&&(p.output_weight_g==null?null:Number(p.output_weight_g))===row.output_weight_g&&p.notes===row.notes&&p.inputs.length===inputs.length&&p.inputs.every((x:any,i:number)=>x.name===inputs[i].name&&x.quantity===inputs[i].quantity&&x.unit===inputs[i].unit&&x.state===inputs[i].state&&x.source===inputs[i].source&&x.sourceId===inputs[i].sourceId&&(x.densityGml??null)===inputs[i].densityGml&&(x.baseUnit==null||x.baseUnit===inputs[i].baseUnit&&Math.abs(x.baseQuantity-inputs[i].baseQuantity)<1e-9));
-   return same?json({ok:true,data:p}):json({ok:false,error:"Этот замер уже сохранён. Создайте новый замер для исправления."},409);
+   const same=sameBreakdown&&p.name===row.name&&p.kind===row.kind&&(p.output_quantity==null?null:Number(p.output_quantity))===row.output_quantity&&p.output_unit===row.output_unit&&(p.output_weight_g==null?null:Number(p.output_weight_g))===row.output_weight_g&&p.notes===row.notes&&p.inputs.length===inputs.length&&p.inputs.every((x:any,i:number)=>x.name===inputs[i].name&&x.quantity===inputs[i].quantity&&x.unit===inputs[i].unit&&x.state===inputs[i].state&&x.source===inputs[i].source&&x.sourceId===inputs[i].sourceId&&(x.densityGml??null)===inputs[i].densityGml&&(x.baseUnit==null||x.baseUnit===inputs[i].baseUnit&&Math.abs(x.baseQuantity-inputs[i].baseQuantity)<1e-9));
+   if(same)return json({ok:true,data:p});
+   if(p.output_quantity==null&&["cooking","portion"].includes(p.kind)&&p.kind===row.kind){
+    const updated=await db.from("cafe_recipe_measurements").update({name:row.name,output_quantity:row.output_quantity,output_unit:row.output_unit,output_weight_g:row.output_weight_g,inputs:row.inputs,notes:row.notes}).eq("id",row.id).eq("location_id",row.location_id).eq("actor_id",actor).is("output_quantity",null).select("*").maybeSingle();
+    if(updated.error)throw updated.error;
+    if(updated.data)return json({ok:true,data:updated.data});
+   }
+   return json({ok:false,error:"Этот замер уже сохранён. Создайте новый замер для исправления."},409);
   }
   if(saved.error)throw saved.error;
   return json({ok:true,data:saved.data},201);
