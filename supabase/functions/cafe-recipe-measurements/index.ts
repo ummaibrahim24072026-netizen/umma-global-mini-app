@@ -55,6 +55,36 @@ Deno.serve(async req=>{
    if(q.error)throw q.error;
    return json({ok:true,data:q.data});
   }
+
+  if(b.action==="savePilafYield"){
+   const d=b.draft;
+   if(!d||typeof d.id!=="string"||!uuid.test(d.id)||!Number.isInteger(d.revision)||d.revision<0||typeof d.finish!=="boolean")return json({ok:false,error:"Некорректная партия"},400);
+   const get=await db.from("cafe_recipe_measurements").select("*").eq("id",d.id).eq("location_id",b.locationId).maybeSingle();
+   if(get.error)throw get.error;
+   const r=get.data;
+   if(!r||!["portion","cooking"].includes(r.kind)||!/^плов с мясом ягн[её]нка(?: — партия)?$/i.test(r.name))return json({ok:false,error:"Партия плова не найдена"},404);
+   const nonneg=(v:unknown,max=100000000):v is number=>typeof v==="number"&&Number.isFinite(v)&&v>=0&&v<=max;
+   const optional=(v:unknown)=>v===null||nonneg(v);
+   if(!["weight","portions"].includes(d.meatMethod)||!["weight","reconcile"].includes(d.riceMethod)||!optional(d.meatValue)||!optional(d.riceValue)||!optional(d.rawMeatG)||!["full","half","staffG","wasteG","remainingG"].every(k=>optional(d.reconcile?.[k]))||d.meatMethod==="portions"&&d.meatValue!==null&&(!Number.isInteger(d.meatValue)||d.meatValue>1000000))
+    return json({ok:false,error:"Проверьте значения выхода: числа не могут быть отрицательными"},400);
+   const rec=d.reconcile;
+   if(["full","half"].some(k=>rec[k]!==null&&(!Number.isInteger(rec[k])||rec[k]>1000000)))return json({ok:false,error:"Количество проданных порций должно быть целым"},400);
+   const meatG=d.meatValue===null?null:d.meatValue*(d.meatMethod==="portions"?50:1);
+   const riceG=d.riceMethod==="weight"?d.riceValue:Object.values(rec).some(v=>v===null)?null:rec.full*300+rec.half*150+rec.staffG+rec.wasteG+rec.remainingG;
+   if(meatG!==null&&!nonneg(meatG)||riceG!==null&&!nonneg(riceG))return json({ok:false,error:"Слишком большой вес"},400);
+   const portions=meatG===null||riceG===null?null:Math.min(Math.floor(meatG/50),Math.floor(riceG/300));
+   if(d.finish&&(!(portions!>0)||!["portion","g","kg"].includes(r.output_unit)))return json({ok:false,error:"Для завершения нужен известный положительный выход мяса и рисовой части"},400);
+   const detail={revision:d.revision+1,meatMethod:d.meatMethod,meatValue:d.meatValue,riceMethod:d.riceMethod,riceValue:d.riceValue,rawMeatG:d.rawMeatG,reconcile:{full:rec.full,half:rec.half,staffG:rec.staffG,wasteG:rec.wasteG,remainingG:rec.remainingG},meatG,riceG,portions,finished:d.finish};
+   if(r.pilaf_yield?.revision===detail.revision&&JSON.stringify(Object.keys(detail).map(k=>k==="reconcile"?Object.values(detail.reconcile):detail[k as keyof typeof detail]))===JSON.stringify(Object.keys(detail).map(k=>k==="reconcile"?Object.keys(detail.reconcile).map(x=>r.pilaf_yield.reconcile[x]):r.pilaf_yield[k])))return json({ok:true,data:r});
+   if(r.output_quantity!==null||Number(r.pilaf_yield?.revision??0)!==d.revision)return json({ok:false,error:"Партия уже обновлена. Откройте её заново."},409);
+   const values={pilaf_yield:detail,...(d.finish?{output_quantity:r.output_unit==="portion"?portions:r.output_unit==="kg"?(meatG!+riceG!)/1000:meatG!+riceG!,output_weight_g:meatG!+riceG!}:{})};
+   let update=db.from("cafe_recipe_measurements").update(values).eq("id",r.id).eq("location_id",b.locationId).is("output_quantity",null);
+   update=r.pilaf_yield===null?update.is("pilaf_yield",null):update.eq("pilaf_yield->>revision",String(d.revision));
+   const saved=await update.select("*").maybeSingle();
+   if(saved.error)throw saved.error;
+   if(!saved.data)return json({ok:false,error:"Партия была изменена. Обновите список."},409);
+   return json({ok:true,data:saved.data});
+  }
   if(b.action!=="save")return json({ok:false,error:"Неизвестное действие"},400);
   const d=b.draft;
   if(!d||typeof d.id!=="string"||!uuid.test(d.id)||!kinds.has(d.kind)||!txt(d.name,160)||!(positive(d.outputQuantity)||(["cooking","portion"].includes(d.kind)&&d.outputQuantity===null)||(d.kind==="prep"&&d.outputQuantity===0))||!units.has(d.outputUnit)||(d.outputWeightG!=null&&!positive(d.outputWeightG,100000000))||!Array.isArray(d.inputs)||d.inputs.length<1||d.inputs.length>50||typeof d.notes!=="string"||d.notes.length>1500)
@@ -105,6 +135,7 @@ Deno.serve(async req=>{
    const same=sameBreakdown&&p.name===row.name&&p.kind===row.kind&&(p.output_quantity==null?null:Number(p.output_quantity))===row.output_quantity&&p.output_unit===row.output_unit&&(p.output_weight_g==null?null:Number(p.output_weight_g))===row.output_weight_g&&p.notes===row.notes&&p.inputs.length===inputs.length&&p.inputs.every((x:any,i:number)=>x.name===inputs[i].name&&x.quantity===inputs[i].quantity&&x.unit===inputs[i].unit&&x.state===inputs[i].state&&x.source===inputs[i].source&&x.sourceId===inputs[i].sourceId&&(x.densityGml??null)===inputs[i].densityGml&&(x.baseUnit==null||x.baseUnit===inputs[i].baseUnit&&Math.abs(x.baseQuantity-inputs[i].baseQuantity)<1e-9));
    if(same)return json({ok:true,data:p});
    if(p.output_quantity==null&&["cooking","portion"].includes(p.kind)&&p.kind===row.kind){
+    if(p.pilaf_yield&&row.output_quantity!==null)return json({ok:false,error:"Завершите выход плова через отдельную карточку партии"},409);
     const updated=await db.from("cafe_recipe_measurements").update({name:row.name,output_quantity:row.output_quantity,output_unit:row.output_unit,output_weight_g:row.output_weight_g,inputs:row.inputs,notes:row.notes}).eq("id",row.id).eq("location_id",row.location_id).eq("actor_id",actor).is("output_quantity",null).select("*").maybeSingle();
     if(updated.error)throw updated.error;
     if(updated.data)return json({ok:true,data:updated.data});

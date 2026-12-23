@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+const src=fs.readFileSync("js/cafe/recipe-measurements.js","utf8");
+const parse=src.slice(src.indexOf("const parseQuantity="),src.indexOf("const validDensity="));
+const split=src.slice(src.indexOf("const splitPilafNumbers="),src.indexOf("function stageArt("));
+const calc=vm.runInNewContext(parse+split+";splitPilafNumbers");
+const base={meatMethod:"portions",meatValue:40,riceMethod:"weight",riceValue:"",rawMeatG:"",reconcile:{full:"",half:"",staffG:"",wasteG:"",remainingG:""}};
+assert.equal(calc(base).meatG,2000);
+assert.equal(calc(base).portions,null);
+assert.equal(calc({...base,riceValue:12000}).portions,40);
+assert.equal(calc({...base,riceValue:11000}).portions,36);
+assert.equal(calc({...base,riceValue:0}).portions,0);
+assert.equal(calc({...base,meatValue:40.5}).valid,false);
+assert.equal(calc({...base,riceValue:"-1"}).valid,false);
+assert.equal(calc({...base,riceMethod:"reconcile",reconcile:{full:30,half:4,staffG:300,wasteG:100,remainingG:2000}}).riceG,12000);
+assert.equal(calc({...base,riceMethod:"reconcile",reconcile:{full:30,half:4,staffG:"",wasteG:100,remainingG:2000}}).riceG,null);
+console.log("Pilaf component yields OK");

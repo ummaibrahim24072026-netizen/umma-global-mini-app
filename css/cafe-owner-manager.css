@@ -278,3 +278,19 @@
  .owner-manager .recipe-category-photo{flex-basis:68px;width:68px;height:68px}
  .owner-manager .recipe-category>summary{gap:12px;padding:7px 12px 7px 7px}
 }
+
+/* Production workbook: compact visual steps and accessible batch yield. */
+.recipe-measurement .recipe-stage-guide{display:flex;align-items:center;gap:.8rem;padding:.65rem;border:1px solid #bedfdb;border-radius:12px;background:#f1faf9;color:#173b3c;min-width:0}
+.recipe-measurement .recipe-stage-copy{display:grid;gap:.2rem;min-width:0}
+.recipe-measurement .recipe-stage-copy small{font-size:.82rem;line-height:1.35;color:#315a5b}
+.recipe-measurement .recipe-stage-guide .recipe-category-photo{display:block;flex:0 0 52px;width:52px;height:52px;border-radius:8px;background-color:#e8f2f0;background-image:url("../assets/recipe/kitchen-stages-v1.webp");background-repeat:no-repeat;background-size:300% 200%}
+.recipe-measurement .recipe-category-photo-prep{background-position:0 0}.recipe-measurement .recipe-category-photo-dough{background-position:50% 0}.recipe-measurement .recipe-category-photo-filling{background-position:100% 0}.recipe-measurement .recipe-category-photo-forming{background-position:0 100%}.recipe-measurement .recipe-category-photo-cooking{background-position:50% 100%}.recipe-measurement .recipe-category-photo-portion{background-position:100% 100%}
+.recipe-measurement .recipe-pending-panel{padding:1rem;border:1px solid #d8b76f;border-radius:14px;background:#fffaf0;color:#253c3c;min-width:0}
+.recipe-measurement .recipe-pending-panel[hidden]{display:none}
+.recipe-measurement .recipe-pilaf-card{padding:.75rem;background:#fff;color:#253c3c;border:1px solid #d3e5e3;border-radius:12px;min-width:0;overflow-wrap:anywhere}
+.recipe-measurement .recipe-pilaf-card summary{font-weight:700;cursor:pointer;margin-bottom:.65rem;line-height:1.4}
+.recipe-measurement .recipe-pilaf-card label{display:grid;gap:.3rem;font-weight:600;min-width:0}
+.recipe-measurement .recipe-pilaf-card input,.recipe-measurement .recipe-pilaf-card select{width:100%;min-width:0;min-height:44px;box-sizing:border-box}
+.recipe-measurement .recipe-yield-result{display:grid;gap:.45rem;padding:.8rem;border-radius:10px;background:#e8f7f5;color:#164849;line-height:1.4}
+.recipe-measurement .recipe-pilaf-card button{min-height:44px;white-space:normal}
+@media(max-width:480px){.recipe-measurement .recipe-pending-panel{padding:.65rem}.recipe-measurement .recipe-pilaf-card{padding:.6rem}}
