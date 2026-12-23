@@ -294,3 +294,35 @@
 .recipe-measurement .recipe-yield-result{display:grid;gap:.45rem;padding:.8rem;border-radius:10px;background:#e8f7f5;color:#164849;line-height:1.4}
 .recipe-measurement .recipe-pilaf-card button{min-height:44px;white-space:normal}
 @media(max-width:480px){.recipe-measurement .recipe-pending-panel{padding:.65rem}.recipe-measurement .recipe-pilaf-card{padding:.6rem}}
+
+/* Kitchen recipe workbook: one task at a time on desktop and the counter tablet. */
+.recipe-measurement [hidden]{display:none!important}
+.recipe-measurement .recipe-simple{display:grid;gap:12px;min-width:0}
+.recipe-measurement .recipe-simple-title{font-size:1.35rem;margin:0;color:#183e42}
+.recipe-measurement .recipe-simple-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.recipe-measurement .recipe-simple-nav button{min-height:48px;padding:8px 3px;font-size:.83rem;white-space:normal;line-height:1.2;border-radius:10px;border:1px solid #bcdadb;background:#fff;color:#285356;overflow-wrap:anywhere}
+.recipe-measurement .recipe-simple-nav button[aria-pressed="true"]{background:#007d88;color:#fff;border-color:#007d88}
+.recipe-measurement .recipe-simple-create,.recipe-measurement .recipe-simple-types{display:grid;gap:10px;min-width:0}
+.recipe-measurement .recipe-simple-type{display:flex;align-items:center;gap:12px;min-height:80px;padding:8px;border:1px solid #bcdadb;background:#fff;border-radius:14px;text-align:left;color:#173b3c;width:100%}
+.recipe-measurement .recipe-simple-type .recipe-stage-guide{border:0;background:transparent;flex:1;padding:0}
+.recipe-measurement .recipe-simple-type .recipe-stage-copy strong{font-size:1.1rem}
+.recipe-measurement .recipe-simple-quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.recipe-measurement .recipe-simple-quick button{min-height:48px;border-radius:10px}
+.recipe-measurement .recipe-simple .recipe-history{margin:0}
+.recipe-measurement .recipe-simple .recipe-history>summary{display:none}
+.recipe-measurement .recipe-simple .owner-batch{margin:0;padding:8px}
+.recipe-measurement .recipe-simple .owner-batch>summary{padding:8px 0;cursor:pointer;font-weight:600}
+.recipe-measurement .recipe-simple .recipe-category-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.recipe-measurement .recipe-simple .recipe-category[open]{grid-column:1/-1}
+.recipe-measurement .recipe-simple .recipe-category>summary{display:flex;align-items:center;gap:8px;list-style:none;cursor:pointer;padding:8px;min-height:56px}
+.recipe-measurement .recipe-simple .recipe-category-photo{display:block;flex:0 0 46px;width:46px;height:46px;border-radius:8px;background-image:url("../assets/recipe/kitchen-stages-v1.webp");background-size:300% 200%;background-repeat:no-repeat}
+.recipe-measurement .recipe-simple .recipe-category-photo-other{background-position:0 0}
+.recipe-measurement .recipe-simple .recipe-template-list{display:grid;gap:6px;padding:6px}
+.recipe-measurement .recipe-simple .recipe-template-list button{min-height:44px;text-align:left}
+.recipe-measurement form>.recipe-stage-guide{margin-top:4px}
+.recipe-measurement form>.recipe-stage-guide+ h3{margin:.25rem 0}
+.recipe-measurement form>button[type="submit"]{min-height:54px;width:100%;background:#007d88;color:#fff;border:0;border-radius:10px;font-weight:700}
+.recipe-measurement .recipe-ingredient-row{min-width:0}
+.recipe-measurement .recipe-ingredient-copy{min-width:0;overflow-wrap:anywhere}
+.recipe-measurement .recipe-form-heading button{white-space:nowrap}
+@media(max-width:420px){.recipe-measurement .recipe-simple-nav{grid-template-columns:repeat(2,minmax(0,1fr))}.recipe-measurement .recipe-simple .recipe-category-grid{grid-template-columns:1fr}}

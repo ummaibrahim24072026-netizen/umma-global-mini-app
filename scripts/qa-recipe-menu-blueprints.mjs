@@ -58,6 +58,16 @@ window.ummaRecipeMeasurements.mount(root,{locationId:"test",catalog:[],menuLinks
 await new Promise(r=>setTimeout(r,5));
 const all=(n,filter)=>[...(filter(n)?[n]:[]),...n.children.flatMap(child=>child instanceof Node?all(child,filter):[])];
 assert.ok(root.textContent.includes("0 / 55 утверждено"));
+const nav=all(root,n=>n.className==="recipe-simple-nav")[0];
+assert.equal(nav.children.length,4);
+const createPanel=all(root,n=>n.className==="recipe-simple-create")[0];
+const savedPanel=all(root,n=>n.className==="recipe-history")[0];
+assert.equal(createPanel.hidden,false);assert.equal(savedPanel.hidden,true);
+nav.children[1].onclick();assert.equal(createPanel.hidden,true);assert.equal(savedPanel.hidden,false);
+nav.children[2].onclick();assert.equal(savedPanel.hidden,true);
+nav.children[3].onclick();assert.match(root.textContent,/Незавершённых карт нет/);
+nav.children[0].onclick();assert.equal(createPanel.hidden,false);
+const dish=all(root,n=>n.className==="recipe-simple-type")[0];dish.onclick();
 const search=all(root,n=>n.tagName==="INPUT"&&n["aria-label"]==="Поиск техкарты по меню")[0];
 assert.ok(search);
 search.value="Дамлама с мясом";search.oninput();
