@@ -87,7 +87,9 @@ for(const role of ['kitchen','cashier','kitchen_cashier']){
   w.SpeechSynthesisUtterance=class {constructor(text){this.text=text;}};
   w.speechSynthesis={speak(utterance){speech.push(utterance.text);utterance.onend();}};
   w.eval(read('js/cafe/kitchen.js'));
+  Object.defineProperty(d,'currentScript',{configurable:true,value:{src:'https://qa.invalid/js/cafe/kitchen-live.js'}});
   w.eval(read('js/cafe/kitchen-live.js'));
+  delete d.currentScript;
   const pickup={id:'pickup',order_number:25,location_id:'cafe',status:'pending',order_type:'pickup',
     created_at:'2026-11-20T07:00:00Z',created_via:'staff',payment_status:'paid',customer_note:'Соус отдельно',
     cafe_order_items:[{product_name_ru:'Манты',quantity:2,line_total_vnd:300000}]};
@@ -119,7 +121,7 @@ for(const role of ['kitchen','cashier','kitchen_cashier']){
   const card=id=>d.querySelector('[data-kitchen-order="'+id+'"]');
   orders.push({...pickup,id:'new-counter-order',order_number:29});
   poll();
-  await new Promise(resolve=>setTimeout(resolve,400));
+  for(let i=0;i<100&&!speech.length;i++)await tick();
   assert.ok(card('new-counter-order'),'a new order renders without manual refresh');
   assert.deepEqual(tones,[660,880]);
   assert.deepEqual(speech,['Новый заказ номер 29. Манты — 2.']);
@@ -170,7 +172,9 @@ for(const role of ['kitchen','cashier','kitchen_cashier']){
   w.SpeechSynthesisUtterance=class {constructor(text){this.text=text;}};
   w.speechSynthesis={speak(utterance){speech.push(utterance);utterance.onend();}};
   w.eval(read('js/cafe/kitchen.js'));
+  Object.defineProperty(d,'currentScript',{configurable:true,value:{src:'https://qa.invalid/js/cafe/kitchen-live.js'}});
   w.eval(read('js/cafe/kitchen-live.js'));
+  delete d.currentScript;
   const existingOrder={order_type:'pickup',id:'already-open',location_id:'cafe',created_via:'customer',order_number:164,
     status:'pending',created_at:'2026-11-10T09:00:00Z',cafe_order_items:[]};
   orders=[existingOrder];
@@ -219,7 +223,9 @@ for(const role of ['kitchen','cashier','kitchen_cashier']){
   assert.match(orderCard('online').textContent,/Плов × 2/);
   assert.match(orderCard('online').textContent,/Ожидает оплаты/);
   assert.equal(orderCard('other-location'),null);
-  assert.equal(d.querySelector('#counterOrderList article').dataset.counterOrder,'online');
+  // The deployed counter deliberately prioritizes staff sales; customer orders remain actionable.
+  assert.equal(d.querySelector('#counterOrderList article').dataset.counterOrder,'staff-sale');
+  assert.ok(orderCard('staff-sale'));
   assert.ok(orderCard('online').querySelector('[data-counter-action=pay]'));
   d.querySelector('[data-counter-view=sale]').click();
   assert.match(d.getElementById('posCart').textContent,/Лепёшка/);

@@ -1078,7 +1078,9 @@ async function refreshCounterOrders({afterMutation=false}={}){
    const next={...open,totalVnd:latest.total_vnd,items:latest.cafe_order_items,paymentStatus:latest.payment_status,status:latest.status,paymentMethod:latest.payment_method,
     rubKopecks:changed?null:open.rubKopecks,guestCashQuote:changed?null:open.guestCashQuote,guestCashLoaded:changed?false:open.guestCashLoaded,foreignPayment:changed?null:open.foreignPayment,legacyTransfer:changed?false:open.legacyTransfer};
    showPayment(next);
-   if((changed||changedTotal)&&next.paymentStatus==='pending'){
+   // Line reconciliation also re-renders the payment panel. Reload server-verified details
+   // even when the amount/method is unchanged; otherwise the QR and confirmation disappear.
+   if((changed||changedTotal||changedLines)&&next.paymentStatus==='pending'){
     const payment=await paymentDetails(next);
     if(current()&&payOrder===next&&!busy)showPayment(next,payment);
    }

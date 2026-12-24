@@ -398,32 +398,52 @@ if(show){
 if(Date.now()-lastPoll>2500)void poll();
 }
 const grabPhotoRefreshAt=new WeakMap();
+// Keep failed receipt polling bounded without treating a missing receipt as a cancellation.
+// A temporarily unavailable status must never change the customer's payment state.
+const failedReceiptPolls=new Map();
+const receiptPollKey=receipt=>receipt.id+':'+receipt.requestKey;
+function deferReceiptPoll(key,status){
+ const previous=failedReceiptPolls.get(key);
+ const failures=Math.min((previous?.failures||0)+1,8);
+ const base=status===404?60000:5000;
+ failedReceiptPolls.set(key,{failures,until:Date.now()+Math.min(300000,base*2**(failures-1))});
+}
+
 async function poll(){
  if(inFlight||!context)return;
  const ctx=context;
  const refreshable=ctx.receiptsToRefresh||ctx.activeReceipts;
  const now=Date.now();
- const active=refreshable().filter(receipt=>receipt.requestKey&&receipt.id&&
+ const receipts=refreshable().filter(receipt=>receipt.requestKey&&receipt.id);
+ const tracked=new Set(receipts.map(receiptPollKey));
+ for(const key of failedReceiptPolls.keys())if(!tracked.has(key))failedReceiptPolls.delete(key);
+ const active=receipts.filter(receipt=>(failedReceiptPolls.get(receiptPollKey(receipt))?.until||0)<=now&&
   (receipt.status!=='completed'||(grabPhotoRefreshAt.get(receipt)||0)<=now));
  if(!active.length)return;
  inFlight=true;
  lastPoll=Date.now();
  try{
   await Promise.all(active.map(async current=>{
+   const key=receiptPollKey(current);
+   let status;
    if(current.status==='completed')grabPhotoRefreshAt.set(current,now+(current.grabDelivery?.checkingPhotos===true?30000:300000));
    try{
     const r=await fetch(ctx.API+'cafe-guest-order',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'status',requestKey:current.requestKey,orderId:current.id}),cache:'no-store',signal:AbortSignal.timeout(15000)});
+    status=r.status;
     const d=await r.json();
-    if(!r.ok||!d.ok)throw Error();
+    if(!r.ok||!d.ok||!d.order?.id||d.order.id!==current.id)throw Error();
+    const recovering=failedReceiptPolls.delete(key);
     const update={...d.order,payment:d.payment};
     // A generic receipt status response must not erase a delivery milestone already confirmed by tracking.
     if(!update.deliveryStatus&&current.deliveryStatus)update.deliveryStatus=current.deliveryStatus;
     const currentReceipts=context?.receiptsToRefresh||context?.activeReceipts;
     if(!currentReceipts?.().includes(current))return;
+    if(recovering&&order===current&&$('syncState').textContent===ctx.t('Не удалось обновить статус. Не оплачивайте повторно; уточните у сотрудника.'))$('syncState').textContent='';
     const changed=Object.keys(update).some(key=>JSON.stringify(current[key])!==JSON.stringify(update[key]));
     if(changed){Object.assign(current,update);ctx.updated(current);}
     else if(order===current)$('syncState').textContent='';
    }catch{
+    deferReceiptPoll(key,status);
     if(order===current)$('syncState').textContent=ctx.t('Не удалось обновить статус. Не оплачивайте повторно; уточните у сотрудника.');
    }
   }));

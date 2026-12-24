@@ -31,7 +31,7 @@ const tick=()=>new Promise(r=>setTimeout(r,25));
    if(url.includes('paymentQuote=sber'))return new Response(JSON.stringify({ok:true,currency:'RUB',vndPerUnit:300}));
    if(url.endsWith('umma-guest-delivery'))return new Response(JSON.stringify({ok:true,state:deliveryState}));
    if(url.endsWith('cafe-green-quote')){const b=JSON.parse(o.body);greenCalls.push(b);return new Response(JSON.stringify({ok:true,quoteStatus:greenState,deliveryFeeVnd:greenState==='confirmed'?26450:null,expiresAt:new Date(Date.now()+600000).toISOString()}));}
-   if(!o?.body)return new Response(JSON.stringify({ok:true,products:[product],locations:[cafe]}));const b=JSON.parse(o.body);calls.push(b);if(b.action==='status')return new Response(JSON.stringify({ok:true,order:{status:'pending',paymentStatus:'pending'},payment}));if(lost){lost=false;throw Error('response lost');}return new Response(JSON.stringify({ok:true,order:{id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',orderNumber:321,totalVnd:116450,subtotalVnd:90000,deliveryFeeVnd:26450,status:'pending',paymentMethod:b.paymentMethod,paymentStatus:'pending'},trackingToken:'a'.repeat(64),payment:b.paymentMethod==='cash'?null:payment}));};
+   if(!o?.body)return new Response(JSON.stringify({ok:true,products:[product],locations:[cafe]}));const b=JSON.parse(o.body);calls.push(b);if(b.action==='status')return new Response(JSON.stringify({ok:true,order:{id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',status:'pending',paymentStatus:'pending',orderType:'delivery',dispatchMode:'inhouse'},payment}));if(lost){lost=false;throw Error('response lost');}return new Response(JSON.stringify({ok:true,order:{id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',orderNumber:321,totalVnd:116450,subtotalVnd:90000,deliveryFeeVnd:26450,status:'pending',paymentMethod:b.paymentMethod,paymentStatus:'pending',dispatchMode:'inhouse'},trackingToken:'a'.repeat(64),payment:b.paymentMethod==='cash'?null:payment}));};
  }});
  const w=dom.window,d=w.document;await tick();
  w.eval(read('js/cafe/public-menu-profile-name.js'));
@@ -192,7 +192,8 @@ const addressField=d.getElementById('deliveryAddress'),details=d.getElementById(
  assert.equal(deliveryPhone.deliveryPhone(),'+12025550123');
  w.ummaPublicDelivery.resetPhone();
  assert.equal(country.value,'VN');assert.equal(deliveryPhone.value,'901234567');
- assert.equal(d.getElementById('receiptCourierContact').hidden,false,'web receipt offers courier chat');
+ assert.equal(receipt.dispatchMode,'inhouse','mock receipt identifies UMMA courier delivery');
+ assert.equal(d.getElementById('receiptCourierContact').hidden,false,'UMMA courier receipt offers its own courier chat');
  await updateDelivery('courier_assigned');
  assert.equal(tracking.hidden,false);
  assert.equal(tracking.getAttribute('aria-disabled'),'true','an assignment does not unlock tracking');
