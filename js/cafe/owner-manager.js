@@ -12,7 +12,7 @@
   const displayQty=(qty,unit)=>formatNumber.format(Number(qty))+" "+(units[unit] || unit || "");
   const vnd=new Intl.NumberFormat("ru-RU",{style:"currency",currency:"VND"});
   const formatDate=new Intl.DateTimeFormat("ru-RU",{timeZone:"Asia/Ho_Chi_Minh",dateStyle:"short",timeStyle:"short"});
-  let cafe,data,info,editor,stats,pendingPanel,pending,recording,busy=false,question="",transcript="",supplierData=null,activeTab="ingredients",query="",journalType="other",selectedDay="",nav,lastBatch;
+  let cafe,data,info,editor,stats,pendingPanel,pending,recording,recognition,busy=false,question="",transcript="",supplierData=null,activeTab="ingredients",query="",journalType="other",selectedDay="",nav,lastBatch;
   const purchaseFilters={supplier:"all",query:"",day:"",days:30};
   let historyDays=30, loadedDay="", loadedDays=0;
   const warehousePeriods={"7":"7 дней","14":"14 дней","30":"30 дней","90":"90 дней"};
@@ -964,11 +964,11 @@
   function open(draft){
     if(!data) return status("Дождитесь загрузки складских остатков",true);
     if(pending) return status("Сначала проверьте предыдущую операцию",true);
-    if(data.role==="kitchen" && ["purchase","count"].includes(draft.kind)) return status("Проведение доступно владельцу и менеджеру",true);
+    if((data.role==="kitchen" && ["purchase","count"].includes(draft.kind)) || (data.role!=="owner" && ["recipe","mode","item","reorder"].includes(draft.kind))) return status("Проведение доступно владельцу и менеджеру",true);
     const form=el("form",null,{className:"owner-card"});
     const kind=draft.kind;
     const key=crypto.randomUUID();
-    form.append(el("h2",operations[kind]));
+    form.append(el("h2",operations[kind]),el("p","Черновик · ничего не проведено. Проверьте каждую позицию, единицу, количество и место хранения."));
     if(draft.question) form.append(el("p",draft.question,{className:"owner-review"}));
     if(draft.source==="invoice") form.append(el("p","Сверьте каждую строку и сумму с оригиналом.",{className:"owner-review"}));
     const fields={};
@@ -1151,11 +1151,13 @@
       update();
     }
     form.append(preview);
+    const confirmed=el("input",null,{type:"checkbox",required:true});
     form.append(field(kind==="recipe" ? "Утверждаю состав" : "Проверил позиции и подтверждаю проведение",
-      el("input",null,{type:"checkbox",required:true})),el("button",kind==="recipe"?"Утвердить техкарту":"Провести",{type:"submit",className:"owner-primary"}),
+      confirmed),el("button",kind==="recipe"?"Утвердить техкарту":"Провести",{type:"submit",className:"owner-primary"}),
       btn("Отмена",()=>{if(!busy) editor.replaceChildren();}));
     form.onsubmit=e=>{
       e.preventDefault();
+      if(!confirmed.checked || !form.reportValidity()) return status("Проверьте и подтвердите черновик",true);
       const payload={kind,source:draft.source};
       if(draft.hash) payload.hash=draft.hash;
       if(kind==="production") payload.standardId=draft.standardId??(data.standards || []).find(r=>r.output_id===rows[0].item.value)?.id ?? null;
@@ -1202,7 +1204,7 @@
       clearTimeout(timer);
       stream.getTracks().forEach(t=>t.stop());
       recording=null;
-      button.textContent="Записать голос";
+      button.textContent="Запись через сервер";
       run(async()=>{
         const result=await request("voice",{language},new Blob(chunks,{type:recorder.mimeType.split(";")[0]}));
         command.value=transcript=result.text;
@@ -1221,7 +1223,7 @@
     const embedded=!!root.closest("#webIngredients");
     const initialSection=new URLSearchParams(window.location.search).get("section");
     if(["purchases","recipes"].includes(initialSection)) activeTab=initialSection;
-    title.append(el("h1","Склад кафе",{id:"ingredientTitle"}));
+    title.append(el("h1",embedded?"Склад кафе · UMMA AI":"UMMA AI",{id:"ingredientTitle"}));
     if(!embedded) title.append(el("a","В рабочий кабинет",{href:"staff.html?work=stock"}));
     root.append(title);
     if(!venues.length){root.append(el("p","Нет доступа к складу кафе"));return;}
@@ -1251,14 +1253,40 @@
       nav.append(button);
     }
     const panel=el("details",null,{className:"owner-card owner-assistant"});
-    panel.append(el("summary","Голос, текст и фото накладной"));
+    panel.append(el("summary","UMMA AI · сказать или написать"),el("p","Скажите, что поступило или приготовлено. Проверьте распознанную запись и подтвердите черновик. Ручной учёт остаётся доступен."));
+    panel.open=!embedded;
+    panel.dataset.ummaAiAssistant="";
     const voice=el("div",null,{className:"owner-actions"});
-    const command=el("textarea",null,{required:true,maxLength:4000,placeholder:"Привезли 20 кг риса по 25 000 донгов за килограмм"});
+    const command=el("textarea",null,{required:true,maxLength:4000,placeholder:"Приготовили двадцать мантов / Поступило 5 кг риса по 25 000 VND за кг"});
     const lang=select({ru:"Русский",vi:"Tiếng Việt",en:"English"},"ru");
+    const speech=window.SpeechRecognition || window.webkitSpeechRecognition;
+    const media=!!navigator.mediaDevices?.getUserMedia && !!window.MediaRecorder;
     const mic=btn("Записать голос",()=>{
-      if(!busy) record(mic,lang.value,command).catch(error=>status(error.name==="NotAllowedError" ? "Разрешите доступ к микрофону" : error.message,true));
+      if(busy || recording) return;
+      if(recognition){recognition.stop();return;}
+      if(!speech) return;
+      const instance=new speech();
+      recognition=instance;
+      instance.lang={ru:"ru-RU",vi:"vi-VN",en:"en-US"}[lang.value];
+      instance.continuous=false;
+      instance.interimResults=false;
+      instance.onresult=event=>{
+        const result=Array.from(event.results).map(r=>r[0].transcript).join(" ").slice(0,4000);
+        command.value=transcript=result;
+        status("Проверьте распознанный текст и нажмите «Разобрать»");
+      };
+      instance.onerror=()=>status("Распознавание браузером недоступно. Напишите команду или используйте ручную форму.",true);
+      instance.onend=()=>{recognition=null;mic.textContent="Записать голос";};
+      try{instance.start();mic.textContent="Остановить запись";status("Запись речи");}
+      catch{recognition=null;mic.textContent="Записать голос";status("Не удалось открыть микрофон",true);}
     },true);
-    voice.append(mic,field("Язык записи",lang));
+    mic.disabled=!speech;
+    const serverMic=btn("Запись через сервер",()=>{
+      if(!busy && !recognition) record(serverMic,lang.value,command).catch(error=>status(error.name==="NotAllowedError" ? "Разрешите доступ к микрофону" : error.message,true));
+    });
+    serverMic.hidden=!media;
+    voice.append(mic,field("Язык записи",lang),serverMic,
+      el("small",speech?"Распознавание речи браузером может использовать службу браузера; UMMA не добавляет подписку. Серверная запись использует существующий лимит распознавания.":"Распознавание браузером недоступно. Введите текст; серверная запись при наличии микрофона использует существующий лимит."));
     const invoices=el("div",null,{className:"owner-actions",hidden:true});invoices.dataset.ownerInvoices="";
     for (const camera of [true,false]){
       const input=el("input",null,{type:"file",hidden:true,accept:camera ? "image/jpeg,image/png,image/webp" : "image/jpeg,image/png,image/webp,application/pdf"});
@@ -1274,22 +1302,41 @@
       invoices.append(btn(camera ? "Фото накладной" : "Загрузить фото или PDF",()=>{if(!busy && !recording) input.click();}),input);
     }
     const form=el("form");
-    form.append(field("Команда или вопрос",command),el("button","Разобрать",{type:"submit",className:"owner-primary"}));
-    form.onsubmit=e=>{
-      e.preventDefault();
-      if(recording) return;
+    const advanced=btn("Расширенный AI-разбор",()=>interpretCommand(true));
+    const reset=btn("Новая команда",()=>{if(busy||recording||recognition||pending)return;
+      if(editor.firstChild && !window.confirm("Закрыть незавершённую форму?"))return;
+      editor.replaceChildren();question="";transcript="";command.value="";status("");});
+    form.append(field("Команда или вопрос",command),el("button","Разобрать",{type:"submit",className:"owner-primary"}),advanced,reset,
+      el("small","Обычный разбор типовых фраз выполняется без запроса к AI API. Расширенный разбор использует действующий серверный лимит, если он доступен."));
+    function interpretCommand(useServer=false){
+      if(recording || recognition || busy || !data) return;
+      if(pending) return status("Сначала проверьте предыдущую операцию",true);
+      const text=command.value.trim();
+      if(!text) return status("Скажите или введите команду",true);
+      if(editor.firstChild && !window.confirm("Закрыть незавершённую форму?")) return;
+      editor.replaceChildren();
+      const source=text===transcript?"voice":"text";
+      if(!useServer){
+        const local=window.ummaAiDraft?.parse(text,data.stock,data.role);
+        if(!local) return status("Уточните вид операции, количество и позицию. Откройте ручную форму или выберите расширенный разбор.",true);
+        if(local.draft){local.draft.source=source;open(local.draft);}
+        status(local.question || local.draft?.question || "Черновик готов. Проверьте и подтвердите.");
+        return;
+      }
       run(async()=>{
-        const text=command.value.trim();
-        const interpreted=await request("interpret",{text:question ? question+"\nУточнение: "+text : text,source:text===transcript ? "voice" : "text"});
+        const context=question ? question+"\nУточнение: "+text : text;
+        if(context.length>4000) return status("Слишком длинная команда. Начните новую.",true);
+        const interpreted=await request("interpret",{text:context,source});
         status(interpreted.answer || interpreted.question || interpreted.draft?.question || "");
         if(interpreted.draft) open(interpreted.draft);
-        if(interpreted.question || interpreted.draft?.question){question=text;command.value="";}else question="";
+        if(interpreted.question || interpreted.draft?.question){question=context;command.value="";}else question="";
       },"Разбор команды…");
-    };
+    }
+    form.onsubmit=e=>{e.preventDefault();interpretCommand();};
     info=el("p",null,{className:"owner-message"});info.setAttribute("role","status");
     pendingPanel=el("div");editor=el("div");stats=el("div",null,{className:"owner-grid"});
     panel.append(voice,invoices,form);
-    root.append(info,pendingPanel,nav,editor,stats,panel);
+    root.append(info,pendingPanel,panel,editor,nav,stats);
     function venue(){
       cafe=location.value;data=null;supplierData=null;question="";query="";
       if(activeTab==="suppliers") activeTab="ingredients";
@@ -1299,10 +1346,15 @@
       showPending();
       run(async()=>{await refresh();status("");});
     }
-    location.onchange=()=>{if(busy || recording) location.value=cafe;else venue();};
+    location.onchange=()=>{if(busy || recording || recognition) location.value=cafe;else venue();};
     venue();
   }
   document.addEventListener("umma:owner-manager-open",init);
+  document.addEventListener("umma:owner-manager-assistant-open",()=>{
+    if(!root?.ummaLocations?.length)return;
+    init();const panel=root.querySelector("[data-umma-ai-assistant]");if(!panel)return;
+    panel.open=true;panel.scrollIntoView?.({block:"start"});panel.querySelector("textarea")?.focus();
+  });
   document.addEventListener("umma:staff-tab",event=>{
     if(event.detail!=="stock" || !root?.ummaLocations) return;
     if(!root.dataset.initialized) init();

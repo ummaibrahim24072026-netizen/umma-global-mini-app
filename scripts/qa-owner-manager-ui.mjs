@@ -6,6 +6,7 @@ const source=readFileSync("staff.html","utf8").replace(/<script\b[^>]*>[\s\S]*?<
 const dom=new JSDOM(source,{runScripts:"outside-only",url:"https://qa.invalid/staff.html?work=owner-manager"});
 const {window:w}=dom;
 const root=w.document.getElementById("webOwnerManager");
+w.eval(readFileSync("js/cafe/umma-ai-draft.js","utf8"));
 const requests=[];
 const data={role:"owner",mode:"A",days:7,stock:[{id:"rice",name_ru:"Рис",name_vi:"Gạo",base_unit:"kg",item_type:"raw_material",quantity:22,kitchen:0,unit_cost:25000},
     {id:"samsa",name_ru:"Самса",base_unit:"pcs",item_type:"finished_good",quantity:90,kitchen:0,unit_cost:2800}],
@@ -101,8 +102,45 @@ try{
   assert.match(root.textContent,/Mince/);
   assert.match(root.textContent,/Of these, unvalued 1/);
   w.document.documentElement.lang="ru";
-  root.querySelector("textarea").value="20 кг риса";
+  assert.match(root.querySelector("[data-umma-ai-assistant] summary").textContent,/UMMA AI/);
+  assert.equal(button("Записать голос").disabled,true,"Unsupported browser leaves manual text available");
+  const parser=w.ummaAiDraft.parse;
+  const testCatalog=[
+    {id:"onion",name_ru:"Лук",name_vi:"Hành tây",base_unit:"kg",item_type:"raw_material"},
+    {id:"manty",name_ru:"Манты",base_unit:"pcs",item_type:"finished_good"}
+  ];
+  const onion=parser("поступило пять килограммов лука",testCatalog,"owner").draft.lines[0];
+  assert.equal(onion.itemId,"onion");assert.equal(onion.quantity,5);assert.equal(onion.unit,"kg");assert.equal(onion.unitCost,undefined);
+  const priced=parser("поступило пять кг лука по двадцать пять тысяч донгов за кг",testCatalog,"owner").draft.lines[0];
+  assert.equal(priced.unitCost,25000);
+  const manty=parser("приготовили двадцать мантов",testCatalog,"kitchen").draft;
+  assert.equal(manty.lines[0].quantity,20);assert.equal(manty.lines[0].unit,"pcs");assert.equal(manty.usageBasis,"unknown");
+  assert.match(parser("приготовили двадцать мантов",[{...testCatalog[1],base_unit:"portion"}],"kitchen").question,/Уточните единицу/);
+  assert.match(parser("поступило пять килограммов лука",testCatalog,"kitchen").question,/только владелец/);
+  assert.match(parser("приготовили двадцать мантов",[...testCatalog,{...testCatalog[1],id:"second"}],"kitchen").question,/Несколько позиций/);
+  assert.equal(parser("received 5 kg hành tây",testCatalog,"manager").draft.lines[0].quantity,5);
+
+  const beforeApi=requests.length;
+  root.querySelector("textarea").value="приготовили двадцать штук самсы";
   button("Разобрать").click();
+  assert.equal(requests.length,beforeApi);
+  assert.equal(button("Провести").closest("form").querySelector('.owner-line input').value,"20");
+  assert.match(button("Провести").closest("form").textContent,/сырьё не будет списано/);
+  button("Провести").click();
+  assert.equal(requests.filter(r=>r.action==="post").length,0);
+  button("Отмена").click();
+  root.querySelector("textarea").value="поступило пять килограммов риса";
+  button("Разобрать").click();
+  assert.equal(requests.length,beforeApi);
+  assert.match(button("Провести").closest("form").textContent,/Цена не указана/);
+  button("Отмена").click();
+  root.querySelector("textarea").value="приготовили двадцать порций супа";
+  button("Разобрать").click();
+  assert.match(root.querySelector('[role="status"]').textContent,/Не найдена точная позиция/);
+  assert.equal(button("Провести"),undefined);
+  assert.equal(requests.length,beforeApi);
+  root.querySelector("textarea").value="20 кг риса";
+  button("Расширенный AI-разбор").click();
   await tick();
   assert.match(root.querySelector(".owner-review").textContent,/onerror/);
   assert.equal(root.querySelector('img[src="x"]'),null);
@@ -119,6 +157,16 @@ try{
   assert.equal(posts.length,2);
   assert.deepEqual(posts[0],posts[1]);
   assert.match(root.querySelector('[role="status"]').textContent,/500[\s\u00a0]000/);
+  root.querySelector("textarea").value="привезли двадцать кг риса по 25000 VND за кг";
+  button("Разобрать").click();
+  button("Провести").closest("form").querySelector('input[type="checkbox"]').checked=true;
+  button("Провести").click();
+  await tick();
+  const localPost=requests.filter(r=>r.action==="post").at(-1);
+  assert.equal(localPost.confirmed,true);
+  assert.equal(localPost.payload.source,"text");
+  assert.deepEqual(localPost.payload.lines,[{itemId:"rice",quantity:"20",unit:"kg",unitCost:"25000",label:"Рис"}]);
+
   button("Инвентаризация").click();
   const picker=button("Провести").closest("form").querySelector("select");
   picker.value="full";
@@ -188,6 +236,10 @@ try{
   button("Обновить").click();
   await tick();
   assert.equal(button("Закупки").hidden,true);
+  root.querySelector("textarea").value="поступило пять килограммов риса";
+  button("Разобрать").click();
+  assert.match(root.querySelector('[role="status"]').textContent,/только владелец или менеджер/);
+  assert.equal(button("Провести"),undefined);
   assert.equal(root.querySelector(".owner-purchases"),null);
   data.role="manager";
   button("Обновить").click();
