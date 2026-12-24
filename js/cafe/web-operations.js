@@ -1958,8 +1958,50 @@ $('webInviteForm').onsubmit=async e=>{e.preventDefault();const button=e.target.q
 setInterval(()=>{if(me&&currentTab==='admin'&&!document.hidden&&!$('webStaffList').querySelector('[data-role-dirty]')&&!$('webStaffList').contains(document.activeElement))void staffList().catch(e=>$('webStaffStatus').textContent=e.message);},10000);
 const overview = $('webOverview');
 const overviewLocation = $('webOverviewLocation');
+let ownerPage='home';
+const ownerView=()=>me?.user?.role==='super_admin';
+function setOwnerPage(page){
+ if(!ownerView())return;
+ ownerPage=page;
+ overview.dataset.ownerPage=page;
+ if(page!=='home')$('webOverviewStatus').textContent='';
+ $('ownerHome').hidden=page!=='home';
+ $('ownerMore').hidden=page!=='more';
+ $('webOverviewTitle').textContent=({home:'Рабочий кабинет',finance:'Финансы и касса',more:'Все разделы',analytics:'Статистика приложения',storefront:'Настройки витрины'})[page]||'Рабочий кабинет';
+ $('ownerFinanceNav').setAttribute('aria-current',String(page==='finance'));
+ $('ownerMoreNav').setAttribute('aria-current',String(['more','analytics','storefront'].includes(page)));
+ const ops=overview.querySelector('.work-overview-operations');
+ ops.open=page==='storefront';
+ if(page==='storefront')$('webStorefront').open=true;
+ else $('webStorefront').open=false;
+}
+function ownerLinks(){
+ for(const link of overview.querySelectorAll('[data-owner-stock-link]')){
+  const url=new URL('staff.html',location.href);url.searchParams.set('work','stock');
+  url.searchParams.set('section',link.dataset.ownerStockLink);
+  if(overviewLocation.value)url.searchParams.set('location',overviewLocation.value);
+  link.href=url.href;
+ }
+}
+function ownerAction(action,filter){
+ if(!ownerView())return;
+ if(['finance','more','analytics','storefront'].includes(action))tab('overview',undefined,undefined,null,action);
+ else tab(action,overviewLocation.value,filter);
+ if(action==='pos'&&currentTab==='pos')void window.ummaCounterFullscreen?.enter();
+ window.scrollTo({top:0,behavior:'instant'});
+}
+$('ownerFinanceNav').onclick=()=>ownerAction('finance');
+$('ownerFinanceViews').querySelectorAll('button').forEach(button=>button.onclick=()=>{
+ if(!ownerView())return;
+ $('webSales').dataset.ownerFinanceView=button.dataset.ownerFinanceView;
+ for(const item of $('ownerFinanceViews').querySelectorAll('button'))item.setAttribute('aria-pressed',String(item===button));
+});
+$('ownerMoreNav').onclick=()=>ownerAction('more');
+$('ownerHomeAi').onclick=()=>{if(!ownerView())return;$('webUmmaAiOpen').click();};
+overview.querySelectorAll('[data-owner-action]').forEach(button=>button.onclick=()=>ownerAction(button.dataset.ownerAction, button.dataset.ownerOrderFilter));
+
 const salesOverview = window.ummaCafeSales?.({
- api, money, locationId: () => overviewLocation.value, visible: () => currentTab === 'overview',
+ api, money, locationId: () => overviewLocation.value, visible: () => currentTab === 'overview' && (!ownerView() || ownerPage==='finance'),
 });
 let overviewRequest, overviewHasMetrics = false;
 function setOverviewCounter(field, label, hasItems) {
@@ -1968,14 +2010,16 @@ function setOverviewCounter(field, label, hasItems) {
 }
 function clearOverview() {
  overviewHasMetrics = false;
- for (const field of overview.querySelectorAll('[data-overview]')) {
+ for (const field of overview.querySelectorAll('[data-overview],[data-owner-metric]')) {
   setOverviewCounter(field, '—', false);
  }
  $('webOverviewStock').hidden = true;
+ $('ownerSoldOutHint').textContent='Наличие, стоп-продажа, цены';
 }
 async function loadOverview() {
  if (currentTab !== 'overview' || !overviewLocation.value || document.hidden) return;
- void salesOverview?.refresh();
+ if(!ownerView() || ownerPage==='finance')void salesOverview?.refresh();
+ if(ownerView() && ownerPage!=='home')return;
  const id = overviewLocation.value;
  if (overviewRequest?.id === id) return;
  const request = {id};
@@ -1986,8 +2030,8 @@ async function loadOverview() {
  try {
   const {metrics, soldOut} = await api('managerOverview', {locationId:id});
   if (overviewRequest !== request) return;
-  for (const field of overview.querySelectorAll('[data-overview]')) {
-   const value = metrics[field.dataset.overview];
+  for (const field of overview.querySelectorAll('[data-overview],[data-owner-metric]')) {
+   const value = metrics[field.dataset.overview || field.dataset.ownerMetric];
    const label = value == null ? '—' : field.dataset.overview === 'revenue' ? money(value) : String(value);
    setOverviewCounter(field, label, Number(value) > 0);
   }
@@ -1997,6 +2041,7 @@ async function loadOverview() {
    return item;
   }));
   $('webOverviewStock').hidden = soldOut.length === 0;
+  $('ownerSoldOutHint').textContent=soldOut.length?'Закончились: '+soldOut.length+' · наличие и меню':'Наличие, стоп-продажа, цены';
   overviewHasMetrics = true;
   status.textContent = '';
  } catch (error) {
@@ -2289,14 +2334,18 @@ if(storefrontPanel){
  retry.onclick=loadStorefront;
 }
 overviewLocation.onchange = () => {
+ ownerLinks();
  clearOverview();
  updateOverviewLinks();
  void loadOverview();
 };
 $('webOverviewRefresh').onclick = loadOverview;
 document.addEventListener('umma:staff-inbox-counts',event=>{
- for(const field of overview.querySelectorAll('[data-inbox-metric]')){
-  const value = event.detail[field.dataset.inboxMetric];
+ const unread=Number(event.detail?.unread)||0;
+ const badge=$('ownerMoreUnread');badge.textContent=unread>99?'99+':String(unread);badge.hidden=!unread;
+ $('ownerMoreNav').setAttribute('aria-label',unread?'Ещё · непрочитанных сообщений: '+unread:'Ещё');
+ for(const field of overview.querySelectorAll('[data-inbox-metric],[data-owner-inbox]')){
+  const value = event.detail[field.dataset.inboxMetric || field.dataset.ownerInbox];
   setOverviewCounter(field, String(value), Number(value) > 0);
  }
 });
@@ -2312,7 +2361,7 @@ setInterval(loadOverview, 15000);
 
 const workModes=$('webWorkModes');
 let hasCombinedRole=false;
-function tab(name, cafeId, orderFilter, orderChatId=null){
+function tab(name, cafeId, orderFilter, orderChatId=null, requestedOwnerPage='home'){
  const cash=name==='pos'||name==='cashOrders';
  const counter=name==='pos';
  const choosingMode=name==='workModes';
@@ -2331,6 +2380,11 @@ function tab(name, cafeId, orderFilter, orderChatId=null){
  $('webMainNav').hidden=counter||choosingMode;
  workModes.hidden=!choosingMode;
  overview.hidden=name!=='overview';
+ if(ownerView() && name==='overview')setOwnerPage(requestedOwnerPage);
+ else if(ownerView()){
+  $('ownerFinanceNav').setAttribute('aria-current','false');
+  $('ownerMoreNav').setAttribute('aria-current',String(['messages','admin','portions','kitchen','courier'].includes(name)));
+ }
  document.body.dataset.workspace=name;
  $('posCartJump').hidden=name!=='pos'||!cart.size;
  document.querySelector('.web-account-menu')?.removeAttribute('open');
@@ -2342,7 +2396,7 @@ function tab(name, cafeId, orderFilter, orderChatId=null){
  $('cafeKitchenPage').hidden=!['cashOrders','orders','kitchen','courier'].includes(name);
  if(counter){setCounterView('sale');void refreshCounterOrders();if(products.length)void refreshStock();}
  else window.ummaKitchenLive?.updateCounterIssues?.([]);
- document.querySelectorAll('[data-web-tab]').forEach(b=>b.setAttribute('aria-current',String(b===nav)));
+ document.querySelectorAll('[data-web-tab]').forEach(b=>b.setAttribute('aria-current',String(b===nav && (!ownerView() || name!=='overview' || ownerPage==='home'))));
  document.querySelectorAll('[data-cash-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.cashView===name)));
  if(!$('cafeKitchenPage').hidden){
   const boardArgs=[name==='courier',name==='cashOrders'?'payment':orderFilter||'active'];
@@ -2497,6 +2551,7 @@ overviewLocation.closest('label').hidden=hasSingleCafe;
 $('webOverviewCafeName').hidden=!hasSingleCafe;
 $('webOverviewCafeName').textContent=hasSingleCafe?managerLocations[0].name:'';
 updateOverviewLinks();
+ownerLinks();
 const hasKitchen=owner||roles.some(a=>['kitchen','manager'].includes(a.staff_role));
 const hasOrderDesk=owner||sell||roles.some(a=>['manager','cashier','waiter'].includes(a.staff_role));
 const stockLocations=me.locations.filter(l=>owner||roles.some(a=>a.location_id===l.id&&['kitchen','manager'].includes(a.staff_role)));
@@ -2514,7 +2569,7 @@ for(const id of ['webUmmaAiOpen','counterUmmaAiOpen','workModeUmmaAiOpen']){
 }
 const warehouseRoot=$('webOwnerManager');
 warehouseRoot.ummaLocations=stockLocations;
-if(requested==='owner-manager'){
+if(requested==='owner-manager'&&!owner){
  window.ummaCounterFullscreen?.leave();
  document.body.dataset.workspace='owner-manager';
  $('webWorkspace').hidden=true;
@@ -2523,6 +2578,7 @@ if(requested==='owner-manager'){
  document.dispatchEvent(new Event('umma:owner-manager-open'));
  return;
 }
+if(requested==='owner-manager'&&owner)warehouseRoot.dataset.aiOnStart='true';
 if(requested==='stock'&&!stockLocations.length){
  $('webStockDenied').hidden=false;
  return;
@@ -2537,6 +2593,17 @@ $('counterExit').textContent=hasCombinedRole?'Кухня':'К кабинету';
 $('webInvitePanel').hidden=!owner;
 $('webStaffDescription').textContent=owner?'Управляйте ролями и доступом сотрудников к рабочему кабинету.':'Сотрудники, назначенные в ваши кафе.';
 document.body.classList.toggle('work-owner',owner);
+$('ownerFinanceNav').hidden=!owner;
+$('ownerMoreNav').hidden=!owner;
+$('ownerFinanceViews').hidden=!owner;
+if(owner){
+ $('webSales').dataset.ownerFinanceView='cash';
+ $('webSalesTitle').textContent='Период отчёта';
+ document.querySelector('[data-web-tab="overview"] span').textContent='Главная';
+ overview.querySelector('.owner-cash-details').open=false;
+ overview.querySelector('.owner-payment-history').open=false;
+}
+
 document.body.classList.toggle('work-management',!!managerLocations.length);
 document.body.classList.toggle('work-counter-alerts',owner||roles.some(a=>['kitchen','manager'].includes(a.staff_role)&&a.can_accept_payments));
 document.body.classList.toggle('work-waiter',roles.some(a=>a.staff_role==='waiter')&&!owner&&!managerLocations.length);
@@ -2544,7 +2611,7 @@ document.body.classList.toggle('work-cash-access', sell||!!managerLocations.leng
 document.dispatchEvent(new CustomEvent('umma:staff-ready',{detail:me}));
 warehouseRoot.hidden=false;
 document.dispatchEvent(new CustomEvent('umma:ingredient-stock-configure',{detail:{locations:stockLocations,kitchenOnly:!managerLocations.length}}));
-tab(requested==='stock'?'stock':canMessage&&requested==='messages'?'messages':requested==='portions'&&stockLocations.length?'portions':['counter','pos'].includes(requested)&&sell?'pos':managerLocations.length?'overview':hasCombinedRole?'workModes':sell?'pos':hasKitchen?'kitchen':kitchen?'orders':'courier');
+tab((requested==='stock'||owner&&requested==='owner-manager')?'stock':owner&&requested==='finance'?'overview':canMessage&&requested==='messages'?'messages':requested==='portions'&&stockLocations.length?'portions':['counter','pos'].includes(requested)&&sell?'pos':managerLocations.length?'overview':hasCombinedRole?'workModes':sell?'pos':hasKitchen?'kitchen':kitchen?'orders':'courier',undefined,undefined,null,owner&&requested==='finance'?'finance':'home');
 if(sell){
  try{
   const r=await fetch(base+'cafe-menu',{signal:AbortSignal.timeout(15000)}),d=await r.json();

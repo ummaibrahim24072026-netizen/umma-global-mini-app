@@ -118,7 +118,7 @@
     loading = false;
   });
   document.addEventListener('umma:staff-tab', event => {
-    active = event.detail === 'overview';
+    active = event.detail === 'overview' && (!document.body.classList.contains('work-owner') || byId('webOverview').dataset.ownerPage === 'analytics');
     if (active && !loading) void refresh();
   });
   period.addEventListener('change', () => {
