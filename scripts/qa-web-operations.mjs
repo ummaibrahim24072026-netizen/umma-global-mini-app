@@ -1,6 +1,7 @@
 import {JSDOM} from 'jsdom';import {existsSync,readFileSync} from 'node:fs';import assert from 'node:assert/strict';
 const html=readFileSync('staff.html','utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'');
 const tick=()=>new Promise(r=>setTimeout(r,20));
+const until=async(predicate)=>{for(let i=0;i<100&&!predicate();i++)await tick();assert.ok(predicate(),'payment UI did not reach the expected state');};
 for(const [method,service] of [['cash','dine_in'],['qr','pickup'],['qr','delivery'],['sber','dine_in'],['kaspi','delivery'],['usdt','pickup']]){
  const dom=new JSDOM(html,{runScripts:'outside-only',url:'https://qa.invalid/staff.html',pretendToBeVisual:true}),w=dom.window,d=w.document,requests=[];w.AbortSignal=AbortSignal;w.scrollTo=()=>{};w.ummaKitchen={open(){}};w.qrcode=()=>({addData(){},make(){},createSvgTag(){return '<svg></svg>';}});
  w.eval(readFileSync('js/cafe/web-session.js','utf8'));w.ummaStaffAuth.save('a'.repeat(64));
@@ -15,6 +16,7 @@ for(const [method,service] of [['cash','dine_in'],['qr','pickup'],['qr','deliver
  w.ummaDeliveryLocation={chooseForLocation(location,confirm){assert.deepEqual(location.delivery_zone,zones);confirm(point);}};
  w.ummaMapLinks={coords:point=>point.lat.toFixed(6)+','+point.lng.toFixed(6)};
  const currency=method==='usdt'?'USDT':['tenge','kaspi'].includes(method)?'KZT':'RUB';
+ const foreignPayment={currency,amount:currency==='USDT'?0.95431:82.15,bankName:'QA Bank',account:'QA-112233',network:currency==='USDT'?'Test network':null};
  w.confirm=()=>assert.fail('Payment confirmation must stay on the page');
  w.fetch=async(url,opts)=>{const b=opts?.body?JSON.parse(opts.body):{};requests.push({url,b});assert.equal(w.Telegram,undefined);
  let out={ok:true};if(url.endsWith('cafe-menu'))out={ok:true,products:[
@@ -51,11 +53,12 @@ for(const [method,service] of [['cash','dine_in'],['qr','pickup'],['qr','deliver
   }
   if(foreign){
    assert.match(url,/cafe-counter-payment$/);assert.equal(b.method,method);assert.equal(b.action,'create');
-   out={ok:true,order,payment:{currency,amount:currency==='USDT'?0.95431:82.15,bankName:'QA Bank',account:'QA-112233',network:currency==='USDT'?'Test network':null}};
+   out={ok:true,order,payment:foreignPayment};
   }else{
    assert.equal(b.customerPhone,service==='delivery'?'0901234567':'');assert.equal(b.paymentMethod,method);out={ok:true,order};
   }
  }
+ else if(b.action==='details'){assert.equal(foreign,true);out={ok:true,counter:true,paymentStatus:paid?'paid':'pending',paymentMethod:'bank_transfer',status:paid?'confirmed':'pending',payment:foreignPayment};}
  else if(b.action==='confirm'){assert.equal(foreign,true);assert.equal(b.reference,'QA-7777');assert.equal(b.verified,true);paid=true;}
  else if(b.action==='switch'){
   assert.equal(b.orderId,order.id);assert.equal(b.expectedMethod,currentMethod);currentMethod=b.method;
@@ -189,7 +192,9 @@ for(const [method,service] of [['cash','dine_in'],['qr','pickup'],['qr','deliver
   assert.equal(field.value,'50000');
  }
  const form=d.getElementById('posForm');form.dispatchEvent(new w.Event('submit',{cancelable:true}));form.dispatchEvent(new w.Event('submit',{cancelable:true}));await tick();await tick();assert.equal(created,1,'double tap cannot create two sales');
- assert.equal(paid,method==='cash');assert.equal(d.getElementById('posConfirmQr').hidden,method==='cash');
+ assert.equal(paid,method==='cash');if(method!=='cash')await until(()=>!d.getElementById('posConfirmQr').hidden&&d.getElementById('counterBankDetails').textContent.includes(method==='qr'?'UMMA 444':'QA-112233'));assert.equal(d.getElementById('posConfirmQr').hidden,method==='cash');
+ // Reconciliation changes the line shape after creation; payment details must stay usable.
+ if(method==='qr'){await until(()=>requests.filter(r=>r.b.action==='list').some(r=>r.b.includePaymentProof));d.dispatchEvent(new w.Event('umma:cafe-events'));await tick();await until(()=>!d.getElementById('posConfirmQr').hidden&&!!d.getElementById('posQr').querySelector('svg'));}
  if(method==='qr'){
   await new Promise(resolve=>setTimeout(resolve,135));
   const presentation=requests.filter(r=>r.b.action==='screenSelect').at(-1).b;
@@ -331,7 +336,9 @@ for(const [method,service] of [['cash','dine_in'],['qr','pickup'],['qr','deliver
   return Response.json({ok:true,orders});
  };
  for(const script of ['web-session','order-requests','kitchen-live','web-operations']){
+  if(script==='kitchen-live')Object.defineProperty(d,'currentScript',{configurable:true,value:{src:'https://qa.invalid/js/cafe/kitchen-live.js'}});
   w.eval(readFileSync('js/cafe/'+script+'.js','utf8'));
+  if(script==='kitchen-live')delete d.currentScript;
   if(script==='web-session')w.ummaStaffAuth.save('a'.repeat(64));
  }
  await tick();
@@ -530,7 +537,7 @@ for(const [method,service] of [['cash','dine_in'],['qr','pickup'],['qr','deliver
    assert.equal(text(w,'counterOrderBadge'),'1');
    assert.equal(text(w,'counterPaymentFilter'),'К оплате · 1');
    const card=w.document.querySelector('[data-counter-order="shared-order"]');
-   assert.ok(card.querySelector('.counter-order-mark.is-new'));
+   assert.equal(card.querySelector('.counter-order-mark.is-new'),null,'unpaid prepayment remains in the payment queue, not the preparation queue');
    card.querySelector('summary').click();
    assert.equal(card.querySelector('details').open,true);
    assert.equal(text(w,'counterOrderBadge'),'1','viewing an order keeps it new');
@@ -560,6 +567,7 @@ for(const [method,service] of [['cash','dine_in'],['qr','pickup'],['qr','deliver
    assert.equal(text(w,'counterOrderBadge'),'1','paid customer order still needs preparation');
    click(w,'#counterPaymentBack');
    assert.equal(w.document.getElementById('counterOrderFilter').value,'active');
+   assert.ok(w.document.querySelector('[data-counter-order="shared-order"] .counter-order-mark.is-new'),'payment unlocks the new preparation marker');
    assert.equal(w.document.activeElement.closest('[data-counter-order]')?.dataset.counterOrder,'shared-order');
   }
   assert.equal(issueButton(first).textContent,'Собрать и выдать');

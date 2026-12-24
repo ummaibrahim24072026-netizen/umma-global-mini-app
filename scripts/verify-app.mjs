@@ -183,8 +183,9 @@ const fakeStorage=new Map();
 const listeners={};
 const fakePage={hidden:false,classList:{toggle:()=>false,contains:()=>false}};
 const kitchenContext={
+  URL,
   localStorage:{getItem:k=>fakeStorage.get(k)||null,setItem:(k,v)=>fakeStorage.set(k,v)},
-  document:{body:{dataset:{}},getElementById:id=>id==="cafeKitchenPage"?fakePage:null,addEventListener:(name,fn)=>listeners[name]=fn},
+  document:{currentScript:{src:"https://qa.invalid/umma/js/cafe/kitchen-live.js"},body:{dataset:{}},getElementById:id=>id==="cafeKitchenPage"?fakePage:null,addEventListener:(name,fn)=>listeners[name]=fn},
   window:{addEventListener:()=>{},setInterval:()=>1,ummaKitchen:{rerender(){}},AudioContext:null},
   console
 };

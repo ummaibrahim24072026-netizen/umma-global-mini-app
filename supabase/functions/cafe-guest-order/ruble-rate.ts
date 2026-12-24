@@ -60,6 +60,14 @@ async function googleRate(pair:Pair):Promise<Quote|null> {
    cache.set(pair,{quote,until:Math.min(now+300000,Date.parse(quote.quotedAt)+maxAge)});
    return quote;
   }
+  // A provider refresh failure is not a new quote. For USD/EUR only, a previously
+  // verified quote may be reused within the existing 24-hour limit. Keep its
+  // original timestamp and retry the provider soon; never invent or extend a rate.
+  const now=Date.now();
+  if(cash&&cached&&now-Date.parse(cached.quote.quotedAt)<maxAge){
+   cache.set(pair,{quote:cached.quote,until:Math.min(now+30000,Date.parse(cached.quote.quotedAt)+maxAge)});
+   return cached.quote;
+  }
   return null;
  })().finally(()=>fetching.delete(pair));
  fetching.set(pair,request);
