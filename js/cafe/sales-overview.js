@@ -485,6 +485,13 @@
 
       } finally {if (homeFlight===request)homeFlight=undefined;}
     }
-    return {refresh,refreshHome,clearHome};
+    function setRange(range){
+      if(!range?.from||!range?.to)return;
+      selection={from:range.from,to:range.to};
+      period.value=range.from===range.to&&range.from===localDay()?'today':range.from===range.to&&range.from===localDay(-1)?'yesterday':'custom';
+      dates.hidden=period.value!=='custom';
+      start.value=range.from;end.value=range.to;
+    }
+    return {refresh,refreshHome,clearHome,setRange};
   };
 })();
