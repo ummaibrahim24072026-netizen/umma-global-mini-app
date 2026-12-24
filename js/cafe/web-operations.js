@@ -2502,6 +2502,16 @@ const hasOrderDesk=owner||sell||roles.some(a=>['manager','cashier','waiter'].inc
 const stockLocations=me.locations.filter(l=>owner||roles.some(a=>a.location_id===l.id&&['kitchen','manager'].includes(a.staff_role)));
 hasCombinedRole=!owner&&roles.some(a=>isCombinedRole(a)&&stockLocations.some(l=>l.id===a.location_id));
 $('webOwnerManagerLink').hidden=requested==='owner-manager'||!stockLocations.length;
+for(const id of ['webUmmaAiOpen','counterUmmaAiOpen','workModeUmmaAiOpen']){
+ const button=$(id);
+ if(!button)continue;
+ button.hidden=!stockLocations.length;
+ button.onclick=()=>{
+  if(busy)return;
+  tab('stock');
+  document.dispatchEvent(new Event('umma:owner-manager-assistant-open'));
+ };
+}
 const warehouseRoot=$('webOwnerManager');
 warehouseRoot.ummaLocations=stockLocations;
 if(requested==='owner-manager'){

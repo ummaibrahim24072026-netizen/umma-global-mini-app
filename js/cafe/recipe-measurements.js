@@ -300,7 +300,7 @@ function mount(root,{locationId,catalog=[],menuLinks=[],standards=[],onApprove=n
  const wrap=el("section",null,{className:"owner-card recipe-measurement"});
  const chooser=el("div",null,{className:"recipe-chooser recipe-simple"});
  const form=el("form",null,{className:"owner-grid"}),status=el("p",null,{className:"owner-message"}),history=el("div",null,{className:"owner-grid"});status.setAttribute("role","status");
- const historyPanel=el("details",null,{className:"recipe-history"});historyPanel.append(el("summary","Сохранённые техкарты"),history); historyPanel.open=true;
+ const historyPanel=el("details",null,{className:"recipe-history"});historyPanel.append(el("summary","Сохранённые замеры"),history); historyPanel.open=true;
  const hasProgress=()=>Boolean(draft.outputQuantity!==""&&draft.outputQuantity!=null||draft.notes||draft.inputs.some(i=>i.quantity!=="")||draft.prepLosses.trimmings.length||draft.prepLosses.spoilageKg||draft.prepLosses.wasteKg);
  const set=(next,show=true)=>{draft=next;active=show;lossDetailsOpen=false;if(!draft.prepLosses)draft.prepLosses=freshLosses();pickerIndex=null;autoBind();persist();draw();};
  const toChooser=()=>{if(busy)return;if(hasProgress()&&(!draft.templateKey||draft.templateKey==="other")&&!confirm("Начать другую карту? Незавершённый индивидуальный замер будет заменён."))return;persist();status.textContent=draft.templateKey&&draft.templateKey!=="other"?"Черновик сохранён на этом устройстве.":"";set(fresh("other"),false);drawMenu();};
@@ -454,7 +454,8 @@ function mount(root,{locationId,catalog=[],menuLinks=[],standards=[],onApprove=n
  // Keep each kitchen activity on its own screen rather than one long dashboard.
  const nav=el("div",null,{className:"recipe-simple-nav"});
  const homeTitle=el("h2","Технологические карты",{className:"recipe-simple-title"});
- const actions={create:"Новая карта",saved:"Мои карты",plan:"Готовить",pending:"Завершить"};
+ const actions={create:"Новый замер",saved:"Замеры",plan:"Готовить",pending:"Внести выход"};
+ const homeHint=el("p","",{className:"recipe-simple-hint",role:"status"});
  const navButtons={};
  let home="create",createMode="";
  const createPanel=el("section",null,{className:"recipe-simple-create"});
@@ -471,15 +472,22 @@ function mount(root,{locationId,catalog=[],menuLinks=[],standards=[],onApprove=n
  const backType=btn("← Назад к выбору",()=>{createMode="";renderHome();});
  createPanel.append(chooseType,quick,backType,menuPanel,categoryGrid,mantiFlow,custom);
  for(const [id,label] of Object.entries(actions)){const b=btn(label,()=>showHome(id));navButtons[id]=b;nav.append(b);}
- chooser.replaceChildren(homeTitle,nav,createPanel,planPanel,pendingPanel,historyPanel);
+ chooser.replaceChildren(homeTitle,nav,homeHint,createPanel,planPanel,pendingPanel,historyPanel);
  wrap.append(chooser,form,status);root.append(wrap);
  function showHome(id){home=id;if(id==="create")createMode="";renderHome();}
  function renderHome(){
    for(const [id,b] of Object.entries(navButtons)){b.className=id===home?"owner-primary":"";b.setAttribute("aria-pressed",String(id===home));}
    const pending=savedMeasurements.filter(r=>r.output_quantity==null&&["cooking","portion"].includes(r.kind)).length;
-   navButtons.saved.textContent="Мои карты"+(savedMeasurements.length?" ("+savedMeasurements.length+")":"");
-   navButtons.pending.textContent="Завершить"+(pending?" ("+pending+")":"");
+   navButtons.saved.textContent="Замеры"+(savedMeasurements.length?" ("+savedMeasurements.length+")":"");
+   navButtons.pending.textContent="Внести выход"+(pending?" ("+pending+")":"");
    createPanel.hidden=home!=="create";planPanel.hidden=home!=="plan";historyPanel.hidden=home!=="saved";pendingPanel.hidden=home!=="pending";
+   homeHint.textContent={
+     create:"Выберите блюдо или заготовку и внесите фактический состав. Замер не меняет склад.",
+     saved:"Это сохранённые замеры. Выход и складские ингредиенты нужно проверить перед утверждением техкарты.",
+     plan:"Расчёт по замеру предварительный. Для списания сырья и выпуска продукции нужна утверждённая техкарта.",
+     pending:"Состав уже сохранён. Внесите фактический выход после приготовления; не угадывайте количество."
+   }[home];
+
    chooseType.hidden=!!createMode;quick.hidden=!!createMode;backType.hidden=!createMode;
    menuPanel.hidden=createMode!=="dish";categoryGrid.hidden=createMode!=="prep";mantiFlow.hidden=createMode!=="manti";custom.hidden=createMode!=="prep";
    if(home==="pending"&&!pending)pendingPanel.replaceChildren(el("p","Незавершённых карт нет."));
