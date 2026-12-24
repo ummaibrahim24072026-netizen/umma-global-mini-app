@@ -921,6 +921,11 @@
       button.hidden=["purchases","suppliers"].includes(button.dataset.warehouseTab) && (!data || data.role==="kitchen");
       button.setAttribute("aria-pressed",String(button.dataset.warehouseTab===activeTab));
     }
+    if(document.body.classList.contains('work-owner')&&root.closest('#webIngredients')){
+      const heading=root.querySelector('#ingredientTitle');
+      if(heading)heading.textContent={ingredients:'Сырьё',purchases:'Закупки',recipes:'Технологические карты',batches:'Производство',finished:'Готовая продукция',suppliers:'Поставщики',journal:'История склада'}[activeTab]||'Отделы';
+      root.dataset.ownerDepartment=activeTab;
+    }
     stats.replaceChildren();
     if(!data) return;
     const embeddedKitchen=data.role==="kitchen" && !!root.closest("#webIngredients");
@@ -930,6 +935,13 @@
       }));
     }
     if(activeTab==="ingredients" && embeddedKitchen) return;
+    if(root.dataset.ownerDepartment && ['purchases','suppliers','ingredients','finished','journal'].includes(activeTab)){
+      const quick=el('div',null,{className:'owner-dept-local'});
+      const target=activeTab==='purchases'?'suppliers':activeTab==='suppliers'?'purchases':activeTab==='journal'?'ingredients':'journal';
+      const label={suppliers:'Поставщики',purchases:'К закупкам',ingredients:'К сырью',journal:'История движений'}[target];
+      quick.append(btn(label+' →',()=>nav.querySelector('[data-warehouse-tab="'+target+'"]')?.click()));
+      stats.append(quick);
+    }
     if(activeTab==="ingredients" || activeTab==="finished"){
       stats.append(stockPanel());
       if(activeTab==="ingredients" && data.role==="owner"){
@@ -1257,8 +1269,13 @@
     const initialSection=new URLSearchParams(window.location.search).get("section");
     const ownerLayout=document.body.classList.contains("work-owner");
     if(Object.hasOwn(tabs,initialSection) && (ownerLayout || ["purchases","recipes"].includes(initialSection))) activeTab=initialSection;
-    title.append(el("h1",embedded?(ownerLayout?"Склад и производство":"Склад кафе · UMMA AI"):"UMMA AI",{id:"ingredientTitle"}));
+    title.append(el("h1",embedded?(ownerLayout?({ingredients:"Сырьё",purchases:"Закупки",recipes:"Технологические карты",batches:"Производство",finished:"Готовая продукция",suppliers:"Поставщики",journal:"История склада"}[activeTab]||"Отделы"):"Склад кафе · UMMA AI"):"UMMA AI",{id:"ingredientTitle"}));
     if(!embedded) title.append(el("a","В рабочий кабинет",{href:"staff.html?work=stock"}));
+    if(embedded&&ownerLayout) {
+      const back=el('button','‹ Все отделы',{type:'button',className:'owner-dept-back'});
+      back.onclick=()=>{if(busy||recording||recognition)return;if(editor?.firstChild&&!window.confirm('Закрыть незавершённую форму?'))return;document.querySelector('[data-web-tab=stock]')?.click();};
+      title.prepend(back);
+    }
     root.append(title);
     if(!venues.length){root.append(el("p","Нет доступа к складу кафе"));return;}
     const location=select(Object.fromEntries(venues.map(v=>[v.id,v.name])));

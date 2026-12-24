@@ -35,7 +35,7 @@ Deno.serve(async req => {
     let body;
     try { body = JSON.parse(raw); } catch { return fail('Проверьте данные запроса.', 400); }
     const { action, locationId, from, to, initData } = body ?? {};
-    if (typeof locationId !== 'string' || !uuid.test(locationId) ||
+    if ((action !== 'companyReport' && (typeof locationId !== 'string' || !uuid.test(locationId))) ||
         !validDay(from) || !validDay(to) || from > to || Date.parse(to) - Date.parse(from) > 30 * 86400000) {
       return fail('Выберите кафе и период до 31 дня.', 400);
     }
@@ -43,6 +43,13 @@ Deno.serve(async req => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
     const actor = await verifyWebStaffSession(db, String(initData ?? ''));
+    if (action === 'companyReport') {
+      const { data, error } = await db.rpc('umma_company_finance_summary', {p_actor:actor,p_from:from,p_to:to});
+      if (error?.message === 'COMPANY_FINANCE_ACCESS') return fail('Финансы компании доступны только владельцу.',403);
+      if (error?.message === 'COMPANY_FINANCE_PERIOD') return fail('Выберите период до 31 дня.',400);
+      if (error) throw error;
+      return reply({ok:true,...data});
+    }
     const cashArgs = { p_actor: actor, p_location: locationId, p_day: from };
     if (action === 'saveDailyCash') {
       const { openingVnd, closingVnd, carryVnd, revision } = body;

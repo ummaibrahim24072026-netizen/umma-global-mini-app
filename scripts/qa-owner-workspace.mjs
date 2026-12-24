@@ -21,10 +21,21 @@ async function workspace(path='staff.html',role='super_admin'){
   const b=JSON.parse(options?.body||'{}');requests.push({url,...b});
   let result={ok:true};
   if(url.endsWith('cafe-menu'))result={ok:true,products:[],inventory:[],locations:places};
+  else if(url.includes('cafe-guest-order?catalog='))result={ok:true,products:[]};
   else if(url.endsWith('cafe-manager-sales')){
+   if(b.action==='companyReport')return Response.json({ok:true,units:[
+     {key:'cafe:cafe',unit_id:'cafe',location_id:'cafe',name:'HALAL UMMA',kind:'cafe',active:true,sales_enabled:true,orders:50,order_value:7500000,paid:48,gross:7385000,qr:2325000,cash:4550000,transfer:300000,courier:120000,other:90000,refunded:20000},
+     {key:'cafe:cafe2',unit_id:'cafe2',location_id:'cafe2',name:'Второе кафе',kind:'cafe',active:true,sales_enabled:true,orders:10,order_value:1000000,paid:10,gross:1000000,qr:600000,cash:400000,transfer:0,courier:0,other:0,refunded:0},
+     {key:'market:m1',unit_id:'m1',location_id:'cafe',name:'UMMA Market',kind:'market',active:true,sales_enabled:true,orders:5,order_value:500000,paid:5,gross:500000,qr:400000,cash:100000,transfer:0,courier:0,other:0,refunded:0}],
+     expenses:[{location_id:'cafe',name:'HALAL UMMA',purchases:500000,operating:100000,other:0},{location_id:'cafe2',name:'Второе кафе',purchases:200000,operating:0,other:0}],unallocatedReceipts:0,unallocatedRefunds:0,creditReceipts:0,unallocatedWholesale:0});
    assert.equal(b.action,'report','This navigation test must not write financial data');
-   result={ok:true,dailyCash:{openingVnd:554000,closingVnd:null,carryVnd:null,revision:0,canEdit:role==='super_admin'},orders:{total:2,paid:1,pending:1,cancelled:0},payments:[{id:'r1',order_id:'test',order_number:100,at:'2026-12-25T00:00:00Z',amount_vnd:120000,method:'cash'}],refunds:[]};
-  }else if(b.action==='me')result={ok:true,user:{id:20,name:'QA Владелец',role},locations:places,assignments:[{location_id:'cafe',staff_role:role==='super_admin'?'manager':'cashier',can_accept_payments:true}]};
+   result={ok:true,dailyCash:{openingVnd:554000,closingVnd:null,carryVnd:null,revision:0,canEdit:role==='super_admin'},orders:{total:50,paid:48,pending:1,cancelled:1},payments:[
+    ...Array.from({length:31},(_,i)=>({id:'cash'+i,order_id:'cash'+i,order_number:100+i,at:'2026-12-25T00:00:00Z',amount_vnd:i===30?50000:150000,method:'cash'})),
+    ...Array.from({length:14},(_,i)=>({id:'qr'+i,order_id:'qr'+i,order_number:131+i,at:'2026-12-25T00:00:00Z',amount_vnd:i===13?180000:165000,method:'qr'})),
+    {id:'transfer',order_id:'qr0',order_number:131,at:'2026-12-25T00:00:00Z',amount_vnd:300000,method:'transfer'},
+    {id:'courier',order_id:'courier',order_number:145,at:'2026-12-25T00:00:00Z',amount_vnd:120000,method:'courier'},
+    ...Array.from({length:2},(_,i)=>({id:'usdt'+i,order_id:'usdt'+i,order_number:146+i,at:'2026-12-25T00:00:00Z',amount_vnd:45000,method:'usdt'}))],refunds:[{id:'refund1',order_id:'test4',order_number:103,at:'2026-12-25T00:00:00Z',amount_vnd:20000}]};
+  }else if(b.action==='me')result={ok:true,user:{id:20,name:'Владелец',role},locations:places,assignments:[{location_id:'cafe',staff_role:role==='super_admin'?'manager':'cashier',can_accept_payments:true}]};
   else if(b.action==='managerOverview')result={ok:true,metrics:{new:1,payment:2,ready:3,preparing:4,delivery:0,completed:5,cancelled:0},soldOut:['Манты']};
   else if(b.action==='dashboard')result={ok:true,data:{...dashboard,days:b.days,role:role==='super_admin'?'owner':'manager'}};
   else if(b.action==='suppliers')result={ok:true,data:{suppliers:[],alerts:[],canEdit:true,configured:false}};
@@ -35,14 +46,14 @@ async function workspace(path='staff.html',role='super_admin'){
   else if(b.action==='post'||b.action==='saveDailyCash')throw Error('No writes in navigation QA');
   return Response.json(result);
  };
- for(const file of ['courier-desk','courier-workflow','kitchen','ready-stock','ingredients','umma-ai-draft','owner-manager','sales-overview','app-analytics','web-operations'])w.eval(read('js/cafe/'+file+'.js'));
+ for(const file of ['courier-desk','courier-workflow','kitchen','ready-stock','ingredients','umma-ai-draft','owner-manager','sales-overview','app-analytics','company-finance','web-operations'])w.eval(read('js/cafe/'+file+'.js'));
  await settle();await settle();
  return {dom,w,d,requests};
 }
 function capture(d,name){
  if(!fixture)return;
  mkdirSync(fixture,{recursive:true});
- const banner=d.createElement('p');banner.textContent='Тестовый интерфейс · данные для проверки, не реальные операции';banner.style.cssText='margin:0;padding:4px 10px;background:#fff5db;color:#775720;font:10px system-ui';
+ const banner=d.createElement('p');banner.textContent='ПРЕДПРОСМОТР · тестовые данные, не реальные операции';banner.style.cssText='margin:0;padding:4px 10px;background:#fff5db;color:#775720;font:10px system-ui';
  d.body.prepend(banner);writeFileSync(fixture+'/'+name+'.html',d.documentElement.outerHTML);banner.remove();
 }
 const owner=await workspace();
@@ -50,24 +61,44 @@ try{
  const {d,w,requests}=owner,$=id=>d.getElementById(id),click=selector=>d.querySelector(selector).click();
  assert.equal(d.body.dataset.workspace,'overview');
  assert.equal($('webOverview').dataset.ownerPage,'home');assert.equal($('ownerHome').hidden,false);
- assert.equal(requests.some(r=>r.action==='report'),false,'Home should not load full financial detail');
+ assert.equal(requests.filter(r=>r.action==='report').length,1,'Home loads today once');
+ const amount=key=>d.querySelector('[data-owner-money='+key+']').textContent.replace(/[^0-9]/g,'');
+ assert.equal(amount('gross'),'7385000');assert.equal(amount('qr'),'2325000');assert.equal(amount('bank'),'2625000');assert.equal(amount('cash'),'4550000');assert.equal(amount('transfer'),'300000');assert.equal(amount('courier'),'120000');assert.equal(amount('other'),'90000');
+ assert.equal(amount('net'),'7365000');assert.equal(amount('orders'),'50');assert.equal(amount('paid'),'48','Separate payments for same order count once');
+ assert.equal($('ownerRefundRow').hidden,false);
+ assert.equal(requests.filter(r=>r.action==='report').length,1,'Single request on home');
+ 
  assert.equal(requests.some(r=>r.action==='staffAppAnalytics'),false,'Analytics only loads when opened');
  assert.equal(d.querySelector('[data-owner-metric=payment]').textContent,'2');
  assert.match($('ownerSoldOutHint').textContent,/1/);
  d.dispatchEvent(new w.CustomEvent('umma:staff-inbox-counts',{detail:{unread:3}}));
  assert.equal($('ownerMoreUnread').textContent,'3');capture(d,'owner-home');
  $('ownerFinanceNav').click();await settle();
+ assert.equal($('webOverview').dataset.ownerPage,'company');assert.equal($('companyReport').hidden,false);
+ assert.equal(d.querySelector('[data-company-money=gross]').textContent.replace(/[^0-9]/g,''),'8885000');
+ assert.equal(d.querySelector('[data-company-money=purchases]').textContent.replace(/[^0-9]/g,''),'700000');
+ capture(d,'owner-company');
+ $('companyScope').value='market:m1';$('companyScope').dispatchEvent(new w.Event('change'));
+ assert.equal(d.querySelector('[data-company-money=gross]').textContent.replace(/[^0-9]/g,''),'500000');
+ assert.equal(d.querySelector('[data-company-money=purchases]').textContent,'—');
+ $('companyScope').value='planned:kitchen';$('companyScope').dispatchEvent(new w.Event('change'));
+ assert.equal(d.querySelector('[data-company-money=gross]').textContent,'—');
+ $('companyScope').value='cafe:cafe';$('companyScope').dispatchEvent(new w.Event('change'));
+ capture(d,'owner-company-cafe');
+ [...$('companyUnits').querySelectorAll('button')].find(b=>b.textContent.includes('Касса и чеки')).click();await settle();
  assert.equal($('webOverview').dataset.ownerPage,'finance');
  assert.equal($('ownerHome').hidden,true);assert.equal($('webSalesReport').hidden,false);
- assert.equal($('webDailyCash').hidden,false);assert.match($('webDailyCashState').textContent,/ещё не подтверждено/);
+ assert.equal($('webSales').dataset.ownerFinanceView,'sales');capture(d,'owner-finance-sales');click('[data-owner-finance-view=cash]');assert.equal($('webDailyCash').hidden,false);assert.match($('webDailyCashState').textContent,/ещё не подтверждено/);
  assert.equal(d.querySelector('.owner-payment-history').open,false);capture(d,'owner-finance');
  click('[data-owner-finance-view=sales]');assert.equal($('webSales').dataset.ownerFinanceView,'sales');
- click('[data-method=cash]');assert.equal(d.querySelector('.owner-payment-history').open,true);
+ assert.match(d.querySelector('[data-method=cash]').textContent,/4[.\s]550[.\s]000/);assert.match(d.querySelector('[data-method=courier]').textContent,/120[.\s]000/);click('[data-method=cash]');assert.equal(d.querySelector('.owner-payment-history').open,true);
  click('[data-owner-finance-view=cash]');$('webDailyCashEdit').click();assert.equal($('webDailyCashForm').hidden,false);
  assert.equal($('webDailyCashForm').elements.openingVnd.value,'554000');$('webDailyCashCancel').click();
+ click('[data-web-tab=stock]');await settle();assert.equal($('webOverview').dataset.ownerPage,'departments');capture(d,'owner-departments');
  $('ownerMoreNav').click();await settle();assert.equal($('webOverview').dataset.ownerPage,'more');assert.equal($('ownerMore').hidden,false);capture(d,'owner-more');
  click('[data-owner-action=analytics]');await settle();assert.equal($('webOverview').dataset.ownerPage,'analytics');assert.ok(requests.some(r=>r.action==='staffAppAnalytics'));
  click('[data-web-tab=overview]');await settle();assert.equal($('webOverview').dataset.ownerPage,'home');
+ click('[data-owner-action=cash]');await settle();assert.equal($('webSales').dataset.ownerFinanceView,'cash');click('[data-web-tab=overview]');await settle();
  click('[data-owner-action=pos]');await settle();assert.equal(d.body.dataset.workspace,'pos');$('counterExit').click();await settle();assert.equal(d.body.dataset.workspace,'overview');
  click('[data-owner-action=orders][data-owner-order-filter=payment]');await settle();assert.equal(d.body.dataset.workspace,'orders');assert.equal(d.querySelector('[data-kitchen-filter=payment]').classList.contains('is-active'),true);
  click('[data-web-tab=overview]');click('[data-owner-action=messages]');assert.equal(d.body.dataset.workspace,'messages');
@@ -84,7 +115,7 @@ try{
  assert.match(root.textContent,/Оформить приход/);
  assert.ok([...root.querySelectorAll('.owner-purchases button')].some(b=>b.textContent==='Фото накладной'));
  root.querySelector('[data-warehouse-tab=ingredients]').click();await settle();
- assert.equal(root.querySelector('[data-warehouse-more]').open,false);capture(d,'owner-stock');
+ assert.equal(root.querySelector('[data-warehouse-more]').open,false);root.querySelector('[data-umma-ai-assistant]').open=false;capture(d,'owner-stock');
  root.querySelector('[data-warehouse-more]').open=true;
  root.querySelector('[data-warehouse-tab=suppliers]').click();await settle();
  assert.ok(requests.some(r=>r.action==='suppliers'));
@@ -99,4 +130,4 @@ finally{voiceDeep.dom.window.close();}
 const cashier=await workspace('staff.html','employee');
 try{assert.equal(cashier.d.body.classList.contains('work-owner'),false);assert.equal(cashier.d.getElementById('ownerFinanceNav').hidden,true);assert.equal(cashier.d.getElementById('ownerMoreNav').hidden,true);assert.equal(cashier.d.body.dataset.workspace,'pos');}
 finally{cashier.dom.window.close();}
-console.log('PASS owner workspace: five destinations, on-demand reports, cash details, order filtering, manual and voice-draft entry, warehouse shortcuts, rare functions, branch scope, cashier unaffected; no writes.');
+console.log('PASS owner workspace: five destinations, today’s payment summary, on-demand detailed reports, cash details, order filtering, manual and voice-draft entry, warehouse shortcuts, rare functions, branch scope, cashier unaffected; no writes.');

@@ -1,4 +1,4 @@
-<!doctype html><html lang="ru" class="web-work-root"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#00B8C8"><title>UMMA · Работа кафе</title><link rel="manifest" href="umma-staff.webmanifest"><link rel="stylesheet" href="css/brand.css?v=palette-2"><link rel="stylesheet" href="css/app.css?v=38"><link rel="stylesheet" href="css/cafe-comfort.css?v=palette-1"><link rel="stylesheet" href="css/cafe-payment.css?v=palette-1"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous"><link rel="stylesheet" href="css/web-operations.css?v=counter-ready-stock-1"><link rel="stylesheet" href="css/workspace-layout.css?v=counter-parity-1"><script defer src="js/core/screen-awake.js?v=1"></script><link rel="stylesheet" href="css/interface-polish.css?v=palette-1"><link rel="stylesheet" href="css/cafe-connect.css?v=photo-visible-4"><link rel="stylesheet" href="css/connect-video-circles.css?v=chat-photo-5"><script defer src="js/core/pwa-registration.js?v=1"></script><link rel="stylesheet" href="css/connect-calls.css?v=call-stability-1"><link rel="stylesheet" href="css/staff-operations.css?v=palette-1"><link rel="stylesheet" href="css/staff-messages-client-theme.css?v=palette-1"><link rel="stylesheet" href="css/staff-chat-fullscreen.css?v=palette-1"><link rel="stylesheet" href="css/delivery-chat.css?v=courier-web-alerts-1"><link rel="stylesheet" href="css/staff-quick-counter.css?v=point-workspace-2"><link rel="stylesheet" href="css/cafe-extras.css?v=dish-actions-1"><link rel="stylesheet" href="css/courier-workspace.css?v=2"><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/cafe-owner-manager.css?v=recipe-simple-1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"><link rel="stylesheet" href="css/counter-issues.css?v=aligned-rows-1"><link rel="stylesheet" href="css/cafe-sales-overview.css?v=cash-clarity-1"><link rel="stylesheet" href="css/owner-workspace.css?v=1"><style>
+<!doctype html><html lang="ru" class="web-work-root"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#00B8C8"><title>UMMA · Работа кафе</title><link rel="manifest" href="umma-staff.webmanifest"><link rel="stylesheet" href="css/brand.css?v=palette-2"><link rel="stylesheet" href="css/app.css?v=38"><link rel="stylesheet" href="css/cafe-comfort.css?v=palette-1"><link rel="stylesheet" href="css/cafe-payment.css?v=palette-1"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous"><link rel="stylesheet" href="css/web-operations.css?v=counter-ready-stock-1"><link rel="stylesheet" href="css/workspace-layout.css?v=counter-parity-1"><script defer src="js/core/screen-awake.js?v=1"></script><link rel="stylesheet" href="css/interface-polish.css?v=palette-1"><link rel="stylesheet" href="css/cafe-connect.css?v=photo-visible-4"><link rel="stylesheet" href="css/connect-video-circles.css?v=chat-photo-5"><script defer src="js/core/pwa-registration.js?v=1"></script><link rel="stylesheet" href="css/connect-calls.css?v=call-stability-1"><link rel="stylesheet" href="css/staff-operations.css?v=palette-1"><link rel="stylesheet" href="css/staff-messages-client-theme.css?v=palette-1"><link rel="stylesheet" href="css/staff-chat-fullscreen.css?v=palette-1"><link rel="stylesheet" href="css/delivery-chat.css?v=courier-web-alerts-1"><link rel="stylesheet" href="css/staff-quick-counter.css?v=point-workspace-2"><link rel="stylesheet" href="css/cafe-extras.css?v=dish-actions-1"><link rel="stylesheet" href="css/courier-workspace.css?v=2"><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/cafe-owner-manager.css?v=recipe-simple-1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"><link rel="stylesheet" href="css/counter-issues.css?v=aligned-rows-1"><link rel="stylesheet" href="css/cafe-sales-overview.css?v=cash-clarity-1"><link rel="stylesheet" href="css/owner-workspace.css?v=company-3"><style>
 /* Shared menu management: owner workspace and counter modal. */
 #readyStockPanel{color:#163b40}
 #readyStockPanel [hidden]{display:none!important}
@@ -135,30 +135,98 @@
     <a class="work-overview-shortcut owner-legacy-shortcut" href="staff.html?work=stock&amp;section=purchases">Закупки</a>
   </header>
   <p id="webOverviewStatus" class="work-board-connection" role="status"></p>
-  <section id="ownerHome" class="owner-home" hidden aria-label="Ежедневная работа">
-    <div class="owner-home-lead">
-      <p class="owner-kicker">ЕЖЕДНЕВНАЯ РАБОТА</p>
-      <h2>С чего начнём?</h2>
-      <button type="button" id="ownerHomeAi" class="owner-ai-card"><span class="owner-card-icon" aria-hidden="true">✦</span><span><strong>UMMA AI</strong><small>Сказать или написать, что поступило или приготовлено</small></span><span aria-hidden="true">›</span></button>
+  <section id="ownerHome" class="owner-home owner-executive" hidden aria-label="Ежедневная работа">
+    <div class="owner-day-head"><span class="owner-kicker">ПУЛЬС КАФЕ</span><span id="ownerDayLabel">Сегодня · Нячанг</span></div>
+    <div class="owner-financial-grid">
+      <section class="owner-revenue-card" aria-labelledby="ownerRevenueTitle">
+        <div class="owner-revenue-top"><span id="ownerRevenueTitle">Получено сегодня</span><span class="owner-vnd-tag">VND</span></div>
+        <strong class="owner-revenue-amount" data-owner-money="gross">—</strong>
+        <p>Подтверждённые оплаты заказов</p>
+        <div class="owner-day-stats">
+          <div><strong data-owner-money="orders">—</strong><span>Оформлено заказов</span></div>
+          <div><strong data-owner-money="paid">—</strong><span>Заказов с оплатой</span></div>
+        </div>
+        <div class="owner-net-row" id="ownerRefundRow" hidden><span>После возвратов</span><strong data-owner-money="net">—</strong></div>
+        <button type="button" data-owner-action="company" class="owner-report-link">Финансовый отчёт <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
+      </section>
+      <section class="owner-payments-card" aria-labelledby="ownerPaymentsTitle">
+        <div class="owner-section-heading"><h2 id="ownerPaymentsTitle">Как оплатили</h2><span>VND</span></div>
+        <div class="owner-bank-subtotal"><span>Банк · QR и переводы</span><strong data-owner-money="bank">—</strong></div>
+        <div class="owner-payment-bar" id="ownerPaymentBar" aria-hidden="true"><i data-owner-bar="qr"></i><i data-owner-bar="cash"></i><i data-owner-bar="transfer"></i><i data-owner-bar="courier"></i><i data-owner-bar="other"></i></div>
+        <div class="owner-pay-row" data-owner-pay-row="qr"><span class="owner-pay-icon owner-pay-qr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h4m-7 3h3m4-6v3m-4 4h4"/></svg></span><div><strong>QR · Vietcombank</strong><small>Подтверждённые QR-оплаты</small></div><b data-owner-money="qr">—</b></div>
+        <div class="owner-pay-row" data-owner-pay-row="cash"><span class="owner-pay-icon owner-pay-cash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 10v4m12-4v4"/></svg></span><div><strong>Наличные на стойке</strong><small>Включая валюту по курсу</small></div><b data-owner-money="cash">—</b></div>
+        <div class="owner-pay-row" data-owner-pay-row="transfer"><span class="owner-pay-icon owner-pay-transfer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 9 9-6 9 6v2H3zM4 21h16M6 11v7m6-7v7m6-7v7"/></svg></span><div><strong>Банковские переводы</strong><small>Без QR</small></div><b data-owner-money="transfer">—</b></div>
+        <div class="owner-pay-row" hidden data-owner-pay-row="courier"><span class="owner-pay-icon owner-pay-courier"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 10v4m12-4v4"/></svg></span><div><strong>Наличные курьеру</strong><small>Не в кассе стойки</small></div><b data-owner-money="courier">—</b></div>
+        <div class="owner-pay-row" hidden data-owner-pay-row="other"><span class="owner-pay-icon owner-pay-other"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2zM8 8h8m-8 4h8m-8 4h4"/></svg></span><div><strong>Другие способы</strong><small>USDT и прочие</small></div><b data-owner-money="other">—</b></div>
+        <p class="owner-pay-caption">Учтённые оплаты, не выписка банка.</p>
+        <p id="ownerFinanceStatus" class="owner-finance-status" role="status">Загрузка финансов…</p>
+      </section>
     </div>
-    <div class="owner-home-metrics" aria-label="Текущие задачи кафе">
-      <button type="button" data-owner-action="orders" data-owner-order-filter="new"><small>Новые заказы</small><strong data-owner-metric="new">—</strong></button>
-      <button type="button" data-owner-action="orders" data-owner-order-filter="payment"><small>Ждут оплаты</small><strong data-owner-metric="payment">—</strong></button>
-      <button type="button" data-owner-action="orders" data-owner-order-filter="ready"><small>К выдаче</small><strong data-owner-metric="ready">—</strong></button>
-      <button type="button" data-owner-action="messages"><small>Сообщения</small><strong data-owner-inbox="unread">—</strong></button>
-    </div>
-    <div class="owner-home-section">
-      <h2>Быстрые действия</h2>
-      <div class="owner-task-grid">
-        <button type="button" data-owner-action="finance"><strong>Касса и продажи</strong><small>Начало дня · конец дня · остаток</small></button>
-        <button type="button" data-owner-action="pos"><strong>Новая продажа</strong><small>Рабочая стойка</small></button>
-        <a data-owner-stock-link="purchases" href="staff.html?work=stock&amp;section=purchases"><strong>Приход товара</strong><small>Закупки и накладные</small></a>
-        <a data-owner-stock-link="recipes" href="staff.html?work=stock&amp;section=recipes"><strong>Техкарты</strong><small>Замеры, приготовление, выход</small></a>
-        <a data-owner-stock-link="batches" href="staff.html?work=stock&amp;section=batches"><strong>Производство</strong><small>Готовые партии и история</small></a>
-        <button type="button" data-owner-action="portions"><strong>Меню и порции</strong><small id="ownerSoldOutHint">Наличие, стоп-продажа, цены</small></button>
+    <section class="owner-operations-card" aria-label="Заказы в работе">
+      <div class="owner-section-heading"><h2>В работе</h2><button type="button" data-owner-action="orders">Все заказы <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button></div>
+      <div class="owner-home-metrics" aria-label="Текущие задачи кафе">
+        <button type="button" data-owner-action="orders" data-owner-order-filter="new"><small>Новые</small><strong data-owner-metric="new">—</strong></button>
+        <button type="button" data-owner-action="orders" data-owner-order-filter="payment"><small>Ждут оплаты</small><strong data-owner-metric="payment">—</strong></button>
+        <button type="button" data-owner-action="orders" data-owner-order-filter="ready"><small>К выдаче</small><strong data-owner-metric="ready">—</strong></button>
+        <button type="button" data-owner-action="messages"><small>Сообщения</small><strong data-owner-inbox="unread">—</strong></button>
       </div>
+    </section>
+    <section class="owner-home-section">
+      <div class="owner-section-heading"><h2>Управление кафе</h2></div>
+      <div class="owner-quick-grid">
+        <button type="button" data-owner-action="pos"><span class="owner-action-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v8m-4-4h8"/></svg></span><strong>Продажа</strong></button>
+        <button type="button" data-owner-action="cash"><span class="owner-action-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 10v4m12-4v4"/></svg></span><strong>Касса</strong></button>
+        <a data-owner-stock-link="purchases" href="staff.html?work=stock&amp;section=purchases"><span class="owner-action-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 7 9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4m-9 4v10M8 5l9 4"/></svg></span><strong>Приход</strong></a>
+        <a data-owner-stock-link="recipes" href="staff.html?work=stock&amp;section=recipes"><span class="owner-action-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 9h6m-6 4h6m-6 4h3"/></svg></span><strong>Техкарты</strong></a>
+        <a data-owner-stock-link="batches" href="staff.html?work=stock&amp;section=batches"><span class="owner-action-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12a5 5 0 0 1 2-9 5 5 0 0 1 5 2 5 5 0 0 1 5-2 5 5 0 0 1 2 9v7H5zM5 16h14"/></svg></span><strong>Производство</strong></a>
+        <button type="button" data-owner-action="portions"><span class="owner-action-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4zM8 9h8m-8 4h8"/></svg></span><strong>Меню и порции</strong></button>
+      </div>
+      <p id="ownerSoldOutHint" class="owner-stock-hint" hidden></p>
+    </section>
+    <button type="button" id="ownerHomeAi" class="owner-ai-card"><span class="owner-card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l2.3 7.7L22 12l-7.7 2.3L12 22l-2.3-7.7L2 12l7.7-2.3z"/></svg></span><span><strong>UMMA AI</strong><small>Голосовой помощник · закупки и производство</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
+  </section>
+  <section id="ownerDepartments" class="owner-home owner-department-page" hidden aria-label="Отделы управления">
+    <div class="owner-dept-intro"><span class="owner-kicker">UMMA GLOBAL · ОПЕРАЦИИ</span><h2>Отдельный раздел для каждой задачи</h2><p>Выберите отдел. Внутри только его инструменты и документы.</p></div>
+    <div class="owner-dept-list">
+      <a data-owner-stock-link="ingredients" href="staff.html?work=stock&amp;section=ingredients"><span class="owner-dept-icon">01</span><span><strong>Сырьё</strong><small>Остатки, списания, инвентаризация</small></span><b aria-hidden="true">›</b></a>
+      <a data-owner-stock-link="purchases" href="staff.html?work=stock&amp;section=purchases"><span class="owner-dept-icon">02</span><span><strong>Закупки</strong><small>Поступления, накладные, поставщики</small></span><b aria-hidden="true">›</b></a>
+      <a data-owner-stock-link="recipes" href="staff.html?work=stock&amp;section=recipes"><span class="owner-dept-icon">03</span><span><strong>Технологические карты</strong><small>Рецептуры, замеры, нормы и выход</small></span><b aria-hidden="true">›</b></a>
+      <a data-owner-stock-link="batches" href="staff.html?work=stock&amp;section=batches"><span class="owner-dept-icon">04</span><span><strong>Производство</strong><small>Приготовление, партии, выпуск</small></span><b aria-hidden="true">›</b></a>
+      <a data-owner-stock-link="finished" href="staff.html?work=stock&amp;section=finished"><span class="owner-dept-icon">05</span><span><strong>Готовая продукция</strong><small>Готовые партии и остатки</small></span><b aria-hidden="true">›</b></a>
     </div>
-    <button type="button" data-owner-action="more" class="owner-more-link">Все остальные разделы →</button>
+    <button type="button" data-owner-action="company" class="owner-dept-finance">Финансы всей компании <span aria-hidden="true">→</span></button>
+  </section>
+  <section id="ownerCompany" class="owner-company" hidden aria-label="Финансовое управление всей компанией">
+    <div class="owner-company-controls">
+      <label>Подразделение<select id="companyScope"><option value="all">Вся компания</option></select></label>
+      <label>Период<select id="companyPeriod"><option value="today">Сегодня</option><option value="yesterday">Вчера</option><option value="month">Этот месяц</option><option value="custom">Выбрать даты</option></select></label>
+    </div>
+    <form id="companyDates" class="work-sales-dates" hidden><label>С<input required name="start" type="date"></label><label>По<input required name="end" type="date"></label><button class="primary" type="submit">Показать</button></form>
+    <p id="companyStatus" class="owner-finance-status" role="status">Загрузка финансов…</p>
+    <div id="companyReport" hidden>
+      <section class="owner-revenue-card owner-company-hero" aria-label="Подтверждённые оплаты">
+        <div class="owner-revenue-top"><span id="companyScopeLabel">Вся компания</span><span class="owner-vnd-tag">VND</span></div>
+        <small>Подтверждённые внешние оплаты</small>
+        <strong class="owner-revenue-amount" data-company-money="gross">—</strong>
+        <div class="owner-day-stats"><div><strong data-company-money="orders">—</strong><span>Оформлено заказов</span></div><div><strong data-company-money="paid">—</strong><span>Заказов с оплатой</span></div></div>
+        <div class="owner-net-row"><span>После возвратов</span><strong data-company-money="net">—</strong></div>
+        <p id="companyCoverage">Только подключённые источники; не прибыль.</p>
+      </section>
+      <div class="owner-company-grid">
+        <section class="owner-payments-card"><div class="owner-section-heading"><h2>Способы оплат</h2><span>VND</span></div>
+          <div class="owner-bank-subtotal"><span>Банк · QR и переводы</span><strong data-company-money="bank">—</strong></div>
+          <dl class="owner-company-lines"><div><dt>QR</dt><dd data-company-money="qr">—</dd></div><div><dt>Наличные на стойке</dt><dd data-company-money="cash">—</dd></div><div><dt>Переводы без QR</dt><dd data-company-money="transfer">—</dd></div><div><dt>Наличные курьеру</dt><dd data-company-money="courier">—</dd></div><div><dt>Прочие / USDT</dt><dd data-company-money="other">—</dd></div></dl><p class="owner-pay-caption">Учтённые оплаты, не банковская выписка.</p>
+        </section>
+        <section class="owner-payments-card"><div class="owner-section-heading"><h2>Движение денег</h2></div>
+          <dl class="owner-company-lines"><div><dt>Сумма оформленных заказов*</dt><dd data-company-money="order_value">—</dd></div><div><dt>Возвраты</dt><dd data-company-money="refunded">—</dd></div><div><dt>Оплаченные закупки</dt><dd data-company-money="purchases">—</dd></div><div><dt>Операционные расходы</dt><dd data-company-money="operating">—</dd></div><div><dt>Прочие учтённые расходы</dt><dd data-company-money="expenseOther">—</dd></div></dl>
+          <p class="owner-pay-caption" id="companyExpenseNote">*Без отменённых. Расходы по имеющемуся журналу, не полная себестоимость и не прибыль.</p>
+        </section>
+      </div>
+      <section class="owner-payments-card"><div class="owner-section-heading"><h2>По подразделениям</h2></div><div id="companyUnits" class="owner-company-units"></div></section>
+      <section class="owner-payments-card" id="companyInternal"><div class="owner-section-heading"><h2>Внутренние продажи</h2></div><p class="owner-company-empty">Учёт поставок центральной кухни ещё не подключён.</p><small>Внутренние поставки и наценка будут отражаться отдельно; в общую внешнюю выручку не входят.</small></section>
+      <details class="owner-hidden-tools" id="companyExpenseDetails"><summary>Расходы по физическим точкам</summary><div id="companyExpenseRows"></div><p>Общие расходы кафе и магазина по одному адресу учитываются один раз. Распределение затрат между направлениями пока не настроено.</p></details>
+      <p id="companyUnallocated" class="owner-company-warning" hidden></p>
+    </div>
   </section>
   <section id="ownerMore" class="owner-home" hidden aria-label="Дополнительные разделы">
     <h2>Операции кафе</h2>
@@ -224,8 +292,8 @@
   </section>
   <section id="webSales" class="work-overview-card work-sales" aria-labelledby="webSalesTitle">
     <div id="ownerFinanceViews" class="owner-finance-views" role="group" aria-label="Финансовые разделы" hidden>
-      <button type="button" data-owner-finance-view="cash" aria-pressed="true">Дневная касса</button>
-      <button type="button" data-owner-finance-view="sales" aria-pressed="false">Продажи и оплаты</button>
+      <button type="button" data-owner-finance-view="sales" aria-pressed="true">Продажи и оплаты</button>
+      <button type="button" data-owner-finance-view="cash" aria-pressed="false">Дневная касса</button>
     </div>
     <div class="work-overview-card-heading">
       <h2 id="webSalesTitle">Продажи</h2>
@@ -246,7 +314,7 @@
     <div id="webSalesReport" hidden><p id="ownerCashMissing" class="work-sales-muted">Для кассы выберите один конкретный день. Для отчёта за несколько дней откройте «Продажи и оплаты».</p>
       <div class="work-sales-total">
         <div><span>Оплаты заказов · все способы</span><strong id="webSalesGross"></strong></div>
-        <p><span id="webSalesDay"></span><span id="webSalesPaidCount"></span></p>
+        <p><span id="webSalesDay"></span><span id="ownerPeriodOrderCount" hidden></span><span id="webSalesPaidCount"></span></p>
       </div>
       <div id="webSalesRefundTotals" class="work-sales-totals" hidden>
         <button type="button" id="webSalesRefunds" aria-haspopup="dialog"></button>
@@ -839,7 +907,7 @@
   <button type="button" id="cafeDeliveryMapConfirm" disabled>Доставить сюда</button>
 <div hidden><button id="cafeDeliveryMapOpen" type="button">Открыть карту</button><button id="cafeDeliveryPointClear" type="button">Сбросить</button><p id="cafeDeliveryPointSummary"></p></div>
 </dialog>
-<script src="js/cafe/data-epoch.js?v=1"></script><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script><script src="js/maps/umma-maps.js?v=moped-1"></script><script src="js/cafe/order-requests.js?v=counter-payments-1"></script><script src="js/cafe/courier-desk.js?v=courier-web-alerts-1"></script><script src="js/cafe/courier-workflow.js?v=handover-photo-1"></script><script src="js/cafe/delivery-tracking.js?v=gps-3s-2"></script><script src="js/cafe/product-photo.js?v=samsa-variants-1"></script><script src="js/delivery/green-evidence.js?v=1"></script><script src="js/delivery/green-sm-adapter.js?v=evidence-1"></script><script src="js/delivery/grab-tracking.js?v=grab-contact-2"></script><script src="js/cafe/kitchen.js?v=order-chat-1"></script><script src="js/cafe/kitchen-live.js?v=counter-payment-bass-1"></script><script src="js/maps/delivery-zone.js?v=1"></script><script src="js/maps/delivery-location.js?v=11"></script><script src="js/maps/nha-trang-router.js?v=1"></script><script src="js/maps/courier-route.js?v=navigation-2"></script><script src="js/cafe/ready-stock.js?v=counter-row-save-4"></script><script src="js/cafe/ingredients.js?v=warehouse-recovery-2"></script><script src="js/cafe/recipe-measurements.js?v=17-measurement-labels"></script><script src="js/cafe/umma-ai-draft.js?v=1" defer></script><script src="js/cafe/owner-manager.js?v=owner-clarity-1" defer></script><script src="js/cafe/combo-admin.js?v=repeatable-extras-2"></script><script src="js/cafe/combo-configurator.js?v=combo-included-1"></script>    <dialog id="counterOrderEdit" class="web-fulfillment-dialog counter-edit-dialog" aria-labelledby="counterOrderEditTitle">
+<script src="js/cafe/data-epoch.js?v=1"></script><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script><script src="js/maps/umma-maps.js?v=moped-1"></script><script src="js/cafe/order-requests.js?v=counter-payments-1"></script><script src="js/cafe/courier-desk.js?v=courier-web-alerts-1"></script><script src="js/cafe/courier-workflow.js?v=handover-photo-1"></script><script src="js/cafe/delivery-tracking.js?v=gps-3s-2"></script><script src="js/cafe/product-photo.js?v=samsa-variants-1"></script><script src="js/delivery/green-evidence.js?v=1"></script><script src="js/delivery/green-sm-adapter.js?v=evidence-1"></script><script src="js/delivery/grab-tracking.js?v=grab-contact-2"></script><script src="js/cafe/kitchen.js?v=order-chat-1"></script><script src="js/cafe/kitchen-live.js?v=counter-payment-bass-1"></script><script src="js/maps/delivery-zone.js?v=1"></script><script src="js/maps/delivery-location.js?v=11"></script><script src="js/maps/nha-trang-router.js?v=1"></script><script src="js/maps/courier-route.js?v=navigation-2"></script><script src="js/cafe/ready-stock.js?v=counter-row-save-4"></script><script src="js/cafe/ingredients.js?v=warehouse-recovery-2"></script><script src="js/cafe/recipe-measurements.js?v=17-measurement-labels"></script><script src="js/cafe/umma-ai-draft.js?v=1" defer></script><script src="js/cafe/owner-manager.js?v=company-3" defer></script><script src="js/cafe/combo-admin.js?v=repeatable-extras-2"></script><script src="js/cafe/combo-configurator.js?v=combo-included-1"></script>    <dialog id="counterOrderEdit" class="web-fulfillment-dialog counter-edit-dialog" aria-labelledby="counterOrderEditTitle">
       <h2 id="counterOrderEditTitle">Изменить заказ</h2>
       <form id="counterOrderEditForm">
         <fieldset id="counterOrderEditFields">
@@ -877,7 +945,7 @@
     </div>
   </form>
 </dialog>
-<script src="js/cafe/counter-issues.js?v=2"></script><script src="js/cafe/sales-overview.js?v=owner-clarity-1"></script><script src="js/cafe/assortment-copy.js?v=4"></script><script src="js/cafe/assortment-customer.js?v=20261214"></script><script src="js/cafe/assortment-work.js?v=backoffice-only-1"></script><script src="js/cafe/app-analytics.js?v=owner-clarity-1"></script><script src="js/cafe/web-operations.js?v=owner-clarity-1"></script><script src="js/cafe/connect-local-translation.js?v=6"></script><script src="js/cafe/connect-media.js?v=chat-photo-5"></script><script src="js/cafe/connect-composer.js?v=courier-chat-layout-1"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/connect-admin.js?v=photo-inline-3"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/connect-realtime.js?v=staff-inbox-1" data-fulfillment-realtime></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script><script src="js/delivery/green-quote-desk.js?v=grab-preview-2"></script></body></html>
+<script src="js/cafe/counter-issues.js?v=2"></script><script src="js/cafe/sales-overview.js?v=company-3"></script><script src="js/cafe/assortment-copy.js?v=4"></script><script src="js/cafe/assortment-customer.js?v=20261214"></script><script src="js/cafe/assortment-work.js?v=backoffice-only-1"></script><script src="js/cafe/app-analytics.js?v=owner-clarity-1"></script><script src="js/cafe/company-finance.js?v=1"></script><script src="js/cafe/web-operations.js?v=company-3"></script><script src="js/cafe/connect-local-translation.js?v=6"></script><script src="js/cafe/connect-media.js?v=chat-photo-5"></script><script src="js/cafe/connect-composer.js?v=courier-chat-layout-1"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/connect-admin.js?v=photo-inline-3"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/connect-realtime.js?v=staff-inbox-1" data-fulfillment-realtime></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script><script src="js/delivery/green-quote-desk.js?v=grab-preview-2"></script></body></html>
 
 
 

@@ -86,3 +86,277 @@
  .work-owner .work-daily-cash-values>div small{grid-column:1/-1}
  .work-owner .work-daily-cash-values dd{margin:0}
 }
+
+/* UMMA Executive: brand-first dashboard, scoped to the owner. */
+.web-work-app.work-owner {
+  --owner-ink:#123c40;
+  --owner-muted:#527176;
+  --owner-line:#dceae9;
+  --owner-canvas:#f3f8f8;
+  --owner-accent:#00B8C8;
+  --owner-gold:#e2bb5f;
+  background:var(--owner-canvas);
+  color:var(--owner-ink);
+}
+.web-work-app.work-owner #webMainHeader {
+  background:#fff;
+  color:var(--owner-ink);
+  border-bottom:1px solid var(--owner-line);
+  min-height:64px;
+  box-shadow:none;
+}
+.web-work-app.work-owner #webMainHeader :is(.web-brand,#webIdentity,#webRole){color:#123c40}
+.web-work-app.work-owner #webMainHeader .web-brand small{color:var(--owner-muted);font-size:10px;letter-spacing:.035em}
+.web-work-app.work-owner #webMainHeader .web-brand{font-size:18px;letter-spacing:.06em;gap:9px}
+.web-work-app.work-owner #webMainHeader .web-brand img{width:40px;height:40px}
+.web-work-app.work-owner #webMainHeader .web-account-menu>summary{background:#eef8f8;border:1px solid var(--owner-line);color:var(--owner-ink);border-radius:12px;text-shadow:none}
+.web-work-app.work-owner.work-management #webMainNav{
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:6px;background:#fff;border-color:var(--owner-line);padding:8px max(12px,calc((100vw - 1040px)/2));
+  box-shadow:0 5px 24px #154e5010;
+}
+.web-work-app.work-owner.work-management #webMainNav button{
+  position:relative;display:flex;align-items:center;justify-content:center;gap:7px;
+  flex-direction:column;background:transparent;color:#47686b;border:0;
+  border-radius:12px;min-height:56px;padding:8px 4px;
+  font-size:12px;line-height:1.2;font-weight:650;text-shadow:none;box-shadow:none;
+}
+.web-work-app.work-owner.work-management #webMainNav>[data-web-tab]:is([data-web-tab=pos],[data-web-tab=kitchen],[data-web-tab=portions],[data-web-tab=messages],[data-web-tab=admin],[data-web-tab=courier]){display:none}
+.web-work-app.work-owner.work-management #webMainNav button[aria-current=true]{background:#dff6f7;color:#00656c;font-weight:800}
+.web-work-app.work-owner.work-management #webMainNav button[aria-current=true] .work-nav-icon{stroke-width:2.2}
+.web-work-app.work-owner #webMainNav [data-web-tab=overview]{order:0}
+.web-work-app.work-owner #webMainNav [data-web-tab=orders]{order:1}
+.web-work-app.work-owner #ownerFinanceNav{order:2}
+.web-work-app.work-owner #webMainNav [data-web-tab=stock]{order:3}
+.web-work-app.work-owner #ownerMoreNav{order:4}
+.web-work-app.work-owner #webOverview{max-width:1080px;padding:22px 24px 30px}
+.web-work-app.work-owner #webOverview .work-overview-heading{
+  grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 14px;
+  margin:0 0 13px;
+}
+.web-work-app.work-owner #webOverview .work-overview-heading h1{
+  color:var(--owner-ink);font-size:clamp(22px,4vw,32px);letter-spacing:-.045em;font-weight:800;line-height:1.16;
+}
+.web-work-app.work-owner #webOverview .work-overview-heading label{grid-column:1/-1;display:flex;flex-direction:row;align-items:center;gap:9px;width:100%;font-size:12px;font-weight:650;color:var(--owner-muted)}
+.web-work-app.work-owner #webOverviewLocation{min-height:40px;padding:6px 31px 6px 10px;background:#fff;border:1px solid var(--owner-line);border-radius:9px;max-width:310px;font-size:13px!important;font-weight:750;color:var(--owner-ink)}
+.web-work-app.work-owner #webOverviewRefresh{min-height:39px;padding:8px 11px;border-color:var(--owner-line);border-radius:10px;background:white;color:var(--owner-ink);font-size:12px;box-shadow:none}
+.owner-executive{display:grid;gap:15px}
+.owner-day-head{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--owner-muted);font-size:12px}
+.owner-day-head .owner-kicker{font-size:10px;letter-spacing:.12em;color:#00656c;margin:0}
+.owner-financial-grid{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:14px;align-items:stretch}
+.owner-revenue-card{
+  position:relative;isolation:isolate;overflow:hidden;padding:22px;border-radius:21px;
+  background:linear-gradient(125deg,#02464e 2%,#027984 63%,#039aa4 100%);
+  color:white;border:1px solid #057e86;box-shadow:0 9px 22px #006a701a;
+}
+.owner-revenue-card::before,.owner-revenue-card::after{content:"";position:absolute;z-index:-1;pointer-events:none;border:1px solid #f6d6893a;width:230px;height:230px;right:-126px;top:-124px;border-radius:50%}
+.owner-revenue-card::after{width:280px;height:280px;right:-151px;top:-149px}
+.owner-revenue-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;font-size:14px;font-weight:600;color:#e6fffd}
+.owner-vnd-tag{color:#ffdfa1;border:1px solid #f5d88b85;border-radius:7px;font-size:10px;padding:4px 7px;font-weight:800;letter-spacing:.07em}
+.owner-revenue-amount{display:block;line-height:1.05;letter-spacing:-.045em;font-variant-numeric:tabular-nums;font-size:clamp(30px,4vw,48px);overflow-wrap:anywhere;color:#fff;font-weight:800}
+.owner-revenue-card>p{color:#d1f3f4;font-size:12px;margin:6px 0 15px;line-height:1.25}
+.owner-day-stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;border-top:1px solid #aff9f333;padding-top:13px}
+.owner-day-stats>div+div{border-left:1px solid #aff9f333;padding-left:13px}
+.owner-day-stats strong{display:block;font-size:27px;line-height:1.15;font-weight:800;font-variant-numeric:tabular-nums;color:#fff}
+.owner-day-stats span{font-size:12px;color:#d4f6f7}
+.owner-net-row{display:flex;justify-content:space-between;gap:6px;font-size:12px;border-top:1px solid #aff9f333;margin-top:9px;padding-top:8px}
+.web-work-app .owner-report-link{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:39px;margin-top:14px;padding:7px 0;border:0;border-top:1px solid #aff9f333;border-radius:0;background:transparent;color:#ffdfa1;text-align:left;font-size:13px;font-weight:750;text-shadow:none;box-shadow:none}
+.owner-report-link svg,.owner-section-heading button svg,.owner-ai-card>svg{width:18px;height:18px;flex:none}
+.owner-payments-card,.owner-operations-card{min-width:0;border:1px solid var(--owner-line);background:#fff;border-radius:19px;padding:17px;box-shadow:0 3px 10px #123c4005}
+.owner-section-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px}
+.owner-executive .owner-section-heading h2{font-size:16px;margin:0;color:var(--owner-ink);font-weight:800;letter-spacing:-.02em}
+.owner-section-heading>span{font-size:11px;color:var(--owner-muted);font-weight:700}
+.owner-payment-bar{display:flex;gap:3px;height:6px;margin:10px 0 6px;border-radius:8px;overflow:hidden;background:#e8f2f2}
+.owner-payment-bar i{min-width:0;flex-basis:0;border-radius:4px}
+.owner-payment-bar [data-owner-bar=qr]{background:#00a9b6}
+.owner-payment-bar [data-owner-bar=cash]{background:#d5ae55}
+.owner-payment-bar [data-owner-bar=transfer]{background:#27747c}
+.owner-payment-bar [data-owner-bar=courier]{background:#91c7ca}
+.owner-payment-bar [data-owner-bar=other]{background:#aab8b8}
+.owner-pay-row{display:grid;grid-template-columns:35px minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #e9f0ef}
+.owner-pay-row:last-of-type{border-bottom:0}
+.owner-pay-icon{display:grid;place-items:center;width:35px;height:35px;border-radius:10px;color:#00727b;background:#e7f8f7}
+.owner-pay-icon svg{width:19px;height:19px}
+.owner-pay-icon.owner-pay-cash{background:#fbf2dc;color:#94721e}
+.owner-pay-icon.owner-pay-transfer{background:#eaf1f1;color:#28656b}
+.owner-pay-row div{min-width:0}
+.owner-pay-row div strong{display:block;color:var(--owner-ink);font-size:13px;line-height:1.2;font-weight:750}
+.owner-pay-row small{display:block;color:var(--owner-muted);font-size:10.5px;line-height:1.25;margin-top:3px}
+.owner-pay-row>b{font-size:14px;color:var(--owner-ink);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.owner-pay-caption,.owner-finance-status{font-size:10.5px;color:var(--owner-muted);margin:6px 0 0;line-height:1.3}
+.owner-finance-status{color:#00656c;font-weight:650}
+.owner-executive .owner-home-metrics{gap:6px}
+.web-work-app .owner-executive .owner-home-metrics button{background:#f5fafa;border-color:#e0eded;min-height:64px;padding:9px 8px;border-radius:11px;color:var(--owner-ink);box-shadow:none;text-shadow:none}
+.owner-executive .owner-home-metrics strong{font-size:23px;color:#07646b;line-height:1.1}
+.owner-executive .owner-home-metrics small{font-size:11px;color:var(--owner-muted);font-weight:650}
+.web-work-app .owner-section-heading button{display:flex;align-items:center;gap:5px;min-height:34px;padding:3px 0;border:0;background:transparent;color:#00656c;border-radius:6px;font-size:12px;font-weight:700;box-shadow:none;text-shadow:none}
+.owner-home-section{min-width:0}
+.owner-quick-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.web-work-app .owner-quick-grid :is(button,a){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-width:0;min-height:80px;text-decoration:none;text-align:center;border:1px solid var(--owner-line);border-radius:14px;padding:8px 4px;background:#fff;color:var(--owner-ink);text-shadow:none;box-shadow:none}
+.owner-action-icon{display:grid;place-items:center;width:33px;height:33px;background:#e5f8f8;color:#007780;border-radius:10px}
+.owner-action-icon svg{width:19px;height:19px}
+.owner-quick-grid strong{font-size:12px;line-height:1.15;overflow-wrap:anywhere}
+.owner-stock-hint{font-size:12px;color:#80621a;margin:7px 0 0}
+.web-work-app .owner-executive .owner-ai-card{min-height:62px;border:1px solid #e1bc65;background:#fffaf0;color:#244b4c;padding:10px 13px;border-radius:15px;box-shadow:none;text-shadow:none}
+.owner-executive .owner-card-icon{width:38px;height:38px;background:#006f77;color:#f9d47e;border-radius:11px}
+.owner-card-icon svg{width:22px;height:22px}
+.owner-executive .owner-ai-card strong{font-size:15px}
+.owner-executive .owner-ai-card small{font-size:12px}
+.web-work-app.work-owner #webSales{border:1px solid var(--owner-line);border-radius:20px;background:#fff;padding:16px;box-shadow:0 3px 10px #123c4005}
+.web-work-app.work-owner .owner-finance-views{background:#edf5f5;padding:4px;border-radius:12px;gap:4px}
+.web-work-app.work-owner .owner-finance-views button{border:0;background:transparent;color:#527176;box-shadow:none;text-shadow:none;border-radius:9px}
+.web-work-app.work-owner .owner-finance-views button[aria-pressed=true]{background:#fff;color:#006770;box-shadow:0 1px 5px #123c4018}
+.web-work-app.work-owner .work-sales-total{background:linear-gradient(125deg,#02464e,#027984);border:1px solid #027984;border-radius:16px;color:#fff;padding:17px}
+.web-work-app.work-owner .work-sales-total p{color:#d4f6f7}
+.web-work-app.work-owner .work-sales-total strong{color:#fff;letter-spacing:-.035em}
+.web-work-app.work-owner .work-sales-method{background:#f5fafa;border:1px solid var(--owner-line);border-radius:12px;color:var(--owner-ink);box-shadow:none;text-shadow:none}
+.web-work-app.work-owner .work-sales-method[aria-pressed=true]{border-color:#00a9b6;background:#e1f7f7;color:#00656c}
+.web-work-app.work-owner .work-sales-method strong{font-size:clamp(15px,3.4vw,19px)}
+.web-work-app.work-owner .owner-manager .owner-tabs button{border-radius:10px;background:white;border-color:var(--owner-line);color:var(--owner-ink)}
+.web-work-app.work-owner .owner-manager .owner-tabs button[aria-pressed=true]{background:#dff6f7;color:#00656c;border-color:#00a9b6}
+@media(max-width:720px){
+  .web-work-app.work-owner #webOverview{padding:14px 13px 22px}
+  .owner-financial-grid{grid-template-columns:1fr;gap:9px}
+  .owner-executive{gap:12px}
+  .owner-revenue-card{padding:16px;border-radius:18px}
+  .owner-revenue-amount{font-size:clamp(30px,8.5vw,42px)}
+  .owner-revenue-card>p{margin-bottom:10px}
+  .owner-day-stats{padding-top:9px}
+  .owner-day-stats strong{font-size:24px}
+  .owner-report-link{margin-top:9px!important;min-height:34px!important}
+  .owner-payments-card,.owner-operations-card{padding:12px 14px;border-radius:15px}
+  .owner-pay-row{padding:7px 0;grid-template-columns:33px minmax(0,1fr) auto;gap:8px}
+  .owner-pay-icon{width:33px;height:33px}
+  .owner-pay-row>b{font-size:14px}
+  .owner-quick-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .web-work-app.work-owner.work-management #webMainNav{padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));gap:3px}
+  .web-work-app.work-owner.work-management #webMainNav button{min-height:51px;font-size:10px;padding:5px 1px;gap:4px}
+  .web-work-app.work-owner.work-management:has(#webMainNav:not([hidden])){--work-bottom-nav:calc(65px + env(safe-area-inset-bottom,0px));padding-bottom:var(--work-bottom-nav)}
+}
+@media(max-width:360px){
+  .web-work-app.work-owner #webOverview{padding-inline:10px}
+  .owner-pay-row>b{font-size:12px}
+  .owner-pay-row div strong{font-size:12px}
+  .owner-executive .owner-home-metrics small{font-size:10px}
+  .owner-executive .owner-home-metrics button{padding:6px 4px!important}
+}
+
+.web-work-app.work-owner.work-management #webMainNav button[aria-current=true]{-webkit-text-fill-color:#00656c}
+.web-work-app.work-owner.work-management #webMainNav button[aria-current=true] span{color:#00656c;-webkit-text-fill-color:#00656c}
+.owner-bank-subtotal{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#f1f8f8;border-radius:9px;padding:7px 9px;color:var(--owner-ink);font-size:12px}
+.owner-bank-subtotal strong{font-variant-numeric:tabular-nums;font-size:13px;white-space:nowrap}
+.owner-payment-bar{margin-top:8px}
+.web-work-app.work-owner #webSales .work-sales-method[data-method=qr]{border-left:3px solid #00a9b6}
+.web-work-app.work-owner #webSales .work-sales-method[data-method=cash]{border-left:3px solid #d5ae55}
+.web-work-app.work-owner #webSales .work-sales-method[data-method=transfer]{border-left:3px solid #27747c}
+.web-work-app.work-owner #webSales .work-sales-method[data-method=courier]{border-left:3px solid #91c7ca}
+@media(max-width:720px){
+ .web-work-app.work-owner #webOverview[data-owner-page=home] .work-overview-heading{gap:7px;margin-bottom:8px}
+ .web-work-app.work-owner #webOverview[data-owner-page=home] .work-overview-heading h1{font-size:23px}
+ .owner-revenue-card{padding:14px 16px}
+ .owner-payments-card .owner-section-heading{margin-bottom:6px}
+ .owner-payment-bar{margin:7px 0 2px}
+ .owner-pay-row{padding:6px 0}
+ .owner-day-head{font-size:11px}
+ .owner-day-head .owner-kicker{font-size:9px}
+}
+/* The warehouse uses the same visual language, not a separate-looking app. */
+.web-work-app.work-owner #webIngredients{max-width:1080px;padding:22px 24px}
+.web-work-app.work-owner #webIngredients .owner-manager{background:transparent;color:var(--owner-ink);--owner-border:var(--owner-line);--accent:#00b8c8;padding:0 0 16px}
+.web-work-app.work-owner .owner-manager h1{font-size:clamp(22px,4vw,32px);font-weight:800;letter-spacing:-.04em}
+.web-work-app.work-owner .owner-manager h2{font-size:18px;font-weight:800;letter-spacing:-.02em}
+.web-work-app.work-owner .owner-manager .owner-card{background:#fff;border-color:var(--owner-line);border-radius:16px;box-shadow:0 3px 10px #123c4005}
+.web-work-app.work-owner .owner-manager .owner-tabs{gap:7px}
+.web-work-app.work-owner .owner-manager .owner-tabs button{min-height:47px;padding:7px;border-radius:11px;font-size:13px;box-shadow:none;text-shadow:none}
+.web-work-app.work-owner .owner-manager .owner-tabs [data-warehouse-more]{border:1px solid var(--owner-line);border-radius:11px;color:var(--owner-muted)}
+.web-work-app.work-owner .owner-manager .owner-primary{color:#003c42;-webkit-text-fill-color:#003c42;background:#00b8c8;border-color:#03a2a5;border-radius:10px}
+.web-work-app.work-owner .owner-manager .owner-valuation{background:#e7f8f8;border-color:#cbe7e7;color:#075c63;border-radius:13px}
+.web-work-app.work-owner .owner-manager .owner-assistant{border-color:#e5c979;background:#fffcf5}
+.web-work-app.work-owner .owner-manager .owner-assistant summary{color:#075c63;font-size:15px}
+.web-work-app.work-owner .owner-manager .owner-assistant textarea{background:#fff;border-color:var(--owner-line)}
+.web-work-app.work-owner .owner-manager .owner-table-wrap{border-radius:12px}
+.web-work-app.work-owner .owner-manager .owner-table th{background:#eaf6f6;color:#075c63}
+@media(max-width:720px){
+ .web-work-app.work-owner #webIngredients{padding:14px 13px 22px}
+ .web-work-app.work-owner .owner-manager header{margin-bottom:10px}
+ .web-work-app.work-owner .owner-manager .owner-tabs button{font-size:12px}
+}
+
+.web-work-app.work-owner #ownerFinanceViews button[aria-pressed=false]{background:transparent!important;color:#527176!important;-webkit-text-fill-color:#527176!important;box-shadow:none!important}
+.web-work-app.work-owner #ownerFinanceViews button[aria-pressed=true]{background:#fff!important;color:#006770!important;-webkit-text-fill-color:#006770!important;box-shadow:0 1px 5px #123c4018!important}
+.web-work-app.work-owner .owner-manager .owner-tabs button[aria-pressed=true]{background:#dff6f7!important;border-color:#00a9b6!important;color:#00656c!important;-webkit-text-fill-color:#00656c!important}
+
+/* Holding-level navigation, separate operational departments and consolidated financial view. */
+.web-work-app.work-owner #webOverview[data-owner-page=company] .work-overview-heading label,
+.web-work-app.work-owner #webOverview[data-owner-page=departments] .work-overview-heading label{display:none}
+.web-work-app.work-owner #webOverview[data-owner-page=departments] #webOverviewRefresh{display:none}
+.owner-department-page{gap:12px}
+.owner-dept-intro{padding:16px;border-radius:17px;border:1px solid var(--owner-line);background:white}
+.owner-dept-intro .owner-kicker{margin-bottom:7px;color:#00656c}
+.owner-dept-intro h2{font-size:20px;letter-spacing:-.025em;margin:0 0 5px}
+.owner-dept-intro p{font-size:13px;color:var(--owner-muted);margin:0}
+.owner-dept-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.owner-dept-list>a{display:flex;align-items:center;gap:12px;text-decoration:none;background:#fff;border:1px solid var(--owner-line);border-radius:15px;padding:14px;min-height:76px;color:var(--owner-ink)}
+.owner-dept-list>a>span:nth-child(2){flex:1;min-width:0}
+.owner-dept-icon{display:grid;place-items:center;width:39px;height:39px;border-radius:12px;background:#e0f7f7;color:#007780;font-size:14px;font-weight:800;flex:none}
+.owner-dept-list a strong{display:block;font-size:15px;font-weight:800}
+.owner-dept-list a small{display:block;font-size:12px;color:var(--owner-muted);margin-top:3px;line-height:1.25}
+.owner-dept-list a b{font-size:22px;font-weight:500;color:#007780}
+.owner-dept-finance{display:flex;justify-content:space-between;min-height:50px;background:#e6f8f8;color:#03676d;border:1px solid #a6dcdc;text-align:left;border-radius:12px}
+.web-work-app.work-owner #webIngredients .owner-manager[data-owner-department] .owner-tabs{display:none}
+.web-work-app.work-owner .owner-dept-back{flex-basis:100%;text-align:left;background:transparent;border:0;color:#00656c;padding:5px 0;min-height:35px;font-size:13px;box-shadow:none}
+.web-work-app.work-owner .owner-dept-local{display:flex;justify-content:flex-end;margin:0 0 10px}
+.web-work-app.work-owner .owner-dept-local button{background:#e7f8f8;border-color:#b9dedf;color:#00656c}
+.web-work-app.work-owner .owner-manager[data-owner-department]:not([data-owner-department=purchases]):not([data-owner-department=batches]) .owner-assistant:not([open]){display:none}
+.owner-company{display:grid;gap:12px}
+.owner-company-controls{display:grid;grid-template-columns:1.65fr 1fr;gap:8px}
+.owner-company-controls label{margin:0;color:var(--owner-muted);font-size:12px;gap:4px}
+.web-work-app.work-owner .owner-company-controls select{min-height:43px;background:white;border:1px solid var(--owner-line);border-radius:10px;font-size:14px!important;font-weight:750;padding:6px 8px;color:var(--owner-ink);width:100%;min-width:0}
+#companyReport{display:grid;gap:13px}
+.owner-company-hero{padding:19px}
+.owner-company-hero>small{display:block;color:#d4f6f7;font-size:12px;margin:3px 0}
+.owner-company-hero .owner-day-stats{margin-top:13px}
+.owner-company-hero>p{margin:9px 0 0}
+.owner-company-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.owner-company-lines{margin:10px 0 0}
+.owner-company-lines>div{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:9px 0;border-bottom:1px solid #e9f0ef}
+.owner-company-lines>div:last-child{border:0}
+.owner-company-lines dt{font-size:12px;color:var(--owner-muted);line-height:1.3}
+.owner-company-lines dd{margin:0;font-size:14px;font-variant-numeric:tabular-nums;font-weight:800;text-align:right;white-space:nowrap;color:var(--owner-ink)}
+.owner-company-units{display:grid;gap:8px}
+.owner-company-unit{border:1px solid var(--owner-line);border-radius:12px;padding:12px;background:#f7fbfb}
+.owner-company-unit-head{display:flex;justify-content:space-between;align-items:start;gap:8px}
+.owner-company-unit-title{flex:1;min-width:0}
+.owner-company-unit-title strong{display:block;font-size:14px;color:var(--owner-ink)}
+.owner-company-unit-title small,.owner-company-unit-value small{display:block;font-size:11px;color:var(--owner-muted);margin-top:4px}
+.owner-company-unit-value{text-align:right;flex:none}
+.owner-company-unit-value b{font-size:15px;color:#00656c;font-variant-numeric:tabular-nums;white-space:nowrap}
+.owner-company-unit-actions{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.web-work-app .owner-company-unit-actions button{font-size:12px;padding:7px 10px;min-height:35px;border:1px solid #c7e2e2;background:#fff;color:#00656c;border-radius:9px;box-shadow:none}
+.owner-company-planned{background:#fffaf0;border-color:#efddb1}
+.owner-planned-badge{font-size:11px;background:#f6e7bf;color:#775715;border-radius:7px;padding:4px 8px;font-weight:700}
+.owner-company-empty{font-size:14px;font-weight:700;color:#735617}
+#companyInternal small{display:block;font-size:12px;color:var(--owner-muted)}
+.owner-company-expense-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--owner-line);font-size:13px}
+.owner-company-warning{padding:11px;margin:0;border:1px solid #e2bc65;background:#fff8e7;border-radius:12px;color:#735617;font-size:12px}
+@media(max-width:720px){
+ .owner-dept-list{grid-template-columns:1fr}
+ .owner-company-grid{grid-template-columns:1fr}
+ .owner-company-hero{padding:15px 16px}
+}
+.web-work-app.work-owner #webOverview[data-owner-page=company] #webOverviewCafeName,
+.web-work-app.work-owner #webOverview[data-owner-page=departments] #webOverviewCafeName{display:none!important}
+.web-work-app.work-owner .owner-manager[data-owner-department] .owner-assistant:not([open]){display:none}
+
+.web-work-app.work-owner .owner-manager[data-owner-department] header.owner-actions{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px 10px;align-items:end;
+}
+.web-work-app.work-owner .owner-manager[data-owner-department] header.owner-actions h1{grid-column:1/-1;margin:0 0 4px}
+.web-work-app.work-owner .owner-manager[data-owner-department] header.owner-actions .owner-dept-back{grid-column:1/-1;text-align:left}
+.web-work-app.work-owner .owner-manager[data-owner-department] header.owner-actions label{margin:0;min-width:0}
+.web-work-app.work-owner .owner-manager[data-owner-department] header.owner-actions label select{max-width:100%;width:100%}
+.web-work-app.work-owner .owner-manager[data-owner-department=purchases] .owner-purchases-header h2{display:none}
+.owner-company[data-company-coverage=planned] .owner-company-grid,.owner-company[data-company-coverage=expense] .owner-company-grid>section:first-child{display:none}
+.owner-company[data-company-coverage=expense] .owner-company-grid{grid-template-columns:1fr}
+.owner-company[data-company-coverage=planned] .owner-revenue-amount,.owner-company[data-company-coverage=planned] .owner-day-stats,.owner-company[data-company-coverage=planned] .owner-net-row,.owner-company[data-company-coverage=planned] .owner-company-hero>small{display:none}
+.owner-company[data-company-coverage=expense] .owner-revenue-amount,.owner-company[data-company-coverage=expense] .owner-day-stats,.owner-company[data-company-coverage=expense] .owner-net-row,.owner-company[data-company-coverage=expense] .owner-company-hero>small{display:none}
