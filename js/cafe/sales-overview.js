@@ -197,7 +197,11 @@
 
     methodList.onclick = event => {
       const button = event.target.closest('[data-method]');
-      if (button) selectMethod(button.dataset.method);
+      if (button) {
+        selectMethod(button.dataset.method);
+        const history=payments.closest('details.owner-payment-history');
+        if (history) {history.open=true;if(document.body.classList.contains('work-owner'))history.scrollIntoView?.({block:'start',behavior:'smooth'});}
+      }
     };
     allPayments.onclick = () => selectMethod('all');
     search.oninput = () => {

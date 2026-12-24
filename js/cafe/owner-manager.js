@@ -314,6 +314,8 @@
     more.append(el("summary","Операции с остатками"),tools);
     const search=el("input",null,{type:"search",value:query,placeholder:isFinished ? "Например, лепёшка" : "Например, мука",autocomplete:"off"});
     const results=el("div");
+    const compact=document.body.classList.contains("work-owner");
+    if(compact)results.classList.add("owner-stock-compact");
     const itemCost=item=>{
       const main=Number(item.quantity),kitchen=Number(item.kitchen);
       if((main>0 && item.unit_cost==null)||(kitchen>0 && item.kitchen_cost==null)) return null;
@@ -346,7 +348,17 @@
       if(unknown) heading.append(el("small","Учтена оценённая часть · позиций без полной цены: "+unknown));
       box.append(heading);
     }
-    box.append(actions,more,field("Поиск позиции",search),results);
+    box.append(actions,more,field("Поиск позиции",search));
+    if(compact){
+      const toggle=btn("Показать места хранения и стоимость",()=>{
+        const expanded=results.classList.toggle("owner-stock-detailed");
+        toggle.textContent=expanded?"Скрыть дополнительные столбцы":"Показать места хранения и стоимость";
+        toggle.setAttribute("aria-expanded",String(expanded));
+      });
+      toggle.setAttribute("aria-expanded","false");
+      box.append(toggle);
+    }
+    box.append(results);
     renderRows();
     return box;
   }
@@ -592,7 +604,14 @@
    }
    function recipePanel(){
     const box=el("section",null,{className:"owner-card"});
-    const planner=productionPlanner();box.append(planner);
+    const planner=productionPlanner();
+    if(document.body.classList.contains("work-owner")){
+      const planning=el("details",null,{className:"owner-card"});
+      planning.append(el("summary","Приготовить по утверждённой техкарте"),planner);
+      const openRecipe=planner.openRecipe;
+      if(openRecipe)planner.openRecipe=id=>{planning.open=true;openRecipe(id);};
+      box.append(planning);
+    }else box.append(planner);
      if(window.ummaRecipeMeasurements && ["owner","manager","kitchen"].includes(data.role)) window.ummaRecipeMeasurements.mount(box,{locationId:cafe,catalog:data.stock||[],menuLinks:data.menuLinks||[],standards:data.standards||[],onApprove:data.role==="owner"?approveMeasurement:null,canApprove:(r,measurements)=>Boolean(measurementInputs(r,measurements))});
     if(data.role==="owner") box.append(btn("Задать техкарту вручную",()=>openManual("recipe"),true));
     const standards=data.standards || [];
@@ -647,6 +666,14 @@
     const header=el("div",null,{className:"owner-purchases-header"});
     header.append(el("h2","Закупки"),btn("Оформить приход",()=>openManual("purchase"),true));
     box.append(header);
+    if(document.body.classList.contains("work-owner")){
+      const invoices=root.querySelector("[data-owner-invoices]");
+      if(invoices){
+        const actions=el("div",null,{className:"owner-actions"});
+        for(const action of invoices.querySelectorAll("button"))actions.append(btn(action.textContent,()=>action.click()));
+        box.append(actions);
+      }
+    }
     const stockById=new Map(data.stock.map(item=>[item.id,item]));
     const hashes=new Map((data.history || []).filter(row=>row.hash).map(row=>[row.result?.purchaseId,row.hash]));
     const receipts=(data.receipts || []).filter(row=>!purchaseFilters.day || row.date===purchaseFilters.day).map(receipt=>{
@@ -889,8 +916,8 @@
     return box;
   }
   function render(){
-    if(data?.role==="kitchen" && activeTab==="purchases") activeTab="ingredients";
-    for(const button of nav.children){
+    if(data?.role==="kitchen" && ["purchases","suppliers"].includes(activeTab)) activeTab="ingredients";
+    for(const button of nav.querySelectorAll("[data-warehouse-tab]")){
       button.hidden=["purchases","suppliers"].includes(button.dataset.warehouseTab) && (!data || data.role==="kitchen");
       button.setAttribute("aria-pressed",String(button.dataset.warehouseTab===activeTab));
     }
@@ -905,7 +932,13 @@
     if(activeTab==="ingredients" && embeddedKitchen) return;
     if(activeTab==="ingredients" || activeTab==="finished"){
       stats.append(stockPanel());
-      if(activeTab==="ingredients" && data.role==="owner") stats.append(openingReviewPanel());
+      if(activeTab==="ingredients" && data.role==="owner"){
+        if(document.body.classList.contains("work-owner")){
+          const advanced=el("details",null,{className:"owner-card"});
+          advanced.append(el("summary","Дополнительно · стартовые остатки и настройка учёта"),openingReviewPanel());
+          stats.append(advanced);
+        }else stats.append(openingReviewPanel());
+      }
     }
     else if(activeTab==="purchases") stats.append(purchasesPanel());
     else if(activeTab==="recipes") stats.append(recipePanel());
@@ -1222,18 +1255,25 @@
     const title=el("header",null,{className:"owner-actions"});
     const embedded=!!root.closest("#webIngredients");
     const initialSection=new URLSearchParams(window.location.search).get("section");
-    if(["purchases","recipes"].includes(initialSection)) activeTab=initialSection;
-    title.append(el("h1",embedded?"Склад кафе · UMMA AI":"UMMA AI",{id:"ingredientTitle"}));
+    const ownerLayout=document.body.classList.contains("work-owner");
+    if(Object.hasOwn(tabs,initialSection) && (ownerLayout || ["purchases","recipes"].includes(initialSection))) activeTab=initialSection;
+    title.append(el("h1",embedded?(ownerLayout?"Склад и производство":"Склад кафе · UMMA AI"):"UMMA AI",{id:"ingredientTitle"}));
     if(!embedded) title.append(el("a","В рабочий кабинет",{href:"staff.html?work=stock"}));
     root.append(title);
     if(!venues.length){root.append(el("p","Нет доступа к складу кафе"));return;}
     const location=select(Object.fromEntries(venues.map(v=>[v.id,v.name])));
+    const requestedLocation=new URLSearchParams(window.location.search).get("location");
+    if(venues.some(v=>v.id===requestedLocation))location.value=requestedLocation;
     if(venues.length>1) title.append(field("Кафе",location));
     title.append(btn("Обновить",()=>run(async()=>{await refresh();status("");})));
     nav=el("nav",null,{className:"owner-tabs"});nav.setAttribute("aria-label","Разделы склада");
-    for(const [id,name] of Object.entries(tabs)){
-      const button=btn(name,()=>{
-        if(busy || !data || activeTab===id) return;
+    const other=el("details");other.dataset.warehouseMore="";
+    const otherButtons=el("div",null,{className:"owner-actions"});
+    other.append(el("summary","Дополнительно · поставщики и история"),otherButtons);
+    const tabEntries=ownerLayout?["ingredients","purchases","recipes","batches","finished","suppliers","journal"].map(id=>[id,tabs[id]]):Object.entries(tabs);
+    for(const [id,name] of tabEntries){
+      const button=btn(ownerLayout&&id==="ingredients"?"Сырьё":name,()=>{
+        if(busy || recording || recognition || !data || activeTab===id) return;
         if(editor.firstChild && !window.confirm("Закрыть незавершённую форму?")) return;
         editor.replaceChildren();query="";
         const {days,day}=historyScope(id);
@@ -1250,11 +1290,16 @@
       });
       button.dataset.warehouseTab=id;
       button.hidden=["purchases","suppliers"].includes(id);
-      nav.append(button);
+      if(ownerLayout && ["suppliers","journal"].includes(id))otherButtons.append(button);
+      else nav.append(button);
+    }
+    if(ownerLayout){
+      other.open=["suppliers","journal"].includes(activeTab);
+      nav.append(other);
     }
     const panel=el("details",null,{className:"owner-card owner-assistant"});
     panel.append(el("summary","UMMA AI · сказать или написать"),el("p","Скажите, что поступило или приготовлено. Проверьте распознанную запись и подтвердите черновик. Ручной учёт остаётся доступен."));
-    panel.open=!embedded;
+    panel.open=!embedded || root.dataset.aiOnStart==="true";
     panel.dataset.ummaAiAssistant="";
     const voice=el("div",null,{className:"owner-actions"});
     const command=el("textarea",null,{required:true,maxLength:4000,placeholder:"Приготовили двадцать мантов / Поступило 5 кг риса по 25 000 VND за кг"});
@@ -1336,15 +1381,16 @@
     info=el("p",null,{className:"owner-message"});info.setAttribute("role","status");
     pendingPanel=el("div");editor=el("div");stats=el("div",null,{className:"owner-grid"});
     panel.append(voice,invoices,form);
-    root.append(info,pendingPanel,panel,editor,nav,stats);
+    if(ownerLayout&&embedded)root.append(nav,info,pendingPanel,panel,editor,stats);
+    else root.append(info,pendingPanel,panel,editor,nav,stats);
     function venue(){
       cafe=location.value;data=null;supplierData=null;question="";query="";
-      if(activeTab==="suppliers") activeTab="ingredients";
+      if(activeTab==="suppliers" && !ownerLayout) activeTab="ingredients";
       purchaseFilters.supplier="all";purchaseFilters.query="";
       editor.replaceChildren();stats.replaceChildren();invoices.hidden=true;
       try{pending=JSON.parse(sessionStorage.getItem(pendingKey()) || "null");}catch{pending=null;}
       showPending();
-      run(async()=>{await refresh();status("");});
+      run(async()=>{await refresh();if(activeTab==="suppliers"&&data.role!=="kitchen")await loadSuppliers();status("");});
     }
     location.onchange=()=>{if(busy || recording || recognition) location.value=cafe;else venue();};
     venue();
