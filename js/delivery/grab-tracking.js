@@ -138,7 +138,7 @@
   }
   return gallery;
  }
- function contactFallback(actions,view,locale,message){
+ function contactFallback(actions,view,locale,message,hasRelay=false){
   actions.textContent=message;
   const url=trackingLink(view);
   if(url){
@@ -151,7 +151,7 @@
    actions.append(link);
   }
   const chat=window.ummaCustomerConnect;
-  if(typeof chat?.openDraft==='function'){
+  if(!hasRelay&&typeof chat?.openDraft==='function'){
    const cafe=document.createElement('button');
    cafe.type='button';
    cafe.className='umma-chat-order-action';
@@ -160,7 +160,7 @@
    actions.append(cafe);
   }
  }
- function contactButton(view,locale){
+ function contactButton(view,locale,orderNumber){
   if(!['assigned','to_pickup','arrived','picked_up','to_destination','at_destination','pickup_retry','handover_retry'].includes(view.stage)||
     typeof view.shareKey!=='string'||!/^[a-f0-9]{64}$/.test(view.shareKey))return null;
   const root=document.createElement('div');
@@ -172,6 +172,25 @@
   const actions=document.createElement('div');
   actions.setAttribute('aria-live','polite');
   root.append(button,actions);
+  const number=/^\d{1,20}$/.test(String(orderNumber??''))?String(orderNumber):null;
+  // Allingo documents driver contact lookup, not sending messages into Grab Driver.
+  // This explicit cafe relay remains separate from the direct phone/SMS/Zalo actions.
+  if(number){
+   const relay=document.createElement('button');
+   relay.type='button';relay.className='umma-chat-order-action';relay.dataset.grabRelayOrder=number;
+   relay.textContent=localize(['Передать сообщение курьеру через кафе','Relay a message to the courier via the cafe','Nhắn tài xế qua quán'],locale);
+   const relayHint=document.createElement('small');
+   relayHint.textContent=localize(['Сообщение получит кафе, не курьер напрямую.','The cafe receives this message, not the driver directly.','Tin nhắn được gửi đến quán, không gửi trực tiếp tới tài xế.'],locale);
+   relay.onclick=()=>{
+    if(!root.isConnected)return;
+    const chat=window.ummaCustomerConnect;
+    const draft=localize([`Заказ №${number}. Для курьера Grab через кафе: `,`Order #${number}. Message for the Grab courier via the cafe: `,`Đơn hàng #${number}. Nhờ quán chuyển tin nhắn đến tài xế Grab: `],locale);
+    if(typeof chat?.openDraft!=='function'||chat.openDraft(draft)===false){
+     relayHint.textContent=localize(['Откройте «Сообщения» и укажите номер заказа '+number+'.','Open Messages and include order #'+number+'.','Mở Tin nhắn và ghi mã đơn #'+number+'.'],locale);
+    }
+   };
+   root.append(relay,relayHint);
+  }
   button.onclick=async()=>{
    button.disabled=true;
    actions.textContent=localize(['Загружаем контакты…','Loading contact details…','Đang tải số liên hệ…'],locale);
@@ -185,7 +204,7 @@
     if(!response.ok||!data.ok){
      contactFallback(actions,view,locale,response.status===404
       ?localize(['Связь по этому заказу уже недоступна.','Contact for this order is no longer available.','Không còn liên hệ được qua đơn này.'],locale)
-      :localize(['Не удалось получить контакты. Попробуйте ещё раз.','Could not load contact details. Try again.','Không lấy được số liên hệ. Vui lòng thử lại.'],locale));
+      :localize(['Не удалось получить контакты. Попробуйте ещё раз.','Could not load contact details. Try again.','Không lấy được số liên hệ. Vui lòng thử lại.'],locale),Boolean(number));
      return;
     }
     if(typeof data.phone==='string'&&/^\+[1-9][0-9]{7,14}$/.test(data.phone)){
@@ -212,9 +231,9 @@
      }
      button.hidden=true;
      actions.querySelector('a')?.focus();
-    }else contactFallback(actions,view,locale,localize(['Номер курьера пока недоступен.','The courier’s number is currently unavailable.','Hiện chưa có số của tài xế.'],locale));
+    }else contactFallback(actions,view,locale,localize(['Номер курьера пока недоступен.','The courier’s number is currently unavailable.','Hiện chưa có số của tài xế.'],locale),Boolean(number));
    }catch{
-    if(root.isConnected)contactFallback(actions,view,locale,localize(['Не удалось получить контакты. Попробуйте ещё раз.','Could not load contact details. Try again.','Không lấy được số liên hệ. Vui lòng thử lại.'],locale));
+    if(root.isConnected)contactFallback(actions,view,locale,localize(['Не удалось получить контакты. Попробуйте ещё раз.','Could not load contact details. Try again.','Không lấy được số liên hệ. Vui lòng thử lại.'],locale),Boolean(number));
    }finally{button.disabled=false;}
   };
   return root;

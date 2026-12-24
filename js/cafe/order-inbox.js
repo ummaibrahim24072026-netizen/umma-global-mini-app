@@ -412,7 +412,7 @@ function renderChatFeed(list,openOrderId){
    ?courierChip(receipt,copy.courierChat,card,list,!!pickupStage):null;
   if(grab&&!finished&&!cancelled){
    const key=JSON.stringify([id,grab.shareKey,grab.stage,trackingUrl,language]);
-   const contact=priorContacts.get(key)||window.ummaGrabTracking?.contactButton(grab,language);
+   const contact=priorContacts.get(key)||window.ummaGrabTracking?.contactButton(grab,language,receipt?.orderNumber||id);
    if(contact){currentContacts.set(key,contact);actions.push(contact);}
   }
   const selected=id===openOrderId;
