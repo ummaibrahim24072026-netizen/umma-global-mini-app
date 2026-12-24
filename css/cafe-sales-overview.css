@@ -118,3 +118,13 @@
 .work-app-analytics-interests h4 { margin: 0 0 6px; }
 .work-app-analytics-interests ol, .work-app-analytics-visitors ul { margin: 4px 0; padding-inline-start: 24px; }
 .work-app-analytics-visitors details { padding: 8px 0; border-bottom: 1px solid var(--umma-brand-border, #d4eeed); }
+
+.work-daily-cash-values small { display: block; font-size: .78rem; color: var(--umma-brand-muted); margin-top: 3px; }
+.work-daily-cash-form output { display: block; min-height: 1.2em; color: #006c74; font-weight: 700; font-variant-numeric: tabular-nums; }
+.work-cash-reference { margin: 9px 0; padding: 8px; border-radius: 8px; background: #eef8f8; }
+.work-cash-reference div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 5px 0; }
+.work-cash-reference dt { font-size: .84rem; }
+.work-cash-reference dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+.work-cash-warning { border: 1px solid #d8a44c; border-radius: 9px; background: #fff6dd; color: #66430b; padding: 8px; margin: 8px 0; }
+.work-cash-warning p { margin: 0 0 6px; }
+.work-daily-cash-form .work-cash-warning input { width: auto; min-height: auto; margin-inline-end: 6px; }

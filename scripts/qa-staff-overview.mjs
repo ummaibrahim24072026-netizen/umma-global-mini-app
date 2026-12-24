@@ -236,6 +236,23 @@ assert.match(cashCard.querySelector('[data-cash-value=openingVnd]').textContent,
 assert.equal(cashCard.querySelector('[data-cash-value=closingVnd]').textContent, '—');
 cashEdit.click();
 assert.equal(cashForm.elements.openingVnd.value, '125000');
+assert.match(document.getElementById('webDailyCashCounter').textContent, /30[.\s]000/);
+assert.match(document.getElementById('webDailyCashCourier').textContent, /50[.\s]000/);
+assert.match(document.getElementById('webDailyCashState').textContent, /не подтверждено/);
+cashForm.elements.closingVnd.value = '321';
+cashForm.elements.carryVnd.value = '321';
+cashForm.elements.closingVnd.dispatchEvent(new w.Event('input', {bubbles: true}));
+assert.equal(document.getElementById('webDailyCashConfirmSmall').hidden, false);
+assert.match(cashForm.querySelector('[data-cash-preview=closingVnd]').textContent, /321/);
+cashForm.dispatchEvent(new w.Event('submit', {cancelable: true}));
+assert.equal(cashWrite, undefined, '321 VND must be explicitly confirmed, never multiplied by 1000');
+assert.match(document.getElementById('webDailyCashStatus').textContent, /Подтвердите/);
+cashForm.elements.closingVnd.value = '321000';
+cashForm.elements.carryVnd.value = '321000';
+cashForm.elements.closingVnd.dispatchEvent(new w.Event('input', {bubbles: true}));
+assert.equal(document.getElementById('webDailyCashConfirmSmall').hidden, true);
+assert.match(cashForm.querySelector('[data-cash-preview=closingVnd]').textContent, /321[.\s]000/);
+
 cashForm.elements.closingVnd.value = '250000';
 cashForm.elements.carryVnd.value = '300000';
 cashForm.dispatchEvent(new w.Event('submit', {cancelable: true}));
