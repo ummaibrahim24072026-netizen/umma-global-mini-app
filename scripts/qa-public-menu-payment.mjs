@@ -93,19 +93,21 @@ for(const method of ['cash','qr']){
   assert.equal(d.getElementById('ummaOrderInboxDialog'),null);
   menuTab.click();
   d.getElementById('openProfile').click();
-  const openSettings=d.getElementById('openChatSettings');
+  // Notification controls now live directly inside the customer profile.
+  // The separate chat-settings button/dialog was intentionally removed.
+  assert.equal(d.getElementById('openChatSettings'),null);
   const settings=d.getElementById('customerChatSettings');
-  openSettings.click();
-  assert.ok(settings.open);
-  assert.ok(profile.inert);
-  assert.equal(d.activeElement.id,'customerChatSettingsTitle');
-  settings.close();
   assert.ok(profile.open);
-  assert.equal(profile.inert,false);
-  assert.equal(d.activeElement,openSettings);
-  openSettings.click();
+  assert.ok(profile.contains(settings));
+  assert.equal(settings.tagName,'DIV');
+  assert.equal(settings.hidden,false);
+  assert.ok(settings.querySelector('.chat-settings-notifications'));
+  assert.equal(Boolean(profile.inert),false);
+  assert.equal(d.activeElement.id,'profileTitle');
+  profile.close();
+  assert.equal(d.activeElement.id,'openProfile');
+  d.getElementById('openProfile').click();
   cartButton.click();
-  assert.equal(settings.open,false);
   assert.equal(profile.open,false);
   assert.ok(d.getElementById('checkout').open);
   d.querySelector('.dock-menu').click();
