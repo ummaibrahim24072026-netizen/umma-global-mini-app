@@ -1967,7 +1967,7 @@ function setOwnerPage(page){
  if(page!=='home')$('webOverviewStatus').textContent='';
  $('ownerHome').hidden=page!=='home';
  $('ownerMore').hidden=page!=='more';
- $('webOverviewTitle').textContent=({home:'Рабочий кабинет',finance:'Финансы и касса',more:'Все разделы',analytics:'Статистика приложения',storefront:'Настройки витрины'})[page]||'Рабочий кабинет';
+ $('webOverviewTitle').textContent=({home:'Обзор бизнеса',finance:'Финансы и касса',more:'Все разделы',analytics:'Статистика приложения',storefront:'Настройки витрины'})[page]||'Рабочий кабинет';
  $('ownerFinanceNav').setAttribute('aria-current',String(page==='finance'));
  $('ownerMoreNav').setAttribute('aria-current',String(['more','analytics','storefront'].includes(page)));
  const ops=overview.querySelector('.work-overview-operations');
@@ -1985,6 +1985,8 @@ function ownerLinks(){
 }
 function ownerAction(action,filter){
  if(!ownerView())return;
+ if(action==='cash'){action='finance';$('ownerFinanceViews').querySelector('[data-owner-finance-view=cash]').click();}
+ else if(action==='finance')$('ownerFinanceViews').querySelector('[data-owner-finance-view=sales]').click();
  if(['finance','more','analytics','storefront'].includes(action))tab('overview',undefined,undefined,null,action);
  else tab(action,overviewLocation.value,filter);
  if(action==='pos'&&currentTab==='pos')void window.ummaCounterFullscreen?.enter();
@@ -2014,12 +2016,13 @@ function clearOverview() {
   setOverviewCounter(field, '—', false);
  }
  $('webOverviewStock').hidden = true;
- $('ownerSoldOutHint').textContent='Наличие, стоп-продажа, цены';
+ $('ownerSoldOutHint').textContent='';$('ownerSoldOutHint').hidden=true;
 }
-async function loadOverview() {
+async function loadOverview(force=false) {
  if (currentTab !== 'overview' || !overviewLocation.value || document.hidden) return;
  if(!ownerView() || ownerPage==='finance')void salesOverview?.refresh();
  if(ownerView() && ownerPage!=='home')return;
+ if(ownerView())void salesOverview?.refreshHome({force:force===true});
  const id = overviewLocation.value;
  if (overviewRequest?.id === id) return;
  const request = {id};
@@ -2041,7 +2044,8 @@ async function loadOverview() {
    return item;
   }));
   $('webOverviewStock').hidden = soldOut.length === 0;
-  $('ownerSoldOutHint').textContent=soldOut.length?'Закончились: '+soldOut.length+' · наличие и меню':'Наличие, стоп-продажа, цены';
+  $('ownerSoldOutHint').textContent=soldOut.length?'Закончились позиции: '+soldOut.length+'. Проверьте меню.':'';
+  $('ownerSoldOutHint').hidden=!soldOut.length;
   overviewHasMetrics = true;
   status.textContent = '';
  } catch (error) {
@@ -2335,11 +2339,12 @@ if(storefrontPanel){
 }
 overviewLocation.onchange = () => {
  ownerLinks();
+ salesOverview?.clearHome();
  clearOverview();
  updateOverviewLinks();
  void loadOverview();
 };
-$('webOverviewRefresh').onclick = loadOverview;
+$('webOverviewRefresh').onclick = () => loadOverview(true);
 document.addEventListener('umma:staff-inbox-counts',event=>{
  const unread=Number(event.detail?.unread)||0;
  const badge=$('ownerMoreUnread');badge.textContent=unread>99?'99+':String(unread);badge.hidden=!unread;
@@ -2597,9 +2602,10 @@ $('ownerFinanceNav').hidden=!owner;
 $('ownerMoreNav').hidden=!owner;
 $('ownerFinanceViews').hidden=!owner;
 if(owner){
- $('webSales').dataset.ownerFinanceView='cash';
- $('webSalesTitle').textContent='Период отчёта';
+ $('webSales').dataset.ownerFinanceView='sales';
+ $('webSalesTitle').textContent='Финансовый отчёт';
  document.querySelector('[data-web-tab="overview"] span').textContent='Главная';
+ document.querySelector('#webMainHeader .web-brand small').textContent='Кабинет владельца';
  overview.querySelector('.owner-cash-details').open=false;
  overview.querySelector('.owner-payment-history').open=false;
 }
