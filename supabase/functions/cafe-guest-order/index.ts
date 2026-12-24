@@ -81,12 +81,17 @@ async function receiptFor(db: ReturnType<typeof createClient>, orderId: string) 
   return {};
  }
  const cash=data.cafe_payment_receipts[0];
+ const isGreenSm=!data.grab_delivery&&data.order_type==='delivery'&&data.dispatch_mode==='manual'&&data.requires_prepayment&&data.customer_telegram_id==null&&data.courier_telegram_id==null;
+ // The customer receipt exposes only the provider classification, never the staff/customer IDs.
+ // The client must not open UMMA courier chat for Grab/Green or an unknown manual delivery.
+ const inhouse=data.order_type==='delivery'&&!data.grab_delivery&&!isGreenSm&&!data.green_sm_stage&&!data.green_sm_tracking_url&&
+  (['nearest','broadcast'].includes(data.dispatch_mode)||data.courier_telegram_id!=null);
  return {
   totalVnd:data.total_vnd,orderType:data.order_type,paymentMethod:data.payment_method,paymentStatus:data.payment_status,status:data.status,
   items:data.cafe_order_items.map(({product_name_ru,product_name_en,product_name_vi,quantity,unit_price_vnd,line_total_vnd,combo_components})=>({
    name_ru:product_name_ru,name_en:product_name_en,name_vi:product_name_vi,quantity,unitPriceVnd:unit_price_vnd,lineTotalVnd:line_total_vnd,comboComponents:combo_components,
   })),
-  isGreenSm:!data.grab_delivery&&data.order_type==='delivery'&&data.dispatch_mode==='manual'&&data.requires_prepayment&&data.customer_telegram_id==null&&data.courier_telegram_id==null,
+  isGreenSm,dispatchMode:inhouse?'inhouse':null,
   grabDelivery:data.grab_delivery,
   ...(data.grab_delivery?{deliveryStatus:data.delivery_status}:{}),
   greenSmStage:data.grab_delivery?null:data.green_sm_stage,greenSmTrackingUrl:data.green_sm_tracking_url,
