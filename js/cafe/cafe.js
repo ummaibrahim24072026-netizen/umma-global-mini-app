@@ -17,6 +17,7 @@
   const menuCategories = [
     { id: "soups", label: "Супы", skus: ["SHURPA", "BORSCHT"] },
     { id: "mains", label: "Горячее", skus: ["PLOV", "MANTI", "CHICKEN-LEG-SALAD", "QURUTOB"] },
+    { id: "grill", label: "Шашлык", skus: ["GRILLED-WINGS-UMMA-16"] },
     { id: "salads", label: "Салаты", skus: ["SALAD", "OLIVIER", "VINAIGRETTE", "CRUNCHY-SALAD"] },
     { id: "bakery", label: "Выпечка", skus: ["FLATBREAD", "KULCHA", "SAMSA", "SAMSA-CHICKEN", "CHEESE-KHACHAPURI", "COOKIE", "BAKLAVA-PEANUT"] },
     { id: "desserts", label: "Десерты", skus: ["CROISSANT", "BAKLAVA-ALMOND", "BAKLAVA-WALNUT", "DESSERT-PLOMBIR", "DESSERT-HONEY", "DESSERT-RED-VELVET", "DESSERT-CHOCOLATE", "DESSERT-NAPOLEON", "DESSERT-AFRICA"] },

@@ -6,7 +6,7 @@ const products=[{id:'def936dc-6c57-4b06-ac32-cdf6a736c238',sku:'UMMA-CAFE-SHURPA
 const mixedCatalog=[
  ['drink','AYRAN-500'], ['samsa-pumpkin','SAMSA-PUMPKIN'], ['salad','SALAD'],
  ['half-plov','PLOV-HALF'], ['syrniki','BREAKFAST-SYRNIKI'], ['sauce','ADJIKA'], ['samsa-chicken','SAMSA-CHICKEN'],
- ['plov','PLOV'], ['ugro','UGRO-NOODLE-SOUP'], ['wings','GRILLED-CHICKEN-WINGS'],
+ ['plov','PLOV'], ['ugro','UGRO-NOODLE-SOUP'], ['wings','GRILLED-CHICKEN-WINGS'], ['qa-wings-umma','GRILLED-WINGS-UMMA-16'],
  ['other','BREAKFAST-MENEMEN']
 ].map(([id,sku])=>({id,sku:'UMMA-CAFE-'+sku,name_ru:id,price_vnd:50000}));
 mixedCatalog.push({id:'extra-lamb-fixture',sku:'UMMA-CAFE-SHURPA-EXTRA-LAMB',name_ru:'Добавка к шурпе — мясо ягнёнка',price_vnd:30000},{id:'6026b30e-040b-4999-a07f-a8dfde30ac54',name_ru:'Добавка к шурпе — мясо ягнёнка',price_vnd:30000});
@@ -20,12 +20,12 @@ const dom=new JSDOM(html,{url:'https://example.com/menu/?point=partner-01',runSc
 const w=dom.window,d=w.document;await new Promise(r=>setTimeout(r,10));
 assert.equal(d.getElementById('menuLanguage').options.length,12);
 const cardOrder=()=>[...d.querySelectorAll('[data-card]')].map(card=>card.dataset.card);
-const fullOrder=['other',products[0].id,'ugro','plov','wings','salad','samsa-chicken','samsa-pumpkin',products[1].id,'drink','sauce'];
+const fullOrder=['other',products[0].id,'ugro','plov','wings','qa-wings-umma','salad','samsa-chicken','samsa-pumpkin',products[1].id,'drink','sauce'];
 assert.deepEqual([...d.querySelectorAll('#categories [data-category]')].map(button=>button.dataset.category),
  ['all','breakfast','soups','mains','grill','salads','bakery','desserts','drinks','sauces']);
 assert.deepEqual(cardOrder(),fullOrder,'the full menu follows the visible category order');
 for(const [category,expected] of [
- ['soups',[products[0].id,'ugro']], ['mains',['plov']],
+ ['soups',[products[0].id,'ugro']], ['mains',['plov']], ['grill',['wings','qa-wings-umma']],
  ['bakery',['samsa-chicken','samsa-pumpkin']], ['all',fullOrder]
 ]){
  d.querySelector('[data-category="'+category+'"]').click();
