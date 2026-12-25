@@ -74,6 +74,7 @@ try{
  // Exercise category/search intersection with distinct dishes and ambiguous names.
  const extra=[
   ['soup','SHURPA','Шурпа'],['chicken','CHICKEN-LEG-SALAD','Куриный окорочок с салатом'],
+  ['qa-wings-umma','GRILLED-WINGS-UMMA-16','QA блюдо Шашлык'],
   ['salad','CRUNCHY-SALAD','Салат Хрустящий'],['bread','FLATBREAD','Лепёшка'],
   ['dessert','CROISSANT','Круассан'],['tea','GREEN-TEA-900','Чай зелёный'],['sauce','ADJIKA','Аджика']
  ];
@@ -81,10 +82,13 @@ try{
  await w.ummaCafe.refreshMenu();
  assert.equal(d.querySelector('[data-product-card="tea"] .cafe-product-weight').textContent,'900 мл','drink volume stays exact');
  const category=id=>d.querySelector('[data-menu-category="'+id+'"]');
- assert.equal(d.querySelectorAll('.cafe-category-heading').length,8,'all sections grouped; unknown SKU stays visible');
+ assert.equal(d.querySelectorAll('.cafe-category-heading').length,9,'all sections grouped; unknown SKU stays visible');
  assert.equal(d.querySelector('.cafe-category-heading').textContent,'Супы1');
  assert.equal(category('all').getAttribute('aria-pressed'),'true');
  assert.ok(category('desserts'),'desserts separate from savoury bakery');
+ category('grill').click();
+ assert.deepEqual([...d.querySelectorAll('[data-product-card]')].map(card=>card.dataset.productCard),['qa-wings-umma']);
+ assert.match(category('grill').textContent,/Шашлык/);
  category('mains').click();
  assert.equal(d.querySelectorAll('[data-product-card]').length,2);
  assert.ok(d.querySelector('[data-product-card="chicken"]'),'chicken with salad remains a main');
@@ -96,7 +100,7 @@ try{
  search('Плов');assert.equal(d.querySelectorAll('[data-product-card]').length,0,'search intersects selected category');
  assert.equal(d.getElementById('cafeMenuReset').hidden,false);
  d.getElementById('cafeMenuReset').click();
- assert.equal(d.querySelectorAll('[data-product-card]').length,9);
+ assert.equal(d.querySelectorAll('[data-product-card]').length,10);
  assert.equal(category('all').getAttribute('aria-pressed'),'true');
  assert.equal(d.getElementById('cafeMenuSearch').value,'');
  assert.equal(d.querySelector('[data-product-card="plov"] .cafe-card-quantity strong').textContent,'1','cart survives category reset');
