@@ -425,6 +425,8 @@ function renderTables(){
   tableOverview.textContent=saleTable?'Стол '+saleTable+' выбран':tablesReady()?'Открытых счетов: '+occupied:'Проверяем счета';}
  const details=$('counterTableItems');
  $('counterTableBill').hidden=!order;
+ $('counterTableAddProducts').hidden=!canAddCounterPaymentOrder(order);
+ $('counterTableAddProducts').disabled=busy||!tablesReady()||!current;
  $('counterTableEdit').hidden=!canEditCounterOrder(order);
  $('counterTableEdit').disabled=busy||!tablesReady()||!current;
  $('counterTablePay').hidden=!deferredTableOrder(order)||!needsCounterPayment(order);
@@ -635,8 +637,8 @@ function paymentFields(){
   const bankQuote=bankPreview?bankQuotes.get(selectedMethod):null;
   fxInfo.hidden=!fx&&!bankPreview;
   if(fx)fxInfo.textContent=fxReady()?'К оплате ≈ '+fxFormat(Math.ceil(due/activeFxQuote().vndPerUnit*100)/100)+' · 1 '+fxCurrency()+' = '+money(activeFxQuote().vndPerUnit)+' · Google Finance · '+new Date(activeFxQuote().quotedAt).toLocaleString('ru-RU'):'Ожидаем актуальный курс Google Finance';
-  else if(bankPreview)fxInfo.textContent=bankQuote?'К оплате ≈ '+foreignAmount({currency:bankQuote.currency,amount:due/bankQuote.vndPerUnit})+' · Google Finance'
-   :bankQuoteRequests.has(selectedMethod)?'Получаем курс Google Finance…':'Курс будет проверен при открытии реквизитов.';
+  else if(bankPreview)fxInfo.textContent=bankQuote?'К оплате ≈ '+foreignAmount({currency:bankQuote.currency,amount:due/bankQuote.vndPerUnit})+' · '+(bankQuote.source==='ExchangeRate-API'?'ExchangeRate-API':'Google Finance')
+   :bankQuoteRequests.has(selectedMethod)?'Получаем актуальный курс…':'Курс будет проверен при открытии реквизитов.';
  $('posCash').disabled=!activeCash||busy;
  syncCounterLocation();
  const planned=[...cart.values()].some(line=>line.product.preorderRevision);
@@ -1606,6 +1608,10 @@ editForm.onsubmit=async event=>{
   updateCounterEditTotal();
  }
 };
+$('counterTableAddProducts').onclick=()=>{
+ if($('counterTableAddProducts').disabled)return;
+ void openCounterEdit(openTableBill(saleTable),true);
+};
 $('counterTableEdit').onclick=()=>{void openCounterEdit(openTableBill(saleTable));};
 function syncPaymentChat(){
  const button=$('counterPaymentChat');
@@ -1887,7 +1893,7 @@ $('counterCheckout').onclick=()=>{
 $('counterAddProducts').onclick=()=>{
  if(busy||payOrder)return;
  setCounterView('sale');
- $('posSearch').focus({preventScroll:true});
+ openCounterCatalog();
 };
 $('counterNewSale').onclick=()=>{setCounterView('sale',{draft:true});syncCustomerScreen(true);};
 document.querySelectorAll('[data-counter-view]').forEach(button=>{
@@ -2523,12 +2529,13 @@ if($('posClearCart'))$('posClearCart').onclick=()=>{
  if(busy||!cart.size||counterView!=='sale'||!window.confirm('Очистить только текущую корзину? Уже оформленные заказы не изменятся.'))return;
  cart.clear();resetSaleService();renderCart();menu();syncCustomerScreen(true);
 };
-$('posBackToProducts').onclick=()=>{
+function openCounterCatalog(){
  delete $('counterSale').dataset.basket;
  $('counterContent').scrollTop=0;
  updateCartJump();
  $('posSearch').focus({preventScroll:true});
-};
+}
+$('posBackToProducts').onclick=openCounterCatalog;
 $('webLogout').onclick=async()=>{try{await api('logout');}catch{}auth.clear();location.replace(new URL('staff.html',location.href));};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;});$('webInstall').onclick=async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;}else notice('В меню браузера выберите «Установить приложение» или «Добавить на главный экран». В Safari: «Поделиться» → «На экран Домой».');};
 $('counterMessageOpen').onclick=()=>{

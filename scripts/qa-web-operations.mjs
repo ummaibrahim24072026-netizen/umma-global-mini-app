@@ -31,7 +31,7 @@ for(const [method,service] of [['cash','dine_in'],['qr','pickup'],['qr','deliver
   {id:'ugro',name_ru:'Угро',price_vnd:90000,sku:'UMMA-CAFE-UGRO-NOODLE-SOUP'},
  ],inventory:[],locations:[{id:'cafe',delivery_zone:zones}]};
  else if(url.endsWith('?paymentQuote='+method)){
-  out={ok:true,currency,vndPerUnit:method==='sber'?312:56,quotedAt:new Date().toISOString(),source:'Google Finance'};
+  out={ok:true,currency,vndPerUnit:method==='sber'?312:56,quotedAt:new Date().toISOString(),source:method==='kaspi'?'ExchangeRate-API':'Google Finance'};
  }
  else{assert.ok(b.initData?.startsWith('web:'));if(b.action==='me')out={ok:true,user:{id:1000000000001,name:'Cashier',role:'employee'},assignments:[{location_id:'cafe',staff_role:'cashier',can_accept_payments:true}],locations:[{id:'cafe',name:'UMMA'}]};
  else if(b.action==='list')out.orders=created?[{
@@ -159,14 +159,24 @@ for(const [method,service] of [['cash','dine_in'],['qr','pickup'],['qr','deliver
   d.getElementById('posDeliveryMap').click();
  }
  assert.equal(checkout.disabled,false);
+ d.getElementById('posCartJump').click();
+ assert.equal(d.getElementById('counterSale').dataset.basket,'open');
  checkout.click();
  assert.equal(d.getElementById('counterSale').hidden,true);
  assert.equal(d.getElementById('counterSummaryToolbar').hidden,false);
+ d.getElementById('counterAddProducts').click();
+ assert.equal(d.getElementById('counterSale').hidden,false);
+ assert.equal(d.getElementById('counterSale').dataset.basket,undefined,'returning from draft payment reveals the mobile catalog');
+ assert.equal(d.querySelector('[data-pos-service='+service+']').getAttribute('aria-pressed'),'true','service persists');
+ assert.match(d.getElementById('posTotal').textContent,/25/,'draft items persist');
+ assert.equal(created,0,'returning to catalog does not create an order');
+ checkout.click();
+ assert.equal(d.getElementById('counterSale').hidden,true);
  d.querySelector('[data-counter-method='+method+']').click();await tick();d.getElementById('posCash').value='50000';
  if(['sber','kaspi'].includes(method)){
   const preview=d.getElementById('posFxInfo');
   assert.equal(preview.hidden,false);
-  assert.match(preview.textContent,method==='sber'?/80,13.*Google Finance/:/446,43.*Google Finance/);
+  assert.match(preview.textContent,method==='sber'?/80,13.*Google Finance/:/446,43.*ExchangeRate-API/);
  }
  if(method==='cash'){
   const field=d.getElementById('posCash');
@@ -812,3 +822,114 @@ console.log('PASS counter payment, customer display and authorized incoming mess
  w.close();
 }
 console.log('PASS counter table selection, one deferred bill, add-ons, cash settlement, empty order cancellation and table reuse.');
+
+{
+ // Actual staffed POS entrypoint: select configured combo, open the mobile basket,
+ // select a table, add another item, then append to that same unpaid table bill.
+ const dom=new JSDOM(html,{runScripts:'outside-only',url:'https://qa.invalid/staff.html?work=pos',pretendToBeVisual:true});
+ const w=dom.window,d=w.document,byId=id=>d.getElementById(id);
+ w.AbortSignal=AbortSignal;w.scrollTo=()=>{};w.ummaKitchen={open(){}};
+ w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
+ w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'));};
+ const drink=(id,name_ru,surchargeVnd)=>({id,productId:id,name_ru,unit:'ml',amount:500,portions:1,availablePortions:10,priceVnd:40000,surchargeVnd});
+ const config={mode:'fixed',basePriceVnd:170000,fixed:[],extras:[],groups:[{id:'drink',kind:'drink',defaultId:'ayran',
+  options:[drink('ayran','Айран',0),drink('compote','Компот',5000)]}]};
+ const dishes=[{id:'combo',name_ru:'Тестовое комбо',sku:'UMMA-COMBO-TEST',price_vnd:170000,comboConfiguration:config},
+  {id:'extra',name_ru:'Тестовая добавка',sku:'UMMA-CAFE-EXTRA',price_vnd:20000}];
+ const comboSelection={choices:{drink:'compote'},extras:{}};
+ let bill=null,created=0,amended=0,settled=0;
+ w.fetch=async(url,o)=>{
+  const request=JSON.parse(o?.body||'{}');const out={ok:true};
+  if(url.includes('cafe-guest-order?catalog=1'))out.products=dishes.map(p=>({...p,available:10}));
+  else if(url.endsWith('cafe-menu'))Object.assign(out,{products:dishes,inventory:[],inventoryControlEnabled:true});
+  else if(request.action==='me')Object.assign(out,{user:{id:100,role:'employee',name:'QA cashier'},
+    assignments:[{location_id:'qa-cafe',staff_role:'kitchen',can_accept_payments:true}],
+    locations:[{id:'qa-cafe',name:'QA cafe',ready_stock_enabled:true}]});
+  else if(request.action==='list')out.orders=bill?[bill]:[];
+  else if(request.staffOrder){
+   created++;
+   assert.equal(request.customerName,'Стол №3');
+   assert.equal(request.paymentTiming,'later');
+   assert.equal(request.paymentMethod,'cash');
+   assert.deepEqual(request.items,[{productId:'combo',quantity:1,comboSelection,expectedUnitPriceVnd:175000},
+     {productId:'extra',quantity:1}]);
+   bill={id:'table-combo-bill',order_number:102,location_id:'qa-cafe',order_type:'dine_in',customer_name:'Стол №3',
+     status:'ready',created_via:'staff',staffRole:'kitchen',canAcceptPayments:true,payment_method:'cash',
+     payment_status:'pending',payment_timing:'later',requires_prepayment:false,total_vnd:195000,
+     cafe_order_items:[{id:'combo-original',product_name_ru:'Тестовое комбо',quantity:1,unit_price_vnd:175000,combo_components:[config.groups[0].options[1]]},
+       {id:'extra-original',product_name_ru:'Тестовая добавка',quantity:1,unit_price_vnd:20000}]};
+   out.order={id:bill.id,orderNumber:bill.order_number,totalVnd:bill.total_vnd};
+  }else if(url.endsWith('cafe-counter-edit')){
+   assert.equal(request.orderId,'table-combo-bill');
+   assert.equal(bill.payment_status,'pending');
+   if(request.action==='load')Object.assign(out,{revision:'1'.repeat(32),lines:bill.cafe_order_items,deliveryFee:0,discount:0});
+   else if(request.action==='save'){
+    assert.deepEqual(request.changes,[],'the existing combo must remain intact');
+    assert.deepEqual(request.additions,[{productId:'extra',quantity:1,expectedUnitPriceVnd:20000}]);
+    amended++;
+    bill={...bill,total_vnd:215000,cafe_order_items:[...bill.cafe_order_items,
+     {id:'extra-second',product_name_ru:'Тестовая добавка',quantity:1,unit_price_vnd:20000}]};
+    out.totalVnd=bill.total_vnd;
+   }
+  }else if(request.action==='settle'){
+   assert.equal(request.orderId,'table-combo-bill');
+   assert.equal(request.expectedAmount,215000);
+   settled++;
+   bill={...bill,payment_status:'paid'};
+   out.order={status:'ready',paymentStatus:'paid'};
+  }
+  return Response.json(out);
+ };
+ for(const script of ['web-session'])w.eval(readFileSync('js/cafe/'+script+'.js','utf8'));
+ w.ummaStaffAuth.save('a'.repeat(64));
+ for(const script of ['order-requests','combo-configurator','web-operations'])w.eval(readFileSync('js/cafe/'+script+'.js','utf8'));
+ const comboCard=()=>d.querySelector('[data-pos-add="combo"]');
+ const table=d.querySelector('[data-counter-table="3"]');
+ await until(()=>comboCard()&&!byId('counterTableGrid').querySelector('button').disabled);
+ comboCard().click();
+ const dishDialog=byId('posDishDialog');
+ assert.equal(dishDialog.open,true);
+ dishDialog.querySelector('[data-combo-choice="drink"][value="compote"]').click();
+ dishDialog.querySelector('[data-combo-submit]').click();
+ byId('posCartJump').click();
+ assert.equal(byId('counterSale').dataset.basket,'open');
+ d.querySelector('[data-pos-service="dine_in"]').click();
+ table.click();
+ byId('posBackToProducts').click();
+ assert.equal(byId('counterSale').dataset.basket,undefined,'mobile catalog opens from selected-table draft');
+ assert.equal(table.getAttribute('aria-pressed'),'true');
+ assert.match(byId('posCart').textContent,/Тестовое комбо/);
+ assert.match(byId('posCart').textContent,/Компот/);
+ d.querySelector('[data-pos-add="extra"]').click();
+ byId('posCartJump').click();
+ assert.match(byId('posTotal').textContent,/195[.\s]000/);
+ assert.equal(created,0);
+ byId('counterCheckout').click();
+ await until(()=>created===1&&table.hasAttribute('data-occupied')&&!byId('counterTableAddProducts').disabled);
+ assert.equal(settled,0);
+ assert.equal(byId('counterTableAddProducts').hidden,false,'unpaid table offers an explicit add-only action');
+ byId('counterTableAddProducts').click();
+ const editor=byId('counterOrderEdit');
+ await until(()=>editor.open&&!byId('counterOrderEditFields').hidden);
+ assert.equal(editor.querySelector('[data-edit-remove="0"]'),null,'original combo cannot be removed in add-only mode');
+ assert.match(editor.textContent,/Тестовое комбо/);
+ const picker=byId('counterOrderEditProduct');
+ picker.value='extra';picker.dispatchEvent(new w.Event('change',{bubbles:true}));
+ byId('counterOrderEditAdd').click();
+ dishDialog.querySelector('[data-pos-dish-submit]').click();
+ assert.match(byId('counterOrderEditTotal').textContent,/215[.\s]000/);
+ byId('counterOrderEditForm').dispatchEvent(new w.Event('submit',{cancelable:true}));
+ await until(()=>amended===1&&!editor.open&&/215[.\s]000/.test(table.textContent));
+ assert.equal(created,1,'add-only must not create another order');
+ assert.equal(settled,0);
+ byId('counterTablePay').click();
+ await until(()=>!byId('counterPayment').hidden&&!byId('posSubmit').disabled);
+ assert.match(byId('counterPaymentSummary').textContent,/215[.\s]000/);
+ byId('posCash').value='215000';
+ byId('posForm').dispatchEvent(new w.Event('submit',{cancelable:true}));
+ await until(()=>settled===1&&byId('counterTableAddProducts').hidden);
+ assert.equal(byId('counterPaymentEdit').hidden,true,'no add-only action after payment');
+ assert.equal(created,1);assert.equal(amended,1);assert.equal(settled,1);
+ w.close();
+}
+console.log('PASS counter combo/table draft, mobile catalog restore, same unpaid bill additions and paid guard.');

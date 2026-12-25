@@ -1,6 +1,6 @@
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.99.1';
 import {verifyWebStaffSession} from '../_shared/web-staff-auth.ts';
-import {googleRubleQuote,googleTengeQuote} from '../cafe-guest-order/ruble-rate.ts';
+import {paymentQuote} from '../cafe-guest-order/ruble-rate.ts';
 
 const headers={
   'Access-Control-Allow-Origin':'*',
@@ -20,7 +20,7 @@ const messages:Record<string,[number,string]>={
   DELIVERY_OUTSIDE_ZONE:[400,'Этот адрес вне зоны доставки выбранного кафе.'],
   COUNTER_ACCESS:[403,'Нет доступа к оплате этого заказа.'],
   COUNTER_UNAVAILABLE:[409,'Для этого способа оплаты ещё не настроены реквизиты.'],
-  COUNTER_KZT_RATE:[409,'Курс тенге в Google Finance недоступен. Повторите позже или выберите другой способ оплаты.'],
+  COUNTER_KZT_RATE:[409,'Курс тенге недоступен. Повторите позже или выберите другой способ оплаты.'],
   COUNTER_RATE:[409,'Курс рубля или реквизиты недоступны. Выберите другой способ оплаты или повторите позже.'],
   COUNTER_METHOD_CHANGED:[409,'Способ оплаты уже изменился. Откройте заказ заново.'],
   COUNTER_PAYMENT_PROOF:[409,'К заказу приложен чек. Сначала проверьте поступление оплаты.'],
@@ -54,11 +54,11 @@ Deno.serve(async req=>{
     const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false,autoRefreshToken:false}});
     const actor=await verifyWebStaffSession(db,String(body.initData||''));
     const needsQuote=action==='create'||action==='switch';
-    const quote=needsQuote&&['rub','sber'].includes(method)?await googleRubleQuote():null;
-    const tenge=needsQuote&&['tenge','kaspi'].includes(method)?await googleTengeQuote():null;
+    const quoteMethod=needsQuote?(['rub','sber'].includes(method)?'sber':['tenge','kaspi'].includes(method)?'kaspi':null):null;
+    const quote=quoteMethod?await paymentQuote(quoteMethod):null;
     const {data,error}=await db.rpc('cafe_counter_foreign_payment',{
       p_actor:actor,p_action:action,
-      p_args:{locationId,orderId,method,requestKey,items,orderType,deliveryAddress,customerPhone,vndPerRub:quote?.vndPerRub,vndPerKzt:tenge?.vndPerKzt,quotedAt:(quote||tenge)?.quotedAt,
+      p_args:{locationId,orderId,method,requestKey,items,orderType,deliveryAddress,customerPhone,vndPerRub:quote?.currency==='RUB'?quote.vndPerUnit:undefined,vndPerKzt:quote?.currency==='KZT'?quote.vndPerUnit:undefined,quotedAt:quote?.quotedAt,
         expectedMethod:typeof body.expectedMethod==='string'?body.expectedMethod:undefined,
         expectedAmount:typeof body.expectedAmount==='number'&&Number.isFinite(body.expectedAmount)?body.expectedAmount:undefined,
         tenderedAmountVnd:Number.isSafeInteger(body.tenderedAmountVnd)?body.tenderedAmountVnd:undefined,

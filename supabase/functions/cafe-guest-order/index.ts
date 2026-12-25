@@ -1,65 +1,10 @@
-import {googleCashQuote,googleRubleQuote,googleTengeQuote} from './ruble-rate.ts';
+import {googleRubleQuote,paymentQuote} from './ruble-rate.ts';
 import {assortmentClient} from '../_shared/cafe-assortment-auth.ts';
 import {paymentFor} from '../cafe-my-orders/payment.ts';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.95.3';
 const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Headers':'content-type','Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'};
 const reply=(v:unknown,status=200)=>new Response(JSON.stringify(v),{status,headers});
 const cafeId='e22788bd-4734-4b3a-911e-ba103d52617a';
-async function primaryPaymentQuote(method:string){
- if(method==='sber'){
-  const quote=await googleRubleQuote();
-  return quote&&{currency:'RUB',vndPerUnit:Number(quote.vndPerRub),quotedAt:quote.quotedAt,source:'Google Finance'};
- }
- if(method==='kaspi'){
-  const quote=await googleTengeQuote();
-  return quote&&{currency:'KZT',vndPerUnit:Number(quote.vndPerKzt),quotedAt:quote.quotedAt,source:'Google Finance'};
- }
- if(method==='usd'||method==='eur')return googleCashQuote(method==='usd'?'USD':'EUR');
- return null;
-}
-type GuestQuote={currency:string,vndPerUnit:number,quotedAt:string,source:string};
-const guestFxCache=new Map<string,{quote:GuestQuote,until:number}>();
-const guestFxRequests=new Map<string,Promise<GuestQuote|null>>();
-let backupFx: {rates:Record<string,number>,quotedAt:string,until:number}|null=null;
-let backupRequest:Promise<typeof backupFx>|null=null;
-async function backupRates(){
- if(backupFx&&Date.now()<backupFx.until)return backupFx;
- if(backupRequest)return backupRequest;
- backupRequest=(async()=>{
-  try{
-   const res=await fetch('https://open.er-api.com/v6/latest/USD',{signal:AbortSignal.timeout(5000)});
-   if(!res.ok)return null;
-   const data=await res.json();
-   const timestamp=Number(data.time_last_update_unix)*1000;
-   if(data.result!=='success'||data.base_code!=='USD'||!Number.isFinite(timestamp)||timestamp>Date.now()+60000||Date.now()-timestamp>=72*3600000)return null;
-   backupFx={rates:data.rates,quotedAt:new Date(timestamp).toISOString(),until:Date.now()+3600000};
-   return backupFx;
-  }catch{return null;}
- })().finally(()=>{backupRequest=null;});
- return backupRequest;
-}
-async function paymentQuote(method:string):Promise<GuestQuote|null>{
- if(!['sber','kaspi','usd','eur'].includes(method))return null;
- const cached=guestFxCache.get(method),age=method==='usd'||method==='eur'?86400000:72*3600000;
- if(cached&&Date.now()<cached.until)return cached.quote;
- const pending=guestFxRequests.get(method);if(pending)return pending;
- const task=(async()=>{
-  // Start the independent backup at the same time, but prefer Google Finance.
-  const backup=backupRates();
-  const primary=await Promise.race([primaryPaymentQuote(method),new Promise<null>(resolve=>setTimeout(()=>resolve(null),8500))]);
-  if(primary){guestFxCache.set(method,{quote:primary,until:Math.min(Date.now()+300000,Date.parse(primary.quotedAt)+age)});return primary;}
-  const rates=await backup;
-  const currency=method==='sber'?'RUB':method==='kaspi'?'KZT':method.toUpperCase();
-  const bounds=currency==='RUB'?[10,10000]:currency==='KZT'?[1,1000]:[1000,100000];
-  const rate=rates?Number(rates.rates.VND)/Number(rates.rates[currency]):NaN;
-  if(rates&&Date.now()-Date.parse(rates.quotedAt)<age&&Number.isFinite(rate)&&rate>=bounds[0]&&rate<=bounds[1]){
-   const quote={currency,vndPerUnit:Number(rate.toFixed(8)),quotedAt:rates.quotedAt,source:'ExchangeRate-API'};
-   guestFxCache.set(method,{quote,until:Math.min(Date.now()+300000,Date.parse(quote.quotedAt)+age)});return quote;
-  }
-  return cached&&Date.now()-Date.parse(cached.quote.quotedAt)<age?cached.quote:null;
- })().finally(()=>guestFxRequests.delete(method));
- guestFxRequests.set(method,task);return task;
-}
 async function guestPayment(db: ReturnType<typeof createClient>, order: any) {
  if(!['bank_transfer','cash'].includes(order.payment_method))return paymentFor(order);
  if(order.payment_status!=='pending'||['cancelled','completed'].includes(order.status))return null;

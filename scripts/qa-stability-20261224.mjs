@@ -49,3 +49,79 @@ const read=p=>readFileSync(p,'utf8');
  now=Date.parse('2026-12-25T03:00:00Z');assert.equal(await rates.googleCashQuote('USD'),null,'expired quote must never be reused');
  console.log('PASS foreign cash: verified recent quote reused on provider outage, real timestamp retained, expired quote blocked');
 }
+
+{
+ // Reproduce the real mismatch: public quote had a valid backup while staff
+ // attempted a Google-only conversion and got COUNTER_KZT_RATE.
+ const read=p=>readFileSync(p,'utf8');
+ const baseTime=Date.parse('2026-12-25T11:36:00Z');
+ let now=baseTime, backup=true, google=false, requests=[], rpcCalls=[], handler;
+ const backupTime=Date.parse('2026-12-25T00:02:31Z');
+ const context=vm.createContext({
+  Date:class extends Date{static now(){return now;}},AbortSignal,Response,
+  setTimeout:(fn,ms)=>setTimeout(fn,ms).unref(),
+  fetch:async url=>{
+   requests.push(url);
+   if(url.includes('open.er-api.com'))return new Response(JSON.stringify({
+    result:'success',base_code:'USD',time_last_update_unix:backupTime/1000,
+    rates:{VND:25000,KZT:500,RUB:80}
+   }),{status:backup?200:503});
+   if(google && url.includes('KZT-VND'))return new Response('<h1>Kazakhstani Tenge / Vietnamese dong</h1><span jsname="Pdsbrc"><span>55</span></span><div>Dec 25, 11:35:00 AM UTC</div>');
+   return new Response('unavailable',{status:503});
+  },
+  Deno:{serve:fn=>{handler=fn;},env:{get:()=> 'qa only'}},
+  createClient:()=>({rpc:async(name,args)=>{
+   assert.equal(name,'cafe_counter_foreign_payment');
+   rpcCalls.push(args);
+   if(['create','switch'].includes(args.p_action)&&['kaspi','tenge'].includes(args.p_args.method)&&!args.p_args.vndPerKzt)return {error:{message:'COUNTER_KZT_RATE'}};
+   if(['create','switch'].includes(args.p_action)&&['sber','rub'].includes(args.p_args.method)&&!args.p_args.vndPerRub)return {error:{message:'COUNTER_RATE'}};
+   return {data:{ok:true,paymentStatus:'pending',payment:{amount:2500}}};
+  }}),
+  verifyWebStaffSession:async()=>17,console
+ });
+ vm.runInContext(stripTypeScriptTypes(read('supabase/functions/cafe-guest-order/ruble-rate.ts').replace(/^export /gm,'')),context);
+ vm.runInContext(stripTypeScriptTypes(read('supabase/functions/cafe-counter-payment/index.ts').replace(/^import .*;\n/gm,'')),context);
+ const id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', key='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+ const req=body=>handler(new Request('https://qa.invalid',{method:'POST',body:JSON.stringify(body)}));
+ const create=method=>({action:'create',locationId:id,method,requestKey:key,items:[{productId:id,quantity:1}],initData:'qa'});
+ let guestHandler;
+ vm.runInNewContext(stripTypeScriptTypes(read('supabase/functions/cafe-guest-order/index.ts').replace(/^import .*;\n/gm,'')),{
+  Deno:{serve:fn=>{guestHandler=fn;},env:{get:()=> 'qa only'}},createClient:()=>({}),URL,Response,
+  paymentQuote:vm.runInContext('paymentQuote',context),console
+ });
+ const publicResponse=await guestHandler(new Request('https://qa.invalid?paymentQuote=kaspi'));
+ assert.equal(publicResponse.status,200);
+ const publicQuote=await publicResponse.json();
+ assert.equal(publicQuote.ok,true);
+ assert.equal(publicQuote.source,'ExchangeRate-API');
+ assert.equal(publicQuote.quotedAt,new Date(backupTime).toISOString());
+ assert.equal(publicQuote.vndPerUnit,50);
+ const result=await req(create('kaspi'));
+ assert.equal(result.status,201);
+ assert.equal((await result.json()).paymentStatus,'pending');
+ assert.equal(rpcCalls.at(-1).p_args.vndPerKzt,50);
+ assert.equal(rpcCalls.at(-1).p_args.quotedAt,new Date(backupTime).toISOString());
+ assert.equal(rpcCalls.at(-1).p_args.verified,false);
+ const switched=await req({action:'switch',method:'tenge',orderId:id,expectedMethod:'cash',initData:'qa'});
+ assert.equal(switched.status,200);
+ assert.equal(rpcCalls.at(-1).p_args.vndPerKzt,50);
+ assert.equal((await req(create('sber'))).status,201);
+ assert.equal(rpcCalls.at(-1).p_args.vndPerRub,312.5);
+ assert.equal((await req(create('rub'))).status,201);
+ assert.equal(rpcCalls.at(-1).p_args.vndPerRub,312.5);
+ now+=301000;backup=false;google=true;
+ const primary=await vm.runInContext("paymentQuote('kaspi')",context);
+ assert.equal(primary.source,'Google Finance');
+ assert.equal(primary.vndPerUnit,55);
+ assert.equal((await req(create('kaspi'))).status,201);
+ assert.equal(rpcCalls.at(-1).p_args.vndPerKzt,55);
+ now+=73*3600000;google=false;
+ const failed=await req(create('kaspi'));
+ assert.equal(failed.status,409,'Do not generate payment using expired quote');
+ assert.equal(rpcCalls.at(-1).p_args.vndPerKzt,undefined);
+ assert.equal(rpcCalls.at(-1).p_args.quotedAt,undefined);
+ assert.match((await failed.json()).error,/Курс тенге недоступен/);
+ assert.ok(requests.some(url=>url.includes('open.er-api.com')));
+ console.log('PASS staff/guest shared FX: Google unavailable, verified backup Kaspi/Tenge and Sber/RUB create/switch, Google priority restored, expired quote blocked, no auto-payment');
+}
+
