@@ -35,7 +35,7 @@ Deno.serve(async req => {
     let body;
     try { body = JSON.parse(raw); } catch { return fail('Проверьте данные запроса.', 400); }
     const { action, locationId, from, to, initData } = body ?? {};
-    if ((action !== 'companyReport' && (typeof locationId !== 'string' || !uuid.test(locationId))) ||
+    if ((action !== 'companyReport' && action !== 'expenseCatalog' && (typeof locationId !== 'string' || !uuid.test(locationId))) ||
         !validDay(from) || !validDay(to) || from > to || Date.parse(to) - Date.parse(from) > 30 * 86400000) {
       return fail('Выберите кафе и период до 31 дня.', 400);
     }
@@ -43,6 +43,20 @@ Deno.serve(async req => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
     const actor = await verifyWebStaffSession(db, String(initData ?? ''));
+    const expenseActions = {expenseCatalog:'catalog',expenseList:'list',expenseCreate:'create',expensePay:'pay',expenseRate:'rate',expenseRateSet:'rateSet',expenseWageCreate:'wageCreate',expenseWageCorrect:'wageCorrect',expenseFixedWageCreate:'fixedWageCreate',expenseFixedWageCorrect:'fixedWageCorrect'} as const;
+    if (Object.prototype.hasOwnProperty.call(expenseActions, action)) {
+      const {data,error}=await db.rpc('umma_finance_expenses',{
+        p_actor:actor,p_location:action==='expenseCatalog'?null:locationId,
+        p_action:expenseActions[action as keyof typeof expenseActions],
+        p_data:action==='expenseList'?{from,to}:body.expense??{},
+      });
+      if(error?.message==='FINANCE_ACCESS')return fail('Расходы доступны только владельцу.',403);
+      if(error?.message==='FINANCE_RECONCILE')return fail('Оплата и журнал не сходятся. Требуется сверка; не оплачивайте повторно.',409);
+      if(error?.code==='23505'||error?.message==='FINANCE_CONFLICT')return fail('Операция уже существует или сумма изменилась. Проверьте журнал.',409);
+      if(['FINANCE_INPUT','FINANCE_LOCATION'].includes(error?.message??''))return fail('Проверьте точку и данные расхода.',400);
+      if(error)throw error;
+      return reply({ok:true,...data});
+    }
     if (action === 'companyReport') {
       const { data, error } = await db.rpc('umma_company_finance_summary', {p_actor:actor,p_from:from,p_to:to});
       if (error?.message === 'COMPANY_FINANCE_ACCESS') return fail('Финансы компании доступны только владельцу.',403);

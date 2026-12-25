@@ -360,3 +360,20 @@
 .owner-company[data-company-coverage=expense] .owner-company-grid{grid-template-columns:1fr}
 .owner-company[data-company-coverage=planned] .owner-revenue-amount,.owner-company[data-company-coverage=planned] .owner-day-stats,.owner-company[data-company-coverage=planned] .owner-net-row,.owner-company[data-company-coverage=planned] .owner-company-hero>small{display:none}
 .owner-company[data-company-coverage=expense] .owner-revenue-amount,.owner-company[data-company-coverage=expense] .owner-day-stats,.owner-company[data-company-coverage=expense] .owner-net-row,.owner-company[data-company-coverage=expense] .owner-company-hero>small{display:none}
+
+/* Expense records: compact, owner-only forms inside the existing Finance workspace. */
+#financeExpenses{min-width:0;overflow-wrap:anywhere}
+#financeExpenses [hidden]{display:none!important}
+#financeExpenses label{display:grid;gap:4px;min-width:0;margin:8px 0;font-size:13px;font-weight:650;color:var(--owner-ink)}
+#financeExpenses input:not([type=checkbox]),#financeExpenses select{box-sizing:border-box;max-width:100%;width:100%;min-height:44px;border:1px solid #c8dfdf;border-radius:9px;padding:8px;background:white;color:#163b40;font-size:16px}
+#financeExpenses [data-finance-content]{display:grid;gap:12px;margin-top:12px}
+#financeExpenses form h3,#financeExpenses h3{margin:4px 0 8px;font-size:15px;color:#00656c}
+#financeExpenses button{min-height:44px;max-width:100%;white-space:normal}
+#financeExpenses [data-finance-rows]>div{padding:10px 0;border-bottom:1px solid #c8dfdf;font-size:13px}
+#financeExpenses label:has(input[type=checkbox]){grid-template-columns:auto minmax(0,1fr);align-items:start;gap:8px}
+#financeExpenses input[type=checkbox]{width:20px;height:20px;margin:0}
+
+#financeExpenses .finance-time-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#financeExpenses [data-finance-wage-preview]{background:#ecf9f8;border:1px solid #b9e5e2;border-radius:10px;padding:10px;color:#00656c;font-weight:750;font-size:14px}
+#financeExpenses :is(input,select,button):focus-visible{outline:3px solid #00b8c8;outline-offset:2px}
+@media(max-width:340px){#financeExpenses .finance-time-pair{grid-template-columns:1fr}}

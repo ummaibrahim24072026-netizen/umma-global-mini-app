@@ -151,6 +151,7 @@
     scope.onchange=render;
     period.onchange=()=>{dates.hidden=period.value!=='custom';if(!dates.hidden){dates.elements.start.value=selectedRange?.from||day(0);dates.elements.end.value=selectedRange?.to||day(0);return;}void refresh(true);};
     dates.onsubmit=e=>{e.preventDefault();const from=dates.elements.start.value,to=dates.elements.end.value;if(!from||!to||from>to||to>day(0)||Date.parse(to)-Date.parse(from)>30*86400000){status.textContent='Выберите период до 31 дня, не позднее сегодня.';return;}selectedRange={from,to};void refresh(true);};
+    window.ummaFinanceExpenses?.({api,money,visible,onChanged:()=>void refresh(true)});
     return {refresh};
   };
 })();

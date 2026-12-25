@@ -75,16 +75,16 @@
     const cogs=Number(summary.cogsVnd||0);
     const pendingCash=Number(summary.pendingCashHandoverVnd||0);
     const pendingCount=Number(summary.pendingCashHandovers||0);
-    const profit=revenue-cogs-expenses;
+
     return '<div class="accounting-metrics">'+
       '<article><small>Выручка по выданным оплаченным заказам</small><strong>'+money(revenue)+'</strong><span>'+Number(summary.completedPaidOrders||0)+' завершённых заказов</span></article>'+
       '<article><small>Себестоимость проданного</small><strong>'+money(cogs)+'</strong><span>По складским движениям готовой продукции</span></article>'+
-      '<article><small>Операционные расходы</small><strong>'+money(expenses)+'</strong><span>Оплачено: '+money(paidExpenses)+'</span></article>'+
-      '<article><small>Расчётный результат</small><strong>'+money(profit)+'</strong><span>Выручка − себестоимость − расходы</span></article>'+
+      '<article><small>Операционные расходы'+(summary.payrollRestricted?' (без зарплаты)':'')+'</small><strong>'+money(expenses)+'</strong><span>Оплачено: '+money(paidExpenses)+'</span></article>'+
+      '<article><small>Прибыль</small><strong>—</strong><span>Не подтверждена: необходима сверка себестоимости и расходов.</span></article>'+
       '<article><small>Учётная стоимость остатков</small><strong>'+money(stockValue)+'</strong><span>По средней стоимости на складе</span></article>'+
       '<article><small>Проведённые закупки</small><strong>'+money(purchases)+'</strong><span>Закупки увеличивают запасы и не списываются целиком в прибыль</span></article>'+
       '<article><small>Наличные к передаче администратору</small><strong>'+money(pendingCash)+'</strong><span>'+pendingCount+' передач ожидают подтверждения</span></article>'+
-      '</div><div class="accounting-note"><strong>Точность прибыли:</strong> показатель предварительный. Себестоимость отражается для блюд, привязанных к складским позициям, и заказов, проведённых после включения учётного склада. Проверьте начальные остатки и привязки меню перед использованием показателя как бухгалтерской отчётности.</div>'+
+      '</div><div class="accounting-note"><strong>Точность прибыли:</strong> прибыль не рассчитывается до сверки начальных остатков, фактической себестоимости, расходов и денежных движений. Декабрь 2026 — подготовительный период; 01.01.2027 — целевая дата начала сверенного учёта, а не подтверждение готовности.</div>'+
       '<h3>Последние закупки</h3>'+renderPurchaseList(5)+'<h3>Последние расходы</h3>'+renderExpenseList(5);
   }
   function renderStock() {
@@ -135,13 +135,13 @@
     if(!rows.length)return '<div class="accounting-empty">Расходов пока нет.</div>';
     return '<div class="accounting-list">'+rows.map(e=>{
       const remaining=Math.max(0,Number(e.amount_vnd||0)-Number(e.paid_amount_vnd||0));
-      const payButton=remaining>0?'<button type="button" data-record-expense-payment="'+esc(e.id)+'" data-remaining="'+remaining+'">Оплатить</button>':"";
+      const payButton=remaining>0?(e.category==='payroll'||e.expense_request_id?'<small>Оплата отражается владельцем в рабочем разделе «Финансы».</small>':'<button type="button" data-record-expense-payment="'+esc(e.id)+'" data-remaining="'+remaining+'">Оплатить</button>'):"";
       return '<article><div><strong>'+esc(e.description)+'</strong><small>'+esc(e.expense_date)+' · '+esc(categoryNames[e.category]||e.category)+' · '+esc(locationName(e.location_id))+'</small></div><div class="accounting-list-end"><strong>'+money(e.amount_vnd)+'</strong><span class="accounting-status '+esc(e.payment_status)+'">'+(e.payment_status==="paid"?"Оплачен":e.payment_status==="partially_paid"?"Частично":"Не оплачен")+'</span><small>Оплачено '+money(e.paid_amount_vnd||0)+' · Остаток '+money(remaining)+'</small>'+payButton+'</div></article>';
     }).join("")+'</div>';
   }
   function renderExpenses() {
-    return '<div class="accounting-form"><h3>Записать расход</h3><form id="accountingExpenseForm" class="accounting-fields">'+
-      '<label>Описание<input name="description" required maxlength="500" placeholder="Например, аренда за месяц"></label><label>Категория<select name="category">'+Object.entries(categoryNames).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join("")+'</select></label>'+
+    return '<div class="accounting-form"><h3>Записать расход</h3><p>Зарплата и расходы нового учёта оформляются в рабочем разделе «Финансы».</p><form id="accountingExpenseForm" class="accounting-fields">'+
+      '<label>Описание<input name="description" required maxlength="500" placeholder="Например, аренда за месяц"></label><label>Категория<select name="category">'+Object.entries(categoryNames).filter(([k])=>k!=='payroll').map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join("")+'</select></label>'+
       '<label>Сумма, VND<input name="amountVnd" type="number" min="1" step="1" required></label><label>Дата<input name="expenseDate" type="date" value="'+new Date().toISOString().slice(0,10)+'" required></label><label>Чек / ссылка<input name="receiptReference" maxlength="160"></label><label>Комментарий<input name="notes" maxlength="1000"></label><button class="accounting-primary" type="submit">Сохранить расход</button></form></div><h3>Операционные расходы</h3>'+renderExpenseList();
   }
   function renderSuppliers() {

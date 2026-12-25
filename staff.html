@@ -1,4 +1,4 @@
-<!doctype html><html lang="ru" class="web-work-root"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#00B8C8"><title>UMMA · Работа кафе</title><link rel="manifest" href="umma-staff.webmanifest"><link rel="stylesheet" href="css/brand.css?v=palette-2"><link rel="stylesheet" href="css/app.css?v=38"><link rel="stylesheet" href="css/cafe-comfort.css?v=palette-1"><link rel="stylesheet" href="css/cafe-payment.css?v=palette-1"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous"><link rel="stylesheet" href="css/web-operations.css?v=counter-ready-stock-1"><link rel="stylesheet" href="css/workspace-layout.css?v=counter-parity-1"><script defer src="js/core/screen-awake.js?v=1"></script><link rel="stylesheet" href="css/interface-polish.css?v=palette-1"><link rel="stylesheet" href="css/cafe-connect.css?v=photo-visible-4"><link rel="stylesheet" href="css/connect-video-circles.css?v=chat-photo-5"><script defer src="js/core/pwa-registration.js?v=1"></script><link rel="stylesheet" href="css/connect-calls.css?v=call-stability-1"><link rel="stylesheet" href="css/staff-operations.css?v=palette-1"><link rel="stylesheet" href="css/staff-messages-client-theme.css?v=palette-1"><link rel="stylesheet" href="css/staff-chat-fullscreen.css?v=palette-1"><link rel="stylesheet" href="css/delivery-chat.css?v=courier-web-alerts-1"><link rel="stylesheet" href="css/staff-quick-counter.css?v=point-workspace-2"><link rel="stylesheet" href="css/cafe-extras.css?v=dish-actions-1"><link rel="stylesheet" href="css/courier-workspace.css?v=2"><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/cafe-owner-manager.css?v=recipe-simple-1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"><link rel="stylesheet" href="css/counter-issues.css?v=aligned-rows-1"><link rel="stylesheet" href="css/cafe-sales-overview.css?v=cash-clarity-1"><link rel="stylesheet" href="css/owner-workspace.css?v=company-3"><style>
+<!doctype html><html lang="ru" class="web-work-root"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#00B8C8"><title>UMMA · Работа кафе</title><link rel="manifest" href="umma-staff.webmanifest"><link rel="stylesheet" href="css/brand.css?v=palette-2"><link rel="stylesheet" href="css/app.css?v=38"><link rel="stylesheet" href="css/cafe-comfort.css?v=palette-1"><link rel="stylesheet" href="css/cafe-payment.css?v=palette-1"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous"><link rel="stylesheet" href="css/web-operations.css?v=counter-ready-stock-1"><link rel="stylesheet" href="css/workspace-layout.css?v=counter-parity-1"><script defer src="js/core/screen-awake.js?v=1"></script><link rel="stylesheet" href="css/interface-polish.css?v=palette-1"><link rel="stylesheet" href="css/cafe-connect.css?v=photo-visible-4"><link rel="stylesheet" href="css/connect-video-circles.css?v=chat-photo-5"><script defer src="js/core/pwa-registration.js?v=1"></script><link rel="stylesheet" href="css/connect-calls.css?v=call-stability-1"><link rel="stylesheet" href="css/staff-operations.css?v=palette-1"><link rel="stylesheet" href="css/staff-messages-client-theme.css?v=palette-1"><link rel="stylesheet" href="css/staff-chat-fullscreen.css?v=palette-1"><link rel="stylesheet" href="css/delivery-chat.css?v=courier-web-alerts-1"><link rel="stylesheet" href="css/staff-quick-counter.css?v=point-workspace-2"><link rel="stylesheet" href="css/cafe-extras.css?v=dish-actions-1"><link rel="stylesheet" href="css/courier-workspace.css?v=2"><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/cafe-owner-manager.css?v=recipe-simple-1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"><link rel="stylesheet" href="css/counter-issues.css?v=aligned-rows-1"><link rel="stylesheet" href="css/cafe-sales-overview.css?v=cash-clarity-1"><link rel="stylesheet" href="css/owner-workspace.css?v=finance-private-2"><style>
 /* Shared menu management: owner workspace and counter modal. */
 #readyStockPanel{color:#163b40}
 #readyStockPanel [hidden]{display:none!important}
@@ -203,6 +203,67 @@
     </div>
     <form id="companyDates" class="work-sales-dates" hidden><label>С<input required name="start" type="date"></label><label>По<input required name="end" type="date"></label><button class="primary" type="submit">Показать</button></form>
     <p id="companyStatus" class="owner-finance-status" role="status">Загрузка финансов…</p>
+    <p id="financeReadiness" class="owner-company-warning">Декабрь 2026 — подготовительный период. Цель: начать проверенный учёт с 01.01.2027 после инвентаризации, сверки себестоимости и начальных остатков. Прибыль пока не подтверждена.</p>
+    <details id="financeExpenses" class="owner-hidden-tools">
+      <summary>Начисления и выплаты · расходы и зарплата</summary>
+      <p role="status" data-finance-status>Выберите физическую точку.</p>
+      <label>Физическая точка<select data-finance-location><option value="">Выберите точку</option></select></label>
+      <form data-finance-filter class="work-sales-dates"><label>С<input type="date" name="from" required></label><label>По<input type="date" name="to" required></label><button type="submit">Показать</button></form>
+      <div data-finance-content hidden>
+        <form data-finance-create class="owner-payments-card">
+          <h3>Начислить расход (без оплаты)</h3>
+          <label>Дата<input name="date" type="date" required></label>
+          <label>Категория<select name="category"><option value="payroll">Зарплата за день</option><option value="rent">Аренда</option><option value="utilities">Коммунальные услуги</option><option value="delivery">Доставка</option><option value="maintenance">Обслуживание</option><option value="marketing">Маркетинг</option><option value="supplies">Хозяйственные расходы</option><option value="taxes">Налоги</option><option value="bank_fees">Банковские комиссии</option><option value="other">Прочее</option></select></label>
+          <label data-finance-utility hidden>Вид<select name="utility"><option value="electricity">Электричество</option><option value="water">Вода</option><option value="other">Прочие</option></select></label>
+          <label data-finance-employee>Сотрудник<select name="employee"><option value="">Выберите сотрудника</option></select></label>
+          <div data-finance-wage-kind>
+            <label>Способ расчёта<select name="wageType"><option value="hourly">Почасовая зарплата</option><option value="fixed">Фиксированная сумма за день</option></select></label>
+            <p data-finance-rate-status>Выберите сотрудника и дату.</p>
+          </div>
+          <div data-finance-timesheet>
+            <h3>Табель · почасовая зарплата</h3>
+            <div class="finance-time-pair"><label>Начало работы<input name="start" type="time"></label>
+            <label>Конец работы<input name="end" type="time"></label></div>
+            <label><input name="overnight" type="checkbox"> Конец на следующий день</label>
+            <label>Неоплачиваемый перерыв, минут<input name="breakMinutes" type="number" min="0" max="1439" step="1" value="0"></label>
+            <p data-finance-wage-preview role="status" aria-live="polite">Введите время.</p>
+          </div>
+          <div data-finance-fixed hidden>
+            <label>Заработанная сумма за день, VND<input name="fixedAmount" type="number" min="1" max="2147483647" step="1"></label>
+            <label><input name="fixedConfirmed" type="checkbox"> Подтверждаю фактически заработанную сумму (без оплаты)</label>
+            <p>Только за сегодняшний день и для сотрудника без действующей почасовой ставки.</p>
+          </div>
+          <div data-finance-correction hidden><label>Причина исправления<input name="reason" maxlength="200"></label><label><input name="correctionConfirmed" type="checkbox"> Подтверждаю исправление неоплаченной записи</label><button type="button" data-finance-cancel-correction>Отменить исправление</button></div>
+          <div data-finance-manual>
+          <label>Описание<input name="description" maxlength="200" required></label>
+          <label>Сумма, VND<input name="amount" type="number" min="1" max="2147483647" step="1" required></label>
+          <label>Документ<input name="reference" maxlength="200"></label>
+          <label>Примечание<input name="notes" maxlength="400"></label></div>
+          <button class="primary" type="submit">Начислить</button>
+        </form>
+        <details class="owner-hidden-tools">
+          <summary>Почасовые ставки сотрудников</summary>
+          <form data-finance-rate-form>
+            <label>Сотрудник<select name="employee" required></select></label>
+            <label>Действует с<input name="date" type="date" required></label>
+            <label>Ставка за час, VND<input name="rate" type="number" min="1" max="10000000" step="1" required></label>
+            <label><input name="confirmed" type="checkbox" required> Утверждаю ставку с указанной даты</label>
+            <button class="primary" type="submit">Утвердить ставку</button>
+            <p>Старая ставка сохраняется. Начисленные зарплаты не меняются.</p>
+          </form>
+        </details>
+        <h3>Начисления за период</h3><div data-finance-rows></div>
+        <form data-finance-pay class="owner-payments-card" hidden>
+          <h3>Отразить фактическую выплату</h3><p data-finance-paying></p>
+          <label>Сумма, VND<input name="amount" type="number" min="1" step="1" required></label>
+          <label>Способ<select name="method"><option value="cash">Наличные</option><option value="qr">QR</option><option value="bank_transfer">Перевод</option><option value="card">Карта</option><option value="other">Прочее</option></select></label>
+          <label>Подтверждение / документ<input name="reference" maxlength="200" required></label>
+          <label><input name="confirmed" type="checkbox" required> Деньги уже фактически выплачены (не переводить повторно)</label>
+          <button class="primary" type="submit">Отразить выплату</button>
+        </form>
+      </div>
+      <p>Закупки сырья и упаковки отражаются в приходе склада, не повторно как расход. Выплата и начисление учитываются отдельно; распределение аренды по периодам пока не автоматизировано.</p>
+    </details>
     <div id="companyReport" hidden>
       <section class="owner-revenue-card owner-company-hero" aria-label="Подтверждённые оплаты">
         <div class="owner-revenue-top"><span id="companyScopeLabel">Вся компания</span><span class="owner-vnd-tag">VND</span></div>
@@ -946,7 +1007,7 @@
     </div>
   </form>
 </dialog>
-<script src="js/cafe/counter-issues.js?v=2"></script><script src="js/cafe/sales-overview.js?v=company-3"></script><script src="js/cafe/assortment-copy.js?v=4"></script><script src="js/cafe/assortment-customer.js?v=20261214"></script><script src="js/cafe/assortment-work.js?v=backoffice-only-1"></script><script src="js/cafe/app-analytics.js?v=owner-clarity-1"></script><script src="js/cafe/company-finance.js?v=1"></script><script src="js/cafe/web-operations.js?v=counter-grill-plates-1"></script><script src="js/cafe/connect-local-translation.js?v=6"></script><script src="js/cafe/connect-media.js?v=chat-photo-5"></script><script src="js/cafe/connect-composer.js?v=courier-chat-layout-1"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/connect-admin.js?v=photo-inline-3"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/connect-realtime.js?v=staff-inbox-1" data-fulfillment-realtime></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script><script src="js/delivery/green-quote-desk.js?v=grab-preview-2"></script></body></html>
+<script src="js/cafe/counter-issues.js?v=2"></script><script src="js/cafe/sales-overview.js?v=company-3"></script><script src="js/cafe/assortment-copy.js?v=4"></script><script src="js/cafe/assortment-customer.js?v=20261214"></script><script src="js/cafe/assortment-work.js?v=backoffice-only-1"></script><script src="js/cafe/app-analytics.js?v=owner-clarity-1"></script><script src="js/cafe/finance-expenses.js?v=finance-private-3"></script><script src="js/cafe/company-finance.js?v=finance-private-2"></script><script src="js/cafe/web-operations.js?v=counter-grill-plates-1"></script><script src="js/cafe/connect-local-translation.js?v=6"></script><script src="js/cafe/connect-media.js?v=chat-photo-5"></script><script src="js/cafe/connect-composer.js?v=courier-chat-layout-1"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/connect-admin.js?v=photo-inline-3"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/connect-realtime.js?v=staff-inbox-1" data-fulfillment-realtime></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script><script src="js/delivery/green-quote-desk.js?v=grab-preview-2"></script></body></html>
 
 
 
