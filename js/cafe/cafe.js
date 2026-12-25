@@ -5,7 +5,7 @@
   const ORDER_URL = "https://zwzojugspldexyyljwpr.supabase.co/functions/v1/create-cafe-order";
   const PROOF_URL = "https://zwzojugspldexyyljwpr.supabase.co/functions/v1/cafe-transfer-proof";
   const MY_ORDERS_URL = "https://zwzojugspldexyyljwpr.supabase.co/functions/v1/cafe-my-orders";
-  const hiddenCustomerSkus = new Set(["UMMA-CAFE-BREAKFAST-SYRNIKI", "UMMA-CAFE-BREAKFAST-OATMEAL", "UMMA-CAFE-BREAKFAST-PANCAKES", "UMMA-CAFE-PLOV-HALF", "UMMA-CAFE-SHURPA-HALF", "UMMA-CAFE-GARLIC-SAUCE", "UMMA-CAFE-DAMLAMA-VEG"]);
+  const hiddenCustomerSkus = new Set(["UMMA-CAFE-BREAKFAST-SYRNIKI", "UMMA-CAFE-BREAKFAST-OATMEAL", "UMMA-CAFE-BREAKFAST-PANCAKES", "UMMA-CAFE-PLOV-HALF", "UMMA-CAFE-SHURPA-HALF", "UMMA-CAFE-SHURPA-EXTRA-LAMB", "UMMA-CAFE-GARLIC-SAUCE", "UMMA-CAFE-DAMLAMA-VEG"]);
   const money = value => new Intl.NumberFormat(window.ummaI18n?.locale() || "vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 }).format(Number(value) || 0);
   const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#039;" })[char]);
   const madeToOrderTea = p => ['UMMA-CAFE-GREEN-TEA-900','UMMA-CAFE-BLACK-TEA-LEMON-900'].includes(p?.sku);

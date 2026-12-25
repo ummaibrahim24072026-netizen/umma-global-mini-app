@@ -1622,11 +1622,12 @@ window.ummaPublicDelivery?.setCafeLoader(async()=>{
 });
 const hiddenCustomerSkus=new Set([
  'UMMA-CAFE-BREAKFAST-SYRNIKI','UMMA-CAFE-BREAKFAST-OATMEAL','UMMA-CAFE-BREAKFAST-PANCAKES',
- 'UMMA-CAFE-PLOV-HALF','UMMA-CAFE-SHURPA-HALF',
+ 'UMMA-CAFE-PLOV-HALF','UMMA-CAFE-SHURPA-HALF','UMMA-CAFE-SHURPA-EXTRA-LAMB',
  'UMMA-CAFE-GARLIC-SAUCE','UMMA-CAFE-DAMLAMA-VEG',
 ]);
 // The availability feed can omit SKUs when the menu metadata is unavailable.
 const hiddenCustomerProductIds=new Set([
+ '6026b30e-040b-4999-a07f-a8dfde30ac54', // Counter-only extra lamb for Shurpa
  '3ff41d23-5245-44e7-89e0-6b728b1302fe',
  '8410b92d-7cb5-42c8-97ac-05ce22f3ea2a', // Oatmeal
  '369dd1db-6897-42b1-b527-e5a942002572', // Pancakes
