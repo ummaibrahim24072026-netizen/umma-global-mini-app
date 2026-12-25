@@ -6,7 +6,13 @@ const dom=new JSDOM(html,{url:'https://umma.example/',runScripts:'outside-only'}
 const products=[
  {id:'plov',sku:'UMMA-CAFE-PLOV',name_ru:'Плов',name_en:'Plov',description_ru:'С бараниной',price_vnd:120000,weight_value:450,weight_unit:'g',image_url:'https://images.example/plov.jpg'},
  {id:'manti',sku:'QA-UNTRUSTED-PHOTO',name_ru:'Манты',description_vi:'Thịt cừu',price_vnd:150000,image_url:'javascript:alert(1)'},
- {id:'sold',name_ru:'Нет в наличии',price_vnd:1}
+ {id:'sold',name_ru:'Нет в наличии',price_vnd:1},
+ {id:'hidden-plate-sku-0',sku:'UMMA-CAFE-SHASHLIK-LAMB-PLATE',name_ru:'QA counter only',price_vnd:12345},
+ {id:'06d3b549-3479-4d74-a2bc-c94e5638c1d0',name_ru:'QA counter only without SKU',price_vnd:12345},
+ {id:'hidden-plate-sku-1',sku:'UMMA-CAFE-LYULYA-PLATE',name_ru:'QA counter only',price_vnd:12345},
+ {id:'ab7cd028-c756-46a8-8878-ae9e42b375fa',name_ru:'QA counter only without SKU',price_vnd:12345},
+ {id:'hidden-plate-sku-2',sku:'UMMA-CAFE-GRILLED-WINGS-4-PLATE',name_ru:'QA counter only',price_vnd:12345},
+ {id:'54b97511-2ac5-4a28-98c7-637860b133f1',name_ru:'QA counter only without SKU',price_vnd:12345},
 ];
 const inventory=products.map((p,i)=>({product_id:p.id,location_id:'cafe',quantity:i===2?0:2,reserved_quantity:0,is_available:true}));
 w.fetch=async()=>({ok:true,json:async()=>({ok:true,products,inventory,inventoryControlEnabled:true,location:{id:'cafe',name:'UMMA'}})});

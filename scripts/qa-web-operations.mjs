@@ -23,6 +23,10 @@ for(const [method,service] of [['cash','dine_in'],['qr','pickup'],['qr','deliver
   {id:'bread',name_ru:'Лепёшка',name_vi:'Bánh mì',price_vnd:25000,sku:'UMMA-CAFE-FLATBREAD'},
   {id:'pilaf',name_ru:'Плов',price_vnd:120000,sku:'UMMA-CAFE-PLOV'},
   {id:'extra-lamb',name_ru:'Добавка к шурпе — мясо ягнёнка',price_vnd:30000,sku:'UMMA-CAFE-SHURPA-EXTRA-LAMB'},
+
+  {id:'qa-grill-0',name_ru:'Шашлык из ягнятины',price_vnd:12345,sku:'UMMA-CAFE-SHASHLIK-LAMB-PLATE'},
+  {id:'qa-grill-1',name_ru:'Люля-кебаб',price_vnd:12345,sku:'UMMA-CAFE-LYULYA-PLATE'},
+  {id:'qa-grill-2',name_ru:'Крылышки (4 шт.)',price_vnd:12345,sku:'UMMA-CAFE-GRILLED-WINGS-4-PLATE'},
   {id:'half-shurpa',name_ru:'Шурпа с мясом ягнёнка (½ порции)',price_vnd:45000,sku:'UMMA-CAFE-SHURPA-HALF'},
   {id:'half-pilaf',name_ru:'Плов (½ порции)',price_vnd:60000,sku:'UMMA-CAFE-PLOV-HALF'},
   {id:'ayran500',name_ru:'Айран с зеленью',price_vnd:40000,sku:'UMMA-CAFE-AYRAN-HERBS-500',weight_value:500,weight_unit:'ml'},
@@ -105,8 +109,8 @@ for(const [method,service] of [['cash','dine_in'],['qr','pickup'],['qr','deliver
  if(method==='cash'){
   const groups=()=>[...d.querySelectorAll('.counter-catalog-group h2')].map(heading=>heading.textContent);
   const items=()=>[...d.querySelectorAll('[data-pos-product]')].map(card=>card.dataset.posProduct);
-  assert.deepEqual(groups(),['Супы','Горячее','Выпечка','Напитки']);
-  assert.deepEqual(items(),['extra-lamb','ugro','half-shurpa','damlama','pilaf','half-pilaf','bread','ayran300','ayran500']);
+  assert.deepEqual(groups(),['Супы','Горячее','Шашлык','Выпечка','Напитки']);
+  assert.deepEqual(items(),['extra-lamb','ugro','half-shurpa','damlama','pilaf','half-pilaf','qa-grill-2','qa-grill-1','qa-grill-0','bread','ayran300','ayran500']);
   const extraLamb=d.querySelector('[data-pos-product="extra-lamb"]');assert.match(extraLamb.textContent,/30[\s\u00a0]000/);d.querySelector('[data-pos-add="extra-lamb"]').click();assert.equal(extraLamb.querySelector('[data-pos-count]').textContent,'1');d.querySelector('[data-pos-remove="extra-lamb"]').click();
   const halfShurpa=d.querySelector('[data-pos-product="half-shurpa"]');
   assert.match(halfShurpa.textContent,/45\s*000/);
@@ -122,6 +126,14 @@ for(const [method,service] of [['cash','dine_in'],['qr','pickup'],['qr','deliver
    assert.equal(image.getAttribute('src'),artwork);
    assert.equal(image.alt,'');
    assert.ok(existsSync(artwork));
+  }
+  d.querySelector('[data-pos-category="grill"]').click();
+  assert.deepEqual(items(),['qa-grill-2','qa-grill-1','qa-grill-0']);
+  for(const id of items()){
+   const card=d.querySelector('[data-pos-product="'+id+'"]');
+   card.querySelector('[data-pos-add]').click();
+   assert.equal(card.querySelector('[data-pos-count]').textContent,'1');
+   card.querySelector('[data-pos-remove]').click();
   }
   const drinks=d.querySelector('[data-pos-category="drinks"]');
   drinks.querySelector('img').click();

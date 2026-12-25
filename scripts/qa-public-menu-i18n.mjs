@@ -11,6 +11,10 @@ const mixedCatalog=[
 ].map(([id,sku])=>({id,sku:'UMMA-CAFE-'+sku,name_ru:id,price_vnd:50000}));
 mixedCatalog.push({id:'extra-lamb-fixture',sku:'UMMA-CAFE-SHURPA-EXTRA-LAMB',name_ru:'Добавка к шурпе — мясо ягнёнка',price_vnd:30000},{id:'6026b30e-040b-4999-a07f-a8dfde30ac54',name_ru:'Добавка к шурпе — мясо ягнёнка',price_vnd:30000});
 mixedCatalog.push({id:'3ff41d23-5245-44e7-89e0-6b728b1302fe',name_ru:'Шурпа с мясом ягнёнка (½ порции)',price_vnd:45000});
+
+mixedCatalog.push({id:'hidden-plate-sku-0',sku:'UMMA-CAFE-SHASHLIK-LAMB-PLATE',name_ru:'QA counter only',price_vnd:12345},{id:'06d3b549-3479-4d74-a2bc-c94e5638c1d0',name_ru:'QA counter only without SKU',price_vnd:12345});
+mixedCatalog.push({id:'hidden-plate-sku-1',sku:'UMMA-CAFE-LYULYA-PLATE',name_ru:'QA counter only',price_vnd:12345},{id:'ab7cd028-c756-46a8-8878-ae9e42b375fa',name_ru:'QA counter only without SKU',price_vnd:12345});
+mixedCatalog.push({id:'hidden-plate-sku-2',sku:'UMMA-CAFE-GRILLED-WINGS-4-PLATE',name_ru:'QA counter only',price_vnd:12345},{id:'54b97511-2ac5-4a28-98c7-637860b133f1',name_ru:'QA counter only without SKU',price_vnd:12345});
 let networkCalls=0;
 const dom=new JSDOM(html,{url:'https://example.com/menu/?point=partner-01',runScripts:'dangerously',beforeParse(w){w.localStorage.setItem('umma-menu-language','ru');w.eval(languageScript);w.eval(readFileSync(new URL('../js/cafe/product-photo.js',import.meta.url),'utf8'));w.eval(readFileSync(new URL('../js/cafe/public-menu-extras.js',import.meta.url),'utf8'));w.AbortSignal=AbortSignal;w.HTMLElement.prototype.scrollIntoView=function(){};w.HTMLDialogElement.prototype.show=w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;};w.fetch=async url=>{networkCalls++;return {ok:true,json:async()=>({ok:true,products:[...mixedCatalog,...products.toReversed()],locations:[{id:'e22788bd-4734-4b3a-911e-ba103d52617a',name:'HALAL UMMA',address:'15 Nguyễn Biểu, Nha Trang'}]})};};}});
 const w=dom.window,d=w.document;await new Promise(r=>setTimeout(r,10));
