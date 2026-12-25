@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {webcrypto} from 'node:crypto';
 import {JSDOM} from 'jsdom';
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 const read=p=>readFileSync(p,'utf8');
@@ -15,7 +16,7 @@ const fixture=process.env.UMMA_OWNER_PREVIEW_DIR;
 async function workspace(path='staff.html',role='super_admin'){
  const dom=new JSDOM(html,{url:'https://qa.invalid/'+path,runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window,d=w.document,requests=[];
- w.AbortSignal=AbortSignal;w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=()=>{};
+ w.AbortSignal=AbortSignal;Object.defineProperty(w,'crypto',{value:webcrypto});w.TextEncoder=TextEncoder;w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=()=>{};
  w.ummaStaffAuth={credential:()=> 'web:'+'a'.repeat(64),actorId:()=>20,setActor(){}};
  w.fetch=async(url,options)=>{
   const b=JSON.parse(options?.body||'{}');requests.push({url,...b});
@@ -23,15 +24,19 @@ async function workspace(path='staff.html',role='super_admin'){
   if(url.endsWith('cafe-menu'))result={ok:true,products:[],inventory:[],locations:places};
   else if(url.includes('cafe-guest-order?catalog='))result={ok:true,products:[]};
   else if(url.endsWith('cafe-manager-sales')){
+   if(b.action==='expenseCatalog')return Response.json({ok:true,locations:[{id:'cafe',name:'Тестовая точка'}]});
+   if(b.action==='expenseList')return Response.json({ok:true,employees:[{id:'test-employee',name:'Тестовый сотрудник'}],expenses:[{id:'test-expense',date:b.from,category:'payroll',description:'Учебная запись',amount:100,paid:0}]});
+   if(b.action==='expenseRate')return Response.json({ok:true,rate:1000});
+   if(['expenseCreate','expenseWageCreate','expenseFixedWageCreate','expensePay'].includes(b.action))return Response.json({ok:true,id:'test-expense'});
    if(b.action==='companyReport')return Response.json({ok:true,units:[
-     {key:'cafe:cafe',unit_id:'cafe',location_id:'cafe',name:'HALAL UMMA',kind:'cafe',active:true,sales_enabled:true,orders:50,order_value:7500000,paid:48,gross:7385000,qr:2325000,cash:4550000,transfer:300000,courier:120000,other:90000,refunded:20000},
+     {key:'cafe:cafe',unit_id:'cafe',location_id:'cafe',name:'HALAL UMMA',kind:'cafe',active:true,sales_enabled:true,orders:50,order_value:5400000,paid:48,gross:5220000,qr:1685000,cash:3025000,transfer:300000,courier:120000,other:90000,refunded:20000},
      {key:'cafe:cafe2',unit_id:'cafe2',location_id:'cafe2',name:'Второе кафе',kind:'cafe',active:true,sales_enabled:true,orders:10,order_value:1000000,paid:10,gross:1000000,qr:600000,cash:400000,transfer:0,courier:0,other:0,refunded:0},
      {key:'market:m1',unit_id:'m1',location_id:'cafe',name:'UMMA Market',kind:'market',active:true,sales_enabled:true,orders:5,order_value:500000,paid:5,gross:500000,qr:400000,cash:100000,transfer:0,courier:0,other:0,refunded:0}],
      expenses:[{location_id:'cafe',name:'HALAL UMMA',purchases:500000,operating:100000,other:0},{location_id:'cafe2',name:'Второе кафе',purchases:200000,operating:0,other:0}],unallocatedReceipts:0,unallocatedRefunds:0,creditReceipts:0,unallocatedWholesale:0});
    assert.equal(b.action,'report','This navigation test must not write financial data');
-   result={ok:true,dailyCash:{openingVnd:554000,closingVnd:null,carryVnd:null,revision:0,canEdit:role==='super_admin'},orders:{total:50,paid:48,pending:1,cancelled:1},payments:[
-    ...Array.from({length:31},(_,i)=>({id:'cash'+i,order_id:'cash'+i,order_number:100+i,at:'2026-12-25T00:00:00Z',amount_vnd:i===30?50000:150000,method:'cash'})),
-    ...Array.from({length:14},(_,i)=>({id:'qr'+i,order_id:'qr'+i,order_number:131+i,at:'2026-12-25T00:00:00Z',amount_vnd:i===13?180000:165000,method:'qr'})),
+   result={ok:true,dailyCash:{openingVnd:123000,closingVnd:null,carryVnd:null,revision:0,canEdit:role==='super_admin'},orders:{total:50,paid:48,pending:1,cancelled:1},payments:[
+    ...Array.from({length:31},(_,i)=>({id:'cash'+i,order_id:'cash'+i,order_number:100+i,at:'2026-12-25T00:00:00Z',amount_vnd:i===30?25000:100000,method:'cash'})),
+    ...Array.from({length:14},(_,i)=>({id:'qr'+i,order_id:'qr'+i,order_number:131+i,at:'2026-12-25T00:00:00Z',amount_vnd:i===13?125000:120000,method:'qr'})),
     {id:'transfer',order_id:'qr0',order_number:131,at:'2026-12-25T00:00:00Z',amount_vnd:300000,method:'transfer'},
     {id:'courier',order_id:'courier',order_number:145,at:'2026-12-25T00:00:00Z',amount_vnd:120000,method:'courier'},
     ...Array.from({length:2},(_,i)=>({id:'usdt'+i,order_id:'usdt'+i,order_number:146+i,at:'2026-12-25T00:00:00Z',amount_vnd:45000,method:'usdt'}))],refunds:[{id:'refund1',order_id:'test4',order_number:103,at:'2026-12-25T00:00:00Z',amount_vnd:20000}]};
@@ -46,7 +51,7 @@ async function workspace(path='staff.html',role='super_admin'){
   else if(b.action==='post'||b.action==='saveDailyCash')throw Error('No writes in navigation QA');
   return Response.json(result);
  };
- for(const file of ['courier-desk','courier-workflow','kitchen','ready-stock','ingredients','umma-ai-draft','owner-manager','sales-overview','app-analytics','company-finance','web-operations'])w.eval(read('js/cafe/'+file+'.js'));
+ for(const file of ['courier-desk','courier-workflow','kitchen','ready-stock','ingredients','umma-ai-draft','owner-manager','sales-overview','app-analytics','finance-expenses','company-finance','web-operations'])w.eval(read('js/cafe/'+file+'.js'));
  await settle();await settle();
  return {dom,w,d,requests};
 }
@@ -63,8 +68,8 @@ try{
  assert.equal($('webOverview').dataset.ownerPage,'home');assert.equal($('ownerHome').hidden,false);
  assert.equal(requests.filter(r=>r.action==='report').length,1,'Home loads today once');
  const amount=key=>d.querySelector('[data-owner-money='+key+']').textContent.replace(/[^0-9]/g,'');
- assert.equal(amount('gross'),'7385000');assert.equal(amount('qr'),'2325000');assert.equal(amount('bank'),'2625000');assert.equal(amount('cash'),'4550000');assert.equal(amount('transfer'),'300000');assert.equal(amount('courier'),'120000');assert.equal(amount('other'),'90000');
- assert.equal(amount('net'),'7365000');assert.equal(amount('orders'),'50');assert.equal(amount('paid'),'48','Separate payments for same order count once');
+ assert.equal(amount('gross'),'5220000');assert.equal(amount('qr'),'1685000');assert.equal(amount('bank'),'1985000');assert.equal(amount('cash'),'3025000');assert.equal(amount('transfer'),'300000');assert.equal(amount('courier'),'120000');assert.equal(amount('other'),'90000');
+ assert.equal(amount('net'),'5200000');assert.equal(amount('orders'),'50');assert.equal(amount('paid'),'48','Separate payments for same order count once');
  assert.equal($('ownerRefundRow').hidden,false);
  assert.equal(requests.filter(r=>r.action==='report').length,1,'Single request on home');
  
@@ -75,9 +80,24 @@ try{
  assert.equal($('ownerMoreUnread').textContent,'3');capture(d,'owner-home');
  $('ownerFinanceNav').click();await settle();
  assert.equal($('webOverview').dataset.ownerPage,'company');assert.equal($('companyReport').hidden,false);
- assert.equal(d.querySelector('[data-company-money=gross]').textContent.replace(/[^0-9]/g,''),'8885000');
+ assert.equal(d.querySelector('[data-company-money=gross]').textContent.replace(/[^0-9]/g,''),'6720000');
  assert.equal(d.querySelector('[data-company-money=purchases]').textContent.replace(/[^0-9]/g,''),'700000');
  capture(d,'owner-company');
+ const exp=$('financeExpenses');exp.open=true;await settle();
+ const expNode=k=>exp.querySelector('[data-finance-'+k+']');
+ expNode('location').value='cafe';expNode('location').onchange();await settle();
+ const accrual=expNode('create');accrual.elements.employee.value='test-employee';accrual.elements.start.value='08:00';accrual.elements.end.value='16:00';accrual.elements.breakMinutes.value='30';
+ await accrual.onsubmit({preventDefault(){}});await settle();
+ assert.equal(requests.filter(r=>r.action==='expenseWageCreate').length,1);
+ assert.equal(requests.filter(r=>r.action==='expensePay').length,0);
+ expNode('rows').querySelector('button').click();
+ const payment=expNode('pay');payment.elements.reference.value='Учебная квитанция';payment.elements.confirmed.checked=true;
+ await payment.onsubmit({preventDefault(){}});await settle();
+ assert.equal(requests.filter(r=>r.action==='expensePay').length,1);
+ assert.match($('financeReadiness').textContent,/Прибыль пока не подтверждена/);
+ capture(d,'owner-finance-expenses');
+ exp.open=false;
+
  $('companyScope').value='market:m1';$('companyScope').dispatchEvent(new w.Event('change'));
  assert.equal(d.querySelector('[data-company-money=gross]').textContent.replace(/[^0-9]/g,''),'500000');
  assert.equal(d.querySelector('[data-company-money=purchases]').textContent,'—');
@@ -91,9 +111,9 @@ try{
  assert.equal($('webSales').dataset.ownerFinanceView,'sales');capture(d,'owner-finance-sales');click('[data-owner-finance-view=cash]');assert.equal($('webDailyCash').hidden,false);assert.match($('webDailyCashState').textContent,/ещё не подтверждено/);
  assert.equal(d.querySelector('.owner-payment-history').open,false);capture(d,'owner-finance');
  click('[data-owner-finance-view=sales]');assert.equal($('webSales').dataset.ownerFinanceView,'sales');
- assert.match(d.querySelector('[data-method=cash]').textContent,/4[.\s]550[.\s]000/);assert.match(d.querySelector('[data-method=courier]').textContent,/120[.\s]000/);click('[data-method=cash]');assert.equal(d.querySelector('.owner-payment-history').open,true);
+ assert.match(d.querySelector('[data-method=cash]').textContent,/3[.\s]025[.\s]000/);assert.match(d.querySelector('[data-method=courier]').textContent,/120[.\s]000/);click('[data-method=cash]');assert.equal(d.querySelector('.owner-payment-history').open,true);
  click('[data-owner-finance-view=cash]');$('webDailyCashEdit').click();assert.equal($('webDailyCashForm').hidden,false);
- assert.equal($('webDailyCashForm').elements.openingVnd.value,'554000');$('webDailyCashCancel').click();
+ assert.equal($('webDailyCashForm').elements.openingVnd.value,'123000');$('webDailyCashCancel').click();
  click('[data-web-tab=stock]');await settle();assert.equal($('webOverview').dataset.ownerPage,'departments');capture(d,'owner-departments');
  $('ownerMoreNav').click();await settle();assert.equal($('webOverview').dataset.ownerPage,'more');assert.equal($('ownerMore').hidden,false);capture(d,'owner-more');
  click('[data-owner-action=analytics]');await settle();assert.equal($('webOverview').dataset.ownerPage,'analytics');assert.ok(requests.some(r=>r.action==='staffAppAnalytics'));
@@ -128,6 +148,6 @@ const voiceDeep=await workspace('staff.html?work=owner-manager');
 try{assert.equal(voiceDeep.d.body.dataset.workspace,'stock');assert.equal(voiceDeep.d.getElementById('webWorkspace').hidden,false);assert.equal(voiceDeep.d.querySelector('[data-umma-ai-assistant]').open,true);}
 finally{voiceDeep.dom.window.close();}
 const cashier=await workspace('staff.html','employee');
-try{assert.equal(cashier.d.body.classList.contains('work-owner'),false);assert.equal(cashier.d.getElementById('ownerFinanceNav').hidden,true);assert.equal(cashier.d.getElementById('ownerMoreNav').hidden,true);assert.equal(cashier.d.body.dataset.workspace,'pos');}
+try{assert.equal(cashier.d.body.classList.contains('work-owner'),false);assert.equal(cashier.d.getElementById('ownerFinanceNav').hidden,true);assert.equal(cashier.d.getElementById('ownerMoreNav').hidden,true);assert.equal(cashier.d.body.dataset.workspace,'pos');cashier.d.getElementById('ownerFinanceNav').click();const hiddenExpenses=cashier.d.getElementById('financeExpenses');hiddenExpenses.open=true;await settle();assert.equal(cashier.d.getElementById('ownerCompany').hidden,true);assert.equal(cashier.requests.some(r=>r.action?.startsWith('expense')),false);}
 finally{cashier.dom.window.close();}
-console.log('PASS owner workspace: five destinations, today’s payment summary, on-demand detailed reports, cash details, order filtering, manual and voice-draft entry, warehouse shortcuts, rare functions, branch scope, cashier unaffected; no writes.');
+console.log('PASS owner workspace: five destinations, today’s payment summary, on-demand detailed reports, cash details, order filtering, manual and voice-draft entry, warehouse shortcuts, rare functions, branch scope, cashier blocked from expense API; owner create/pay requests checked against synthetic mocks.');
