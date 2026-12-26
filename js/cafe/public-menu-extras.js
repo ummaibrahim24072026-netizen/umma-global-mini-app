@@ -395,12 +395,52 @@ if(show){
  renderBankPayment();
  $('paymentAccount').textContent=p.bankName+' · '+p.account+' · '+p.reference;
 }
+showReceiptRetry(value,ctx,!!unavailableReceipt(value)||failedReceiptPolls.has(receiptPollKey(value)));
 if(Date.now()-lastPoll>2500)void poll();
 }
 const grabPhotoRefreshAt=new WeakMap();
 // Keep failed receipt polling bounded without treating a missing receipt as a cancellation.
 // A temporarily unavailable status must never change the customer's payment state.
 const failedReceiptPolls=new Map();
+// Persist only bounded retry metadata, never payment details or receipt credentials.
+// A revoked or missing receipt can be checked manually without repeatedly hitting the API.
+const unavailableStorageKey='umma-menu-unavailable-receipts-v1';
+const unavailableReceiptPolls=new Map();
+try{
+ const rows=JSON.parse(localStorage.getItem(unavailableStorageKey)||'[]');
+ for(const [id,state] of (Array.isArray(rows)?rows.slice(-100):[])){
+  if(typeof id==='string'&&id.length<=100&&Number.isFinite(state?.expiresAt)&&state.expiresAt>Date.now()&&
+    Number.isFinite(state.until)&&Number.isInteger(state.failures)&&state.failures>=1&&state.failures<=3)
+   unavailableReceiptPolls.set(id,state);
+ }
+}catch{}
+function persistUnavailable(){
+ try{localStorage.setItem(unavailableStorageKey,JSON.stringify([...unavailableReceiptPolls].slice(-100)));}catch{}
+}
+function unavailableReceipt(receipt){
+ const entry=unavailableReceiptPolls.get(receipt?.id);
+ if(entry&&entry.expiresAt<=Date.now()){unavailableReceiptPolls.delete(receipt.id);persistUnavailable();return null;}
+ return entry||null;
+}
+function recordUnavailable(receipt){
+ const previous=unavailableReceipt(receipt),now=Date.now();
+ const failures=Math.min(3,(previous?.failures||0)+1),expiresAt=previous?.expiresAt||now+86400000;
+ unavailableReceiptPolls.set(receipt.id,{failures,expiresAt,until:failures>=3?expiresAt:Math.min(expiresAt,now+60000*2**(failures-1))});
+ persistUnavailable();
+}
+function clearUnavailable(receipt){
+ const removed=unavailableReceiptPolls.delete(receipt.id);
+ if(removed)persistUnavailable();
+ return removed;
+}
+const retryWarning='Не удалось обновить статус. Не оплачивайте повторно; уточните у сотрудника.';
+function showReceiptRetry(value,ctx,show){
+ if(order!==value)return;
+ const button=$('retryGuestStatus');
+ if(button){button.hidden=!show;button.textContent=ctx.t('Повторить');button.onclick=show?()=>void poll(value):null;}
+ if(show)$('syncState').textContent=ctx.t(retryWarning);
+ else if($('syncState').textContent===ctx.t(retryWarning))$('syncState').textContent='';
+}
 const receiptPollKey=receipt=>receipt.id+':'+receipt.requestKey;
 function deferReceiptPoll(key,status){
  const previous=failedReceiptPolls.get(key);
@@ -409,15 +449,17 @@ function deferReceiptPoll(key,status){
  failedReceiptPolls.set(key,{failures,until:Date.now()+Math.min(300000,base*2**(failures-1))});
 }
 
-async function poll(){
+async function poll(manualReceipt=null){
  if(inFlight||!context)return;
  const ctx=context;
  const refreshable=ctx.receiptsToRefresh||ctx.activeReceipts;
  const now=Date.now();
  const receipts=refreshable().filter(receipt=>receipt.requestKey&&receipt.id);
+ if(manualReceipt===order&&manualReceipt?.requestKey&&manualReceipt?.id&&!receipts.includes(manualReceipt))receipts.push(manualReceipt);
  const tracked=new Set(receipts.map(receiptPollKey));
  for(const key of failedReceiptPolls.keys())if(!tracked.has(key))failedReceiptPolls.delete(key);
- const active=receipts.filter(receipt=>(failedReceiptPolls.get(receiptPollKey(receipt))?.until||0)<=now&&
+ const active=receipts.filter(receipt=>manualReceipt?receipt===manualReceipt:
+  (unavailableReceipt(receipt)?.until||0)<=now&&(failedReceiptPolls.get(receiptPollKey(receipt))?.until||0)<=now&&
   (receipt.status!=='completed'||(grabPhotoRefreshAt.get(receipt)||0)<=now));
  if(!active.length)return;
  inFlight=true;
@@ -432,19 +474,21 @@ async function poll(){
     status=r.status;
     const d=await r.json();
     if(!r.ok||!d.ok||!d.order?.id||d.order.id!==current.id)throw Error();
-    const recovering=failedReceiptPolls.delete(key);
+    const recovering=failedReceiptPolls.has(key)||!!unavailableReceipt(current);
+    failedReceiptPolls.delete(key);clearUnavailable(current);
     const update={...d.order,payment:d.payment};
     // A generic receipt status response must not erase a delivery milestone already confirmed by tracking.
     if(!update.deliveryStatus&&current.deliveryStatus)update.deliveryStatus=current.deliveryStatus;
     const currentReceipts=context?.receiptsToRefresh||context?.activeReceipts;
-    if(!currentReceipts?.().includes(current))return;
-    if(recovering&&order===current&&$('syncState').textContent===ctx.t('Не удалось обновить статус. Не оплачивайте повторно; уточните у сотрудника.'))$('syncState').textContent='';
+    if(!currentReceipts?.().includes(current)&&!(manualReceipt===current&&order===current&&context===ctx))return;
+    if(recovering&&order===current)showReceiptRetry(current,ctx,false);
     const changed=Object.keys(update).some(key=>JSON.stringify(current[key])!==JSON.stringify(update[key]));
     if(changed){Object.assign(current,update);ctx.updated(current);}
     else if(order===current)$('syncState').textContent='';
    }catch{
-    deferReceiptPoll(key,status);
-    if(order===current)$('syncState').textContent=ctx.t('Не удалось обновить статус. Не оплачивайте повторно; уточните у сотрудника.');
+    if(status===404){failedReceiptPolls.delete(key);recordUnavailable(current);}
+    else deferReceiptPoll(key,status);
+    if(order===current)showReceiptRetry(current,ctx,true);
    }
   }));
  }finally{inFlight=false;}
