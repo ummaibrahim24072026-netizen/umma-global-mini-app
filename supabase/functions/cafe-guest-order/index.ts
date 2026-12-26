@@ -5,6 +5,16 @@ import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.95.3';
 const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Headers':'content-type','Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'};
 const reply=(v:unknown,status=200)=>new Response(JSON.stringify(v),{status,headers});
 const cafeId='e22788bd-4734-4b3a-911e-ba103d52617a';
+// The ready-stock catalog can omit the SKU for these counter products.
+const counterOnlyProducts = new Map([
+ ['6026b30e-040b-4999-a07f-a8dfde30ac54', 'UMMA-CAFE-SHURPA-EXTRA-LAMB'],
+ ['06d3b549-3479-4d74-a2bc-c94e5638c1d0', 'UMMA-CAFE-SHASHLIK-LAMB-PLATE'],
+ ['ab7cd028-c756-46a8-8878-ae9e42b375fa', 'UMMA-CAFE-LYULYA-PLATE'],
+ ['54b97511-2ac5-4a28-98c7-637860b133f1', 'UMMA-CAFE-GRILLED-WINGS-4-PLATE'],
+ ['e8db66e6-fd7b-4ac7-b448-8267dcaa19c4', 'UMMA-CAFE-GRILLED-WINGS-UMMA-16'],
+]);
+const counterOnlySkus = new Set(counterOnlyProducts.values());
+
 async function guestPayment(db: ReturnType<typeof createClient>, order: any) {
  if(!['bank_transfer','cash'].includes(order.payment_method))return paymentFor(order);
  if(order.payment_status!=='pending'||['cancelled','completed'].includes(order.status))return null;
@@ -69,8 +79,14 @@ Deno.serve(async req=>{
    return quote?reply({ok:true,...quote}):reply({ok:false,code:'RUBLE_RATE_UNAVAILABLE'},503);
   }
   if(!new URL(req.url).searchParams.has('catalog')){const target=new URL('https://ummaibrahim24072026-netizen.github.io/umma-global-mini-app/menu/');const point=new URL(req.url).searchParams.get('point');if(point)target.searchParams.set('point',point.slice(0,80));return Response.redirect(target.href,302);}
-  const {data,error}=await db.rpc('cafe_ready_catalog',{p_location:new URL(req.url).searchParams.get('location')||'e22788bd-4734-4b3a-911e-ba103d52617a'});
-  return error?reply({ok:false,error:'Menu unavailable'},503):reply(data);
+  const location = params.get('location');
+  const {data,error} = await db.rpc('cafe_ready_catalog', {p_location: location || cafeId});
+  if (error) return reply({ok:false,error:'Menu unavailable'},503);
+  // The counter requests availability for its selected location.
+  if (location || !Array.isArray(data?.products)) return reply(data);
+  const products = data.products.filter((p: {id: string, sku?: string}) =>
+   !counterOnlyProducts.has(p.id) && !counterOnlySkus.has(p.sku ?? ''));
+  return reply({...data, products});
  }
  try{
   const raw=await req.text();if(raw.length>12000)return reply({ok:false,error:'Request too large'},413);

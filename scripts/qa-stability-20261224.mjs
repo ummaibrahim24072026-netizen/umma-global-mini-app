@@ -125,3 +125,33 @@ const read=p=>readFileSync(p,'utf8');
  console.log('PASS staff/guest shared FX: Google unavailable, verified backup Kaspi/Tenge and Sber/RUB create/switch, Google priority restored, expired quote blocked, no auto-payment');
 }
 
+{
+ let handler;
+ const location = 'e22788bd-4734-4b3a-911e-ba103d52617a';
+ const products = [
+  {id:'6026b30e-040b-4999-a07f-a8dfde30ac54'},
+  {id:'06d3b549-3479-4d74-a2bc-c94e5638c1d0'},
+  {id:'ab7cd028-c756-46a8-8878-ae9e42b375fa'},
+  {id:'54b97511-2ac5-4a28-98c7-637860b133f1',price_vnd:120000},
+  {id:'e8db66e6-fd7b-4ac7-b448-8267dcaa19c4',price_vnd:160000},
+  {id:'replacement-row',sku:'UMMA-CAFE-SHASHLIK-LAMB-PLATE'},
+  {id:'df44f4ea-6dcb-44a9-ac9c-da927ae0bb42',sku:'UMMA-CAFE-GRILLED-CHICKEN-WINGS',price_vnd:160000},
+ ];
+ const catalog = {ok:true,products,stockChecksPaused:false};
+ const source = readFileSync('supabase/functions/cafe-guest-order/index.ts','utf8');
+ vm.runInNewContext(stripTypeScriptTypes(source.replace(/^import .*;\n/gm,'')),{
+  Deno:{serve:fn=>{handler=fn;},env:{get:()=> 'qa only'}},
+  createClient:()=>({rpc:async(name,args)=>{
+   assert.equal(name,'cafe_ready_catalog');
+   assert.equal(args.p_location,location);
+   return {data:catalog};
+  }}),URL,Response,
+ });
+ const url = 'https://qa.invalid?catalog=1';
+ const response = await handler(new Request(url));
+ assert.equal(response.headers.get('cache-control'),'no-store');
+ assert.deepEqual(await response.json(),{...catalog,products:products.slice(-1)});
+ const counterResponse = await handler(new Request(url+'&location='+location));
+ assert.deepEqual(await counterResponse.json(),catalog);
+ console.log('PASS customer availability omits counter-only dishes with or without SKU and keeps the public wings');
+}
