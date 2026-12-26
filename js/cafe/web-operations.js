@@ -94,14 +94,23 @@ async function displayOrder(orderId){
  const snapshot=screenSnapshot();
  await publishScreen(client,snapshot?.orderId===orderId?snapshot:{orderId},true);
 }
+function applyReadyCatalog(id,d){
+ if(id!==$('posLocation').value||!d?.ok||!Array.isArray(d.products))return false;
+ catalog=new Map(d.products.map(p=>[p.id,p]));catalogLocation=id;catalogStockPaused=d.stockChecksPaused===true;
+ return true;
+}
+async function staffCatalogRequest(url,timeout,locationId){
+ const options={method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'staffCatalog',initData:auth.credential(),locationId}),cache:'no-store',signal:AbortSignal.timeout(timeout)};
+ const r=await fetch(url,options);
+ if(r.status===405||r.status===400&&(await r.clone().json().catch(()=>null))?.error==='Invalid request')return fetch(url,{cache:'no-store',signal:AbortSignal.timeout(timeout)});
+ return r;
+}
 async function loadAvailability(){
  const id=$('posLocation').value;
  if(!id){catalog=null;catalogLocation='';return;}
- const r=await fetch(base+'cafe-guest-order?catalog=1&location='+encodeURIComponent(id),{cache:'no-store',signal:AbortSignal.timeout(12000)}),d=await r.json();
+ const r=await staffCatalogRequest(base+'cafe-guest-order?catalog=1&location='+encodeURIComponent(id),12000,id),d=await r.json();
  if(!r.ok||!d.ok||!Array.isArray(d.products))throw Error('Не удалось обновить наличие и план готовки');
- if(id!==$('posLocation').value)return;
- catalog=new Map(d.products.map(p=>[p.id,p]));catalogLocation=id;
- catalogStockPaused=d.stockChecksPaused===true;
+ applyReadyCatalog(id,d);
 }
 let assortmentByLocation={};
 function available(){
@@ -2642,10 +2651,10 @@ document.dispatchEvent(new CustomEvent('umma:ingredient-stock-configure',{detail
 tab((requested==='stock'||owner&&requested==='owner-manager')?'stock':owner&&requested==='finance'?'overview':canMessage&&requested==='messages'?'messages':requested==='portions'&&stockLocations.length?'portions':['counter','pos'].includes(requested)&&sell?'pos':managerLocations.length?'overview':hasCombinedRole?'workModes':sell?'pos':hasKitchen?'kitchen':kitchen?'orders':'courier',undefined,undefined,null,owner&&requested==='finance'?'company':'home');
 if(sell){
  try{
-  const r=await fetch(base+'cafe-menu',{signal:AbortSignal.timeout(15000)}),d=await r.json();
+  const r=await staffCatalogRequest(base+'cafe-menu',15000,$('posLocation').value),d=await r.json();
   if(!r.ok||!d.ok)throw Error('Не удалось загрузить меню');
   products=(d.products||[]).filter(p=>p.is_active!==false&&p.price_vnd!=null&&!p.catalog_preview&&!p.photo_only);
-  assortmentByLocation=d.assortment||{};cafeLocations=d.locations||[];inventory=d.inventory||[];stockControl=d.inventoryControlEnabled===true;try{await loadAvailability();}catch(error){notice(error.message);}renderCart();menu();
+  assortmentByLocation=d.assortment||{};cafeLocations=d.locations||[];inventory=d.inventory||[];stockControl=d.inventoryControlEnabled===true;try{if(!applyReadyCatalog(d.readyLocation,d.readyCatalog))await loadAvailability();}catch(error){notice(error.message);}renderCart();menu();
  }catch(error){$('posProducts').textContent=error.message+'. Обновите страницу для повторной загрузки.';}
 }
 }
@@ -2692,14 +2701,14 @@ async function refreshStock(){
  if(!me||stockRefreshing||busy||document.hidden||currentTab!=='pos')return;
  stockRefreshing=true;
  try{
-  const response=await fetch(base+'cafe-menu',{cache:'no-store',signal:AbortSignal.timeout(12000)});
+  const response=await staffCatalogRequest(base+'cafe-menu',12000,$('posLocation').value);
   const data=await response.json();
   if(!response.ok||!data.ok)return;
   if(Array.isArray(data.products)){
    products=data.products.filter(p=>p.is_active!==false&&p.price_vnd!=null&&!p.catalog_preview&&!p.photo_only);
   }
   assortmentByLocation=data.assortment||{};cafeLocations=data.locations||[];inventory=data.inventory||[];
-  await loadAvailability();
+  if(!applyReadyCatalog(data.readyLocation,data.readyCatalog))await loadAvailability();
   if(currentTab!=='pos'||busy)return;
   const currentPrices=new Map(available().map(product=>[product.id,product.price_vnd]));
   let changed=false;

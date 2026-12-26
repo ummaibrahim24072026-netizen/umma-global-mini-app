@@ -363,12 +363,13 @@
     if (loadingEl) loadingEl.hidden = false;
     setError("");
     try {
-      const response = await fetch(MENU_URL);
+      const response = await fetch(MENU_URL,{cache:"no-store",signal:AbortSignal.timeout(15000)});
       const result = await response.json();
       if (revision !== menuRevision || loading) return;
       if (!response.ok || !result.ok) throw new Error(result.error || "Не удалось загрузить меню");
       if(window.ummaCafeEpoch?.apply(result.cafeResetEpoch))cart.clear();
       products = Array.isArray(result.products) ? result.products.filter(product => !hiddenCustomerSkus.has(product.sku) && !hiddenCounterPlateIds.has(product.id)) : [];
+      const menuIds=new Set(products.map(p=>p.id));for(const id of cart.keys())if(!menuIds.has(id))cart.delete(id);
       assortmentByLocation=result.assortment||{};
       inventoryRows = Array.isArray(result.inventory) ? result.inventory : [];
       inventoryControlEnabled = result.inventoryControlEnabled === true;
@@ -833,7 +834,10 @@
   byId("cafeMyOrdersRefresh")?.addEventListener("click", loadMyOrders);
   const refreshVisibleOrders=()=>{if(!document.hidden&&(!byId("cafePage")?.hidden||byId("cafeOrdersPage")?.hidden===false)&&window.Telegram?.WebApp?.initData)loadMyOrders({silent:true});};
   document.addEventListener("umma:cafe-events",refreshVisibleOrders);
-  document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshVisibleOrders();});
+  function resumeMenu(){if(!document.hidden&&!byId("cafePage")?.hidden)void loadMenu();}
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden){refreshVisibleOrders();resumeMenu();}});
+  window.addEventListener("pageshow",event=>{if(event.persisted)resumeMenu();});
+  window.addEventListener("online",resumeMenu);
   window.addEventListener("online",refreshVisibleOrders);
   window.setInterval(refreshVisibleOrders,5000);
 

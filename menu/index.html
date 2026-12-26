@@ -521,7 +521,7 @@ dialog{border:0;padding:0;width:calc(100% - 24px);max-width:520px;max-height:90d
   .public-cafe-menu #checkout #success[data-cash-pending="true"] #paymentState:before{flex-basis:36px;width:36px;height:36px}
   .public-cafe-menu #checkout #success[data-cash-pending="true"] #receiptHint{margin-left:45px!important}
 }
-</style><script defer src="js/core/screen-awake.js?v=profile-screen-1"></script><link rel="stylesheet" href="css/interface-polish.css?v=palette-1"><link rel="stylesheet" href="css/cafe-connect.css?v=proof-grid-1"><link rel="stylesheet" href="css/connect-video-circles.css?v=chat-photo-5"><script defer src="js/core/pwa-registration.js?v=1"></script><link rel="stylesheet" href="css/customer-cafe.css?v=profile-language-flags-1"><link rel="stylesheet" href="css/connect-calls.css?v=call-stability-1"><link rel="stylesheet" href="css/delivery-chat.css?v=courier-web-alerts-1">
+</style><script defer src="js/core/screen-awake.js?v=profile-screen-1"></script><link rel="stylesheet" href="css/interface-polish.css?v=palette-1"><link rel="stylesheet" href="css/cafe-connect.css?v=proof-grid-1"><link rel="stylesheet" href="css/connect-video-circles.css?v=chat-photo-5"><script defer src="js/core/pwa-registration.js?v=catalog-revalidate-2"></script><link rel="stylesheet" href="css/customer-cafe.css?v=profile-language-flags-1"><link rel="stylesheet" href="css/connect-calls.css?v=call-stability-1"><link rel="stylesheet" href="css/delivery-chat.css?v=courier-web-alerts-1">
 <style id="umma-receipt-status-v49">
 /* Critical payment status styling: last in head to beat stale theme rules. */
 #checkout[data-stage="receipt"] .checkout-header {
@@ -3944,7 +3944,8 @@ function resumeCatalog(){
   else void load();
  }else void refreshAvailability();
 }
-document.addEventListener('visibilitychange',resumeCatalog);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){nextAvailabilityCheck=0;resumeCatalog();}});
+window.addEventListener('pageshow',event=>{if(event.persisted){nextAvailabilityCheck=0;resumeCatalog();}});
 window.addEventListener('online',()=>{nextAvailabilityCheck=0;resumeCatalog();});
 
 function renderTables(){const selected=$('tableNumber').value;$('tableNumber').replaceChildren();for(const value of ['',...Array.from({length:6},(_,i)=>String(i+1))]){const option=document.createElement('option');option.value=value;option.textContent=value?t('Стол №{number}',{number:num(Number(value))}):t('У стойки выдачи');$('tableNumber').append(option);}$('tableNumber').value=selected;}

@@ -110,6 +110,11 @@ reload.close();w.close();
   assert.equal(lastCacheMode, 'no-store');
   await request('order.html?point=qa', 'navigate', 'document');
   assert.equal(lastCacheMode, 'no-store');
+  for(const path of ['','index.html','kiosk.html']){
+    await request(path,'navigate','document');assert.equal(lastCacheMode,'no-store');
+    clientPath=path;await request('js/cafe/cafe.js','no-cors','script');assert.equal(lastCacheMode,'no-cache');
+  }
+  clientPath='menu/';
   await request('css/customer-cafe.css', 'no-cors', 'style');
   assert.equal(lastCacheMode, 'no-cache');
   clientPath = 'staff.html';

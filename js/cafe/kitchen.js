@@ -1020,7 +1020,9 @@
     const root=byId("staffOrderMenu"); if(!root) return;
     root.innerHTML='<div class="cafe-message">Загружаем меню…</div>';
     try {
-      const response=await fetch(STAFF_MENU_URL), result=await response.json();
+      let response=await fetch(STAFF_MENU_URL,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'staffCatalog',initData:window.ummaStaffAuth?.credential()||window.Telegram?.WebApp?.initData||''}),cache:'no-store'});
+      if(response.status===405)response=await fetch(STAFF_MENU_URL,{cache:'no-store'});
+      const result=await response.json();
       if(!response.ok||!result.ok) throw new Error(result.error||"Не удалось загрузить меню");
       staffMenu=Array.isArray(result.products)?result.products:[];
       root.innerHTML=staffMenu.map(p=>'<article class="cafe-product" data-staff-product="'+esc(p.id)+'"><h3>'+esc(staffName(p))+'</h3><div class="cafe-product-bottom"><span class="cafe-product-price">'+staffMoney(p.price_vnd)+'</span><div class="staff-product-qty-controls"><button type="button" class="staff-product-minus" data-staff-minus data-staff-change="-1" data-product-id="'+esc(p.id)+'" aria-label="Уменьшить количество" hidden>−</button><span class="staff-product-quantity" data-staff-quantity hidden></span><button type="button" class="cafe-add staff-product-plus" data-staff-add="'+esc(p.id)+'" aria-label="Добавить '+esc(staffName(p))+'">+</button></div></div></article>').join("");
