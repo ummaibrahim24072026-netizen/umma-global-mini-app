@@ -100,28 +100,75 @@ try{
  language='vi';
  assert.match(context.actions(item,false),/Mình muốn thử/);
  document.body.insertAdjacentHTML('beforeend','<button id="manageCafeAssortment" hidden></button>'+
-  '<select id="readyStockLocation"><option value="'+location+'">UMMA CAFE</option></select>');
+  '<select id="readyStockLocation"><option value="'+location+'">UMMA CAFE</option></select>'+
+  '<section id="webOverview"><select id="webOverviewLocation"><option value="'+location+'">UMMA CAFE</option></select>'+
+  '<p id="webOverviewStatus"></p><section id="ownerHome"><button id="ownerHomeAi">UMMA AI</button></section></section>');
  const staffProduct={...item,...item.assortment,hidden:false,revision:0,waiting:0,requestedPortions:0};
- let canConfigure=true,stockChanges=0;
+ let canConfigure=true,canViewVoters=true,stockChanges=0,failDemand=false;
+ const demandCalls=[];
  window.CSS??={};
  window.CSS.escape??=value=>value;
  window.ummaStaffAuth={credential:()=>'fixture'};
  document.documentElement.lang='ru';
  document.addEventListener('umma:stock-changed',()=>stockChanges++);
  window.fetch=async(url,init)=>{
-  const {action,details}=JSON.parse(init.body);
+  const {action,details,locationId}=JSON.parse(init.body);
+  if(action==='staffList'&&failDemand)throw Error('offline');
+  if(action==='activeWaits'){
+   demandCalls.push({details,locationId});
+   return {ok:true,json:async()=>({ok:true,waits:[{voterName:'<Имя клиента>',createdAt:'2026-12-26T05:00:00Z',identifiedBy:'self_reported'}]})};
+  }
   if(action==='configure'){
    assert.deepEqual(details,{productId:id,revision:staffProduct.revision,kind:'special',
     hidden:!staffProduct.hidden,allowWait:true,allowRequest:true,minPortions:2,leadMinutes:60});
    staffProduct.hidden=details.hidden;
    staffProduct.revision++;
   }
-  return {ok:true,json:async()=>({ok:true,products:[{...staffProduct}],requests:[],canConfigure})};
+  const branchProducts=[{...staffProduct,waitingCount:3,waitingTarget:10},
+   {...staffProduct,id:'second',name_ru:'Угро',waitingCount:0,waitingTarget:10}];
+  return {ok:true,json:async()=>({ok:true,products:branchProducts,requests:[],canConfigure,canViewVoters})};
  };
  window.eval(readFileSync('js/cafe/assortment-work.js','utf8'));
  document.dispatchEvent(new window.CustomEvent('umma:staff-ready',{detail:{user:{role:'super_admin'}}}));
  await tick();
  const manage=document.querySelector('#manageCafeAssortment');
+ const demand=document.querySelector('#webCustomerDemand');
+ const votesButton=document.querySelector('.work-customer-demand-open');
+ assert.equal(votesButton.hidden,true);
+ document.dispatchEvent(new window.CustomEvent('umma:staff-tab',{detail:'overview'}));
+ await tick();
+ assert.equal(votesButton.hidden,false);
+ assert.equal(votesButton.previousElementSibling.id,'ownerHomeAi');
+ assert.equal(votesButton.textContent,'Голоса клиентов');
+ assert.equal(document.querySelector('#webOverview #webCustomerDemandRows'),null);
+ assert.equal(demand.open,false);
+ votesButton.click();
+ await tick();
+ assert.equal(demand.open,true);
+ assert.equal(demand.querySelector('progress').value,3);
+ assert.equal(demand.querySelector('progress').max,10);
+ assert.equal(demand.querySelector('details').open,false);
+ assert.equal(demand.querySelector('details').hidden,false);
+ assert.equal(demand.querySelector('details summary').textContent,'Без голосов (1)');
+ demand.querySelector('[data-demand-voters]').click();
+ await tick();
+ const voterList=document.querySelector('[data-demand-voter-list]');
+ assert.equal(voterList.querySelector('strong').textContent,'<Имя клиента>');
+ assert.deepEqual(demandCalls,[{details:{productId:id},locationId:location}]);
+ voterList.closest('dialog').querySelector('[data-work-assortment="close"]').click();
+ assert.equal(demand.open,true);
+ failDemand=true;
+ demand.querySelector('#webCustomerDemandRefresh').click();
+ await tick();
+ assert.match(demand.querySelector('[role=status]').textContent,/Не удалось обновить голоса/);
+ failDemand=false;
+ canViewVoters=false;
+ demand.querySelector('#webCustomerDemandRefresh').click();
+ await tick();
+ assert.equal(demand.querySelector('[data-demand-voters]'),null);
+ assert.equal(demand.querySelector('progress').value,3);
+ demand.querySelector('#webCustomerDemandClose').click();
+ assert.equal(demand.open,false);
  assert.equal(manage.hidden,false);
  document.dispatchEvent(new window.CustomEvent('umma:staff-tab',{detail:'pos'}));
  assert.equal(manage.hidden,true);

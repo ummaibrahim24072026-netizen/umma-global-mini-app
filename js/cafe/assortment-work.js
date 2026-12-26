@@ -21,16 +21,19 @@
  let knownPending=new Set();
  let demandError=false,demandRetry=false;
  const overview=$('webOverview');
- const demand=document.createElement('section');
+ const demandOpen=document.createElement('button');
+ demandOpen.type='button';
+ demandOpen.className='work-customer-demand-open';
+ demandOpen.hidden=true;
+ demandOpen.setAttribute('aria-haspopup','dialog');
+ demandOpen.setAttribute('aria-controls','webCustomerDemand');
+ const demand=document.createElement('dialog');
  demand.id='webCustomerDemand';
- demand.className='work-overview-card';
- demand.hidden=true;
+ demand.className='cafe-assortment-dialog work-customer-demand';
  demand.setAttribute('aria-labelledby','webCustomerDemandTitle');
- demand.innerHTML='<div class="work-overview-card-heading"><h2 id="webCustomerDemandTitle"></h2><button type="button" id="webCustomerDemandRefresh"></button></div><p id="webCustomerDemandStatus" class="work-sales-muted" role="status"></p><div id="webCustomerDemandRows"></div><details id="webCustomerDemandZero" hidden><summary></summary><div></div></details>';
- if(overview){
-  const analytics=$('webAppAnalytics');
-  if(analytics)analytics.after(demand);else overview.append(demand);
- }
+ demand.innerHTML='<header class="work-customer-demand-heading"><h2 id="webCustomerDemandTitle"></h2><div class="work-customer-demand-actions"><button type="button" id="webCustomerDemandRefresh"></button><button type="button" id="webCustomerDemandClose" autofocus></button></div></header><p id="webCustomerDemandStatus" class="work-sales-muted" role="status"></p><div id="webCustomerDemandRows"></div><details id="webCustomerDemandZero" hidden><summary></summary><div></div></details>';
+ if(overview)document.body.append(demand);
+ const demandTitle={ru:'Голоса клиентов',en:'Customer votes',vi:'Bình chọn của khách hàng'};
  const demandCopy={
   ru:['Спрос клиентов','Загружаем голоса…','Не удалось обновить голоса. Нажмите «Обновить».','Голосов пока нет','Цель достигнута','До цели осталось','Без голосов','Голоса показывают интерес, а не оплаченные заказы.'],
   en:['Customer demand','Loading votes…','Could not refresh votes. Please retry.','No votes yet','Goal reached','Votes remaining','No votes','Votes indicate interest, not paid orders.'],
@@ -58,11 +61,14 @@
   if(!overview)return;
   const current=location();
   const valid=allowed&&tab==='overview'&&!!current;
-  demand.hidden=!valid;
-  if(!valid)return;
-  const labels=demandCopy[lang()]||demandCopy.en;
-  $('webCustomerDemandTitle').textContent=labels[0];
+  demandOpen.hidden=!valid;
+  demandOpen.textContent=demandTitle[lang()]||demandTitle.en;
+  if(!valid&&demand.open)demand.close();
+  $('webCustomerDemandTitle').textContent=demandOpen.textContent;
   $('webCustomerDemandRefresh').textContent=t('refresh');
+  $('webCustomerDemandClose').textContent=t('close');
+  if(!demand.open)return;
+  const labels=demandCopy[lang()]||demandCopy.en;
   $('webCustomerDemandRefresh').disabled=loading;
   const status=$('webCustomerDemandStatus'),rows=$('webCustomerDemandRows'),zero=$('webCustomerDemandZero');
   const fresh=data&&locationLoaded===current;
@@ -82,18 +88,26 @@
  }
  demand.addEventListener('click',async event=>{
   const control=event.target.closest('[data-demand-voters]');
-  if(!control||!data?.canViewVoters)return;
+  if(!control||!demand.open||!data?.canViewVoters)return;
   const id=control.dataset.demandVoters, product=data.products.find(p=>p.id===id), current=location();
   if(!product)return;
   const labels=voterText();
+  dialog.setAttribute('aria-label',name(product)+' · '+labels[0]);
   dialog.innerHTML='<h2>'+esc(name(product))+' · '+esc(labels[0])+'</h2><div data-demand-voter-list role="status">'+esc((demandCopy[lang()]||demandCopy.en)[1])+'</div>'+button('close','close');
   if(!dialog.open)dialog.showModal();
   const slot=dialog.querySelector('[data-demand-voter-list]');
   try{
    const {waits}=await endpoint('activeWaits',{productId:id});
    if(slot.isConnected&&dialog.open&&current===location())slot.innerHTML=voterRows(waits);
-  }catch{if(slot.isConnected)slot.textContent=labels[3];}
+  }catch{if(slot.isConnected&&dialog.open&&current===location())slot.textContent=labels[3];}
  });
+ demandOpen.addEventListener('click',()=>{
+  if(demandOpen.hidden||demand.open)return;
+  demand.showModal();
+  renderDemand();
+  void load(false);
+ });
+ $('webCustomerDemandClose')?.addEventListener('click',()=>demand.close());
  $('webCustomerDemandRefresh')?.addEventListener('click',()=>void load(false));
  $('webOverviewRefresh')?.addEventListener('click',()=>{if(tab==='overview')void load(false);});
  let intakeDraft;
@@ -128,7 +142,7 @@
    }
    knownPending=new Set(pending.map(r=>r.id));
    data=next;locationLoaded=current;demandError=false;updateButton();
-   if(render&&dialog.open)show();
+   if(render&&dialog.open&&!dialog.querySelector('[data-demand-voter-list]'))show();
   }catch(error){
    if(location()===current){demandError=true;renderDemand();}
    if(dialog.open)setNotice(error);
@@ -287,21 +301,28 @@
  for(const [button,mode] of buttons.map(node=>[node,node.id==='manageCafeAssortment'?'products':'requests']))
   button.addEventListener('click',()=>choose(mode));
  document.addEventListener('umma:staff-ready',event=>{
-  allowed=event.detail.user.role==='super_admin'||(event.detail.assignments||[]).some(a=>['manager','cashier','kitchen'].includes(a.staff_role));
+  const owner=event.detail.user.role==='super_admin';
+  if(overview){
+   const entry=owner?$('ownerHomeAi'):$('webOverviewStatus');
+   if(entry)entry.after(demandOpen);else overview.prepend(demandOpen);
+  }
+  allowed=owner||(event.detail.assignments||[]).some(a=>['manager','cashier','kitchen'].includes(a.staff_role));
   void load(false);
  });
  document.addEventListener('umma:staff-tab',event=>{
   tab=event.detail;
+  if(tab!=='overview'&&dialog.open&&dialog.querySelector('[data-demand-voter-list]'))dialog.close();
   if(locationLoaded!==location()){data=null;demandError=false;}
   updateButton();
   if(counterActive()){if(dialog.open&&!busy)dialog.close();return;}
   if(['portions','kitchen','orders','overview'].includes(tab))void load(false);
  });
  for(const id of ['posLocation','readyStockLocation','webOverviewLocation'])$(id)?.addEventListener('change',()=>{
+  if(dialog.open&&dialog.querySelector('[data-demand-voter-list]'))dialog.close();
   data=null;demandError=false;updateButton();void load(false);
  });
  document.addEventListener('umma:stock-changed',()=>{if(!busy)void load(false);});
  document.addEventListener('umma:stock-rendered',updateButton);
- window.addEventListener('umma:languagechange',()=>{updateButton();if(dialog.open)show();});
+ window.addEventListener('umma:languagechange',()=>{updateButton();if(dialog.open&&!dialog.querySelector('[data-demand-voter-list]'))show();});
  setInterval(()=>{if(!document.hidden&&allowed&&!busy&&!dialog.open)void load(false);},15000);
 })();

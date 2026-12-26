@@ -158,3 +158,25 @@
 .cafe-assortment-dialog li button{margin:.2rem .2rem 0 0}
 .cafe-assortment-dialog [role=status]{color:var(--umma-brand-strong,#12676b)}
 #checkout[data-special-request] :is([data-special-ordinary],#backToCart){display:none!important}
+
+.web-work-app button.work-customer-demand-open {
+  justify-self: start;
+  min-height: 44px;
+  padding: .5rem .85rem;
+  border: 1px solid var(--umma-brand-line, #c5dcde);
+  border-radius: .75rem;
+  background: #f1faf9;
+  color: #165457;
+  box-shadow: none;
+  text-shadow: none;
+}
+.work-customer-demand-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+.work-customer-demand-heading h2 { margin: 0; font-size: 1.2rem; }
+.work-customer-demand-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.work-customer-demand button { min-height: 44px; }
