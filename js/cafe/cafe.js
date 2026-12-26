@@ -5,8 +5,8 @@
   const ORDER_URL = "https://zwzojugspldexyyljwpr.supabase.co/functions/v1/create-cafe-order";
   const PROOF_URL = "https://zwzojugspldexyyljwpr.supabase.co/functions/v1/cafe-transfer-proof";
   const MY_ORDERS_URL = "https://zwzojugspldexyyljwpr.supabase.co/functions/v1/cafe-my-orders";
-  const hiddenCustomerSkus = new Set(["UMMA-CAFE-BREAKFAST-SYRNIKI", "UMMA-CAFE-BREAKFAST-OATMEAL", "UMMA-CAFE-BREAKFAST-PANCAKES", "UMMA-CAFE-PLOV-HALF", "UMMA-CAFE-SHURPA-HALF", "UMMA-CAFE-SHURPA-EXTRA-LAMB", "UMMA-CAFE-GARLIC-SAUCE", "UMMA-CAFE-DAMLAMA-VEG", "UMMA-CAFE-SHASHLIK-LAMB-PLATE", "UMMA-CAFE-LYULYA-PLATE", "UMMA-CAFE-GRILLED-WINGS-4-PLATE"]);
-  const hiddenCounterPlateIds = new Set(["06d3b549-3479-4d74-a2bc-c94e5638c1d0", "ab7cd028-c756-46a8-8878-ae9e42b375fa", "54b97511-2ac5-4a28-98c7-637860b133f1"]);
+  const hiddenCustomerSkus = new Set(["UMMA-CAFE-BREAKFAST-SYRNIKI", "UMMA-CAFE-BREAKFAST-OATMEAL", "UMMA-CAFE-BREAKFAST-PANCAKES", "UMMA-CAFE-PLOV-HALF", "UMMA-CAFE-SHURPA-HALF", "UMMA-CAFE-SHURPA-EXTRA-LAMB", "UMMA-CAFE-GARLIC-SAUCE", "UMMA-CAFE-DAMLAMA-VEG", "UMMA-CAFE-SHASHLIK-LAMB-PLATE", "UMMA-CAFE-LYULYA-PLATE", "UMMA-CAFE-GRILLED-WINGS-4-PLATE", "UMMA-CAFE-GRILLED-WINGS-UMMA-16"]);
+  const hiddenCounterPlateIds = new Set(["06d3b549-3479-4d74-a2bc-c94e5638c1d0", "ab7cd028-c756-46a8-8878-ae9e42b375fa", "54b97511-2ac5-4a28-98c7-637860b133f1", "e8db66e6-fd7b-4ac7-b448-8267dcaa19c4", "6026b30e-040b-4999-a07f-a8dfde30ac54"]);
   const money = value => new Intl.NumberFormat(window.ummaI18n?.locale() || "vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 }).format(Number(value) || 0);
   const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#039;" })[char]);
   const madeToOrderTea = p => ['UMMA-CAFE-GREEN-TEA-900','UMMA-CAFE-BLACK-TEA-LEMON-900'].includes(p?.sku);
@@ -17,7 +17,7 @@
   const menuCategories = [
     { id: "soups", label: "Супы", skus: ["SHURPA", "BORSCHT"] },
     { id: "mains", label: "Горячее", skus: ["PLOV", "MANTI", "CHICKEN-LEG-SALAD", "QURUTOB"] },
-    { id: "grill", label: "Шашлык", skus: ["GRILLED-WINGS-UMMA-16"] },
+    { id: "grill", label: "Шашлык", skus: ["GRILLED-CHICKEN-WINGS"] },
     { id: "salads", label: "Салаты", skus: ["SALAD", "OLIVIER", "VINAIGRETTE", "CRUNCHY-SALAD"] },
     { id: "bakery", label: "Выпечка", skus: ["FLATBREAD", "KULCHA", "SAMSA", "SAMSA-CHICKEN", "CHEESE-KHACHAPURI", "COOKIE", "BAKLAVA-PEANUT"] },
     { id: "desserts", label: "Десерты", skus: ["CROISSANT", "BAKLAVA-ALMOND", "BAKLAVA-WALNUT", "DESSERT-PLOMBIR", "DESSERT-HONEY", "DESSERT-RED-VELVET", "DESSERT-CHOCOLATE", "DESSERT-NAPOLEON", "DESSERT-AFRICA"] },

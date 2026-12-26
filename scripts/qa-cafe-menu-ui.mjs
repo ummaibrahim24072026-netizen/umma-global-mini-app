@@ -74,7 +74,9 @@ try{
  // Exercise category/search intersection with distinct dishes and ambiguous names.
  const extra=[
   ['soup','SHURPA','Шурпа'],['chicken','CHICKEN-LEG-SALAD','Куриный окорочок с салатом'],
-  ['qa-wings-umma','GRILLED-WINGS-UMMA-16','QA блюдо Шашлык'],
+  ['qa-wings','GRILLED-CHICKEN-WINGS','QA блюдо Шашлык'],
+  ['qa-wings-umma','GRILLED-WINGS-UMMA-16','QA counter-only wings'],
+  ['e8db66e6-fd7b-4ac7-b448-8267dcaa19c4','QA-NO-SKU','QA counter-only wing ID'],
   ['salad','CRUNCHY-SALAD','Салат Хрустящий'],['bread','FLATBREAD','Лепёшка'],
   ['dessert','CROISSANT','Круассан'],['tea','GREEN-TEA-900','Чай зелёный'],['sauce','ADJIKA','Аджика']
  ];
@@ -87,7 +89,7 @@ try{
  assert.equal(category('all').getAttribute('aria-pressed'),'true');
  assert.ok(category('desserts'),'desserts separate from savoury bakery');
  category('grill').click();
- assert.deepEqual([...d.querySelectorAll('[data-product-card]')].map(card=>card.dataset.productCard),['qa-wings-umma']);
+ assert.deepEqual([...d.querySelectorAll('[data-product-card]')].map(card=>card.dataset.productCard),['qa-wings']);
  assert.match(category('grill').textContent,/Шашлык/);
  category('mains').click();
  assert.equal(d.querySelectorAll('[data-product-card]').length,2);

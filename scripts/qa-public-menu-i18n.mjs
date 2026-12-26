@@ -14,18 +14,19 @@ mixedCatalog.push({id:'3ff41d23-5245-44e7-89e0-6b728b1302fe',name_ru:'Шурпа
 
 mixedCatalog.push({id:'hidden-plate-sku-0',sku:'UMMA-CAFE-SHASHLIK-LAMB-PLATE',name_ru:'QA counter only',price_vnd:12345},{id:'06d3b549-3479-4d74-a2bc-c94e5638c1d0',name_ru:'QA counter only without SKU',price_vnd:12345});
 mixedCatalog.push({id:'hidden-plate-sku-1',sku:'UMMA-CAFE-LYULYA-PLATE',name_ru:'QA counter only',price_vnd:12345},{id:'ab7cd028-c756-46a8-8878-ae9e42b375fa',name_ru:'QA counter only without SKU',price_vnd:12345});
+mixedCatalog.push({id:'e8db66e6-fd7b-4ac7-b448-8267dcaa19c4',name_ru:'QA counter only without SKU',price_vnd:12345});
 mixedCatalog.push({id:'hidden-plate-sku-2',sku:'UMMA-CAFE-GRILLED-WINGS-4-PLATE',name_ru:'QA counter only',price_vnd:12345},{id:'54b97511-2ac5-4a28-98c7-637860b133f1',name_ru:'QA counter only without SKU',price_vnd:12345});
 let networkCalls=0;
 const dom=new JSDOM(html,{url:'https://example.com/menu/?point=partner-01',runScripts:'dangerously',beforeParse(w){w.localStorage.setItem('umma-menu-language','ru');w.eval(languageScript);w.eval(readFileSync(new URL('../js/cafe/product-photo.js',import.meta.url),'utf8'));w.eval(readFileSync(new URL('../js/cafe/public-menu-extras.js',import.meta.url),'utf8'));w.AbortSignal=AbortSignal;w.HTMLElement.prototype.scrollIntoView=function(){};w.HTMLDialogElement.prototype.show=w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;};w.fetch=async url=>{networkCalls++;return {ok:true,json:async()=>({ok:true,products:[...mixedCatalog,...products.toReversed()],locations:[{id:'e22788bd-4734-4b3a-911e-ba103d52617a',name:'HALAL UMMA',address:'15 Nguyễn Biểu, Nha Trang'}]})};};}});
 const w=dom.window,d=w.document;await new Promise(r=>setTimeout(r,10));
 assert.equal(d.getElementById('menuLanguage').options.length,12);
 const cardOrder=()=>[...d.querySelectorAll('[data-card]')].map(card=>card.dataset.card);
-const fullOrder=['other',products[0].id,'ugro','plov','wings','qa-wings-umma','salad','samsa-chicken','samsa-pumpkin',products[1].id,'drink','sauce'];
+const fullOrder=['other',products[0].id,'ugro','plov','wings','salad','samsa-chicken','samsa-pumpkin',products[1].id,'drink','sauce'];
 assert.deepEqual([...d.querySelectorAll('#categories [data-category]')].map(button=>button.dataset.category),
  ['all','breakfast','soups','mains','grill','salads','bakery','desserts','drinks','sauces']);
 assert.deepEqual(cardOrder(),fullOrder,'the full menu follows the visible category order');
 for(const [category,expected] of [
- ['soups',[products[0].id,'ugro']], ['mains',['plov']], ['grill',['wings','qa-wings-umma']],
+ ['soups',[products[0].id,'ugro']], ['mains',['plov']], ['grill',['wings']],
  ['bakery',['samsa-chicken','samsa-pumpkin']], ['all',fullOrder]
 ]){
  d.querySelector('[data-category="'+category+'"]').click();
