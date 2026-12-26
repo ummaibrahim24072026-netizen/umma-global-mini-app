@@ -1964,6 +1964,10 @@ $('webInviteForm').onsubmit=async e=>{e.preventDefault();const button=e.target.q
 setInterval(()=>{if(me&&currentTab==='admin'&&!document.hidden&&!$('webStaffList').querySelector('[data-role-dirty]')&&!$('webStaffList').contains(document.activeElement))void staffList().catch(e=>$('webStaffStatus').textContent=e.message);},10000);
 const overview = $('webOverview');
 const overviewLocation = $('webOverviewLocation');
+const ownerHomeScope = $('ownerHomeScope');
+const ownerHomePeriod = $('ownerHomePeriod');
+const homeLocations = () => ownerHomeScope.value
+ ? [ownerHomeScope.value] : [...overviewLocation.options].map(option => option.value);
 let ownerPage='home';
 const ownerView=()=>me?.user?.role==='super_admin';
 function setOwnerPage(page){
@@ -1974,8 +1978,9 @@ function setOwnerPage(page){
  $('ownerHome').hidden=page!=='home';
  $('ownerMore').hidden=page!=='more';
  $('ownerDepartments').hidden=page!=='departments';
+ $('ownerProduction').hidden=page!=='production';
  $('ownerCompany').hidden=page!=='company';
- $('webOverviewTitle').textContent=({home:'Обзор кафе',finance:'Финансы точки',company:'Финансы UMMA GLOBAL',departments:'Отделы',more:'Все разделы',analytics:'Статистика приложения',storefront:'Настройки витрины'})[page]||'Рабочий кабинет';
+ $('webOverviewTitle').textContent=({home:'Главная владельца',finance:'Финансы точки',company:'Финансы UMMA GLOBAL',departments:'Отделы',production:'План кухни',more:'Все разделы',analytics:'Статистика приложения',storefront:'Настройки витрины'})[page]||'Рабочий кабинет';
  $('ownerFinanceNav').setAttribute('aria-current',String(['finance','company'].includes(page)));
  $('ownerMoreNav').setAttribute('aria-current',String(['more','analytics','storefront'].includes(page)));
  const ops=overview.querySelector('.work-overview-operations');
@@ -1993,10 +1998,42 @@ function ownerLinks(){
 }
 function ownerAction(action,filter){
  if(!ownerView())return;
- if(action==='cash'){action='finance';$('ownerFinanceViews').querySelector('[data-owner-finance-view=cash]').click();}
- else if(action==='finance'){$('ownerFinanceViews').querySelector('[data-owner-finance-view=sales]').click();}
- if(['finance','company','departments','more','analytics','storefront'].includes(action))tab('overview',undefined,undefined,null,action);
- else tab(action,overviewLocation.value,filter);
+ const fromHome=currentTab==='overview'&&ownerPage==='home';
+ const fromProduction=currentTab==='overview'&&ownerPage==='production';
+ const cafeId=(fromHome||fromProduction)?ownerHomeScope.value:overviewLocation.value;
+ if(fromHome&&cafeId&&overviewLocation.value!==cafeId){
+  overviewLocation.value=cafeId;
+  ownerLinks();
+ }
+ if(action==='sales'||action==='profit'){
+  const range=salesOverview?.homeRange();
+  if(action==='sales'&&cafeId){
+   salesOverview?.setRange(range);
+   action='finance';
+  } else {
+   companyFinance?.setSelection(cafeId?'cafe:'+cafeId:'group:cafe',ownerHomePeriod.value);
+   const focusProfit=action==='profit';
+   tab('overview',undefined,undefined,null,'company');
+   if(focusProfit)$('financeReadiness').focus({preventScroll:true});
+   window.scrollTo({top:0,behavior:'instant'});
+   return;
+  }
+ }
+ if(action==='cash'){
+  if(fromHome&&!cafeId&&homeLocations().length>1){
+   companyFinance?.setSelection('group:cafe','today');
+   tab('overview',undefined,undefined,null,'company');
+   window.scrollTo({top:0,behavior:'instant'});
+   return;
+  }
+  salesOverview?.setRange(salesOverview.homeRange('today'));
+  action='finance';
+  $('ownerFinanceViews').querySelector('[data-owner-finance-view=cash]').click();
+ } else if(action==='finance'){
+  $('ownerFinanceViews').querySelector('[data-owner-finance-view=sales]').click();
+ }
+ if(['finance','company','departments','production','more','analytics','storefront'].includes(action))tab('overview',undefined,undefined,null,action);
+ else tab(action,cafeId,filter);
  if(action==='pos'&&currentTab==='pos')void window.ummaCounterFullscreen?.enter();
  window.scrollTo({top:0,behavior:'instant'});
 }
@@ -2011,7 +2048,7 @@ $('ownerHomeAi').onclick=()=>{if(!ownerView())return;$('webUmmaAiOpen').click();
 overview.querySelectorAll('[data-owner-action]').forEach(button=>button.onclick=()=>ownerAction(button.dataset.ownerAction, button.dataset.ownerOrderFilter));
 
 const salesOverview = window.ummaCafeSales?.({
- api, money, locationId: () => overviewLocation.value, visible: () => currentTab === 'overview' && (!ownerView() || ownerPage==='finance'),
+ api, money, locationId: () => overviewLocation.value, homeLocations, visible: () => currentTab === 'overview' && (!ownerView() || ownerPage==='finance'),
 });
 const companyFinance=window.ummaCompanyFinance?.({
  api,money,visible:()=>ownerView()&&currentTab==='overview'&&ownerPage==='company',
@@ -2033,24 +2070,41 @@ function clearOverview() {
   setOverviewCounter(field, '—', false);
  }
  $('webOverviewStock').hidden = true;
- $('ownerSoldOutHint').textContent='';$('ownerSoldOutHint').hidden=true;
+ $('ownerSoldOutHint').textContent='—';
+ $('ownerProductionSoldOut').replaceChildren();
+ $('ownerProductionStatus').textContent='';
+ $('ownerAttentionValue').textContent='Проверяем оплаты…';
+ $('ownerAttentionDetail').textContent='Очередь оплат';
+ overview.querySelector('.owner-dashboard-alert').removeAttribute('data-has-items');
 }
 async function loadOverview(force=false) {
  if (currentTab !== 'overview' || document.hidden) return;
  if (!overviewLocation.value && !(ownerView()&&ownerPage==='company'))return;
  if(ownerView() && ownerPage==='company'){void companyFinance?.refresh(force===true);return;}
  if(!ownerView() || ownerPage==='finance')void salesOverview?.refresh();
- if(ownerView() && ownerPage!=='home')return;
- if(ownerView())void salesOverview?.refreshHome({force:force===true});
- const id = overviewLocation.value;
- if (overviewRequest?.id === id) return;
- const request = {id};
+ if(ownerView() && !['home','production'].includes(ownerPage))return;
+ if(ownerView()&&ownerPage==='home')void salesOverview?.refreshHome({force:force===true});
+ const owner=ownerView();
+ const ids=owner?homeLocations():[overviewLocation.value];
+ const key=ids.join('/');
+ if (overviewRequest?.key === key) return;
+ const request = {key};
  overviewRequest = request;
  const status = $('webOverviewStatus');
- if (!overviewHasMetrics) status.textContent = 'Загружаем сводку…';
+ if (!overviewHasMetrics) {
+  status.textContent = 'Загружаем сводку…';
+  if (owner) $('ownerProductionStatus').textContent='Загружаем наличие…';
+ }
  $('webOverviewRefresh').disabled = true;
  try {
-  const {metrics, soldOut} = await api('managerOverview', {locationId:id});
+  const reports=await Promise.all(ids.map(locationId=>api('managerOverview',{locationId})));
+  const metrics={};
+  for(const report of reports){
+   for(const [name,value] of Object.entries(report.metrics)){
+    if(value!=null)metrics[name]=(metrics[name]??0)+value;
+   }
+  }
+  const soldOut=reports.flatMap(report=>report.soldOut);
   if (overviewRequest !== request) return;
   for (const field of overview.querySelectorAll('[data-overview],[data-owner-metric]')) {
    const value = metrics[field.dataset.overview || field.dataset.ownerMetric];
@@ -2063,13 +2117,28 @@ async function loadOverview(force=false) {
    return item;
   }));
   $('webOverviewStock').hidden = soldOut.length === 0;
-  $('ownerSoldOutHint').textContent=soldOut.length?'Закончились позиции: '+soldOut.length+'. Проверьте меню.':'';
-  $('ownerSoldOutHint').hidden=!soldOut.length;
+  if(owner){
+   const tracksStock=me.locations.some(location=>ids.includes(location.id)&&location.ready_stock_enabled);
+   $('ownerProductionSoldOut').replaceChildren(...reports.flatMap((report,index)=>{
+    const name=me.locations.find(location=>location.id===ids[index])?.name;
+    return report.soldOut.map(product=>{
+     const item=document.createElement('li');
+     item.textContent=ids.length>1&&name?product+' · '+name:product;
+     return item;
+    });
+   }));
+   $('ownerProductionStatus').textContent=soldOut.length?'':tracksStock?'Нет позиций с подтверждённым нулевым остатком.':'По выбранным точкам учёт порций выключен.';
+   $('ownerSoldOutHint').textContent=soldOut.length?'Позиций закончилось: '+soldOut.length:tracksStock?'Нет отмеченных стопов':'Проверить наличие';
+   $('ownerAttentionValue').textContent=metrics.payment==null?'Оплаты недоступны':metrics.payment?'Ждут оплаты: '+metrics.payment:'Оплат не ожидается';
+   overview.querySelector('.owner-dashboard-alert').toggleAttribute('data-has-items',metrics.payment>0);
+  }
   overviewHasMetrics = true;
   status.textContent = '';
  } catch (error) {
   if (overviewRequest !== request) return;
   if (error.status === 401 || error.status === 403) clearOverview();
+  if(owner&&!overviewHasMetrics)$('ownerAttentionValue').textContent='Оплаты недоступны';
+  if(owner)$('ownerProductionStatus').textContent=overviewHasMetrics?'Наличие не обновилось. Показаны последние данные.':'Не удалось загрузить наличие.';
   status.textContent = (overviewHasMetrics ? 'Показаны последние полученные данные. ' : '') + error.message;
  } finally {
   if (overviewRequest === request) {
@@ -2356,6 +2425,14 @@ if(storefrontPanel){
  overviewLocation.addEventListener('change',loadStorefront);
  retry.onclick=loadStorefront;
 }
+ownerHomeScope.onchange = () => {
+ if(ownerHomeScope.value)overviewLocation.value=ownerHomeScope.value;
+ overviewLocation.dispatchEvent(new Event('change'));
+};
+ownerHomePeriod.onchange = () => {
+ salesOverview?.clearHome();
+ void salesOverview?.refreshHome({force:true});
+};
 overviewLocation.onchange = () => {
  ownerLinks();
  salesOverview?.clearHome();
@@ -2418,9 +2495,15 @@ function tab(name, cafeId, orderFilter, orderChatId=null, requestedOwnerPage='ho
  $('webMessages').hidden=name!=='messages';
  $('webCashViews').hidden=name!=='cashOrders';
  $('cafeKitchenPage').hidden=!['cashOrders','orders','kitchen','courier'].includes(name);
+ const scopeLabel=$('ownerOrderScopeLabel');
+ scopeLabel.hidden=!ownerView()||!['orders','cashOrders'].includes(name);
+ if(!scopeLabel.hidden){
+  const scopedCafe=me.locations.find(location=>location.id===cafeId);
+  scopeLabel.textContent=scopedCafe?.name||(me.locations.length===1?me.locations[0].name:'Все кафе');
+ }
  if(counter){setCounterView('sale');void refreshCounterOrders();if(products.length)void refreshStock();}
  else window.ummaKitchenLive?.updateCounterIssues?.([]);
- document.querySelectorAll('[data-web-tab]').forEach(b=>b.setAttribute('aria-current',String((b===nav && (!ownerView() || name!=='overview' || ownerPage==='home')) || (ownerView() && name==='overview' && ownerPage==='departments' && b.dataset.webTab==='stock'))));
+ document.querySelectorAll('[data-web-tab]').forEach(b=>b.setAttribute('aria-current',String((b===nav && (!ownerView() || name!=='overview' || ownerPage==='home')) || (ownerView() && name==='overview' && ['departments','production'].includes(ownerPage) && b.dataset.webTab==='stock'))));
  document.querySelectorAll('[data-cash-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.cashView===name)));
  if(!$('cafeKitchenPage').hidden){
   const boardArgs=[name==='courier',name==='cashOrders'?'payment':orderFilter||'active'];
@@ -2443,7 +2526,7 @@ document.querySelectorAll('[data-web-tab],[data-cash-view],[data-work-mode]').fo
  button.onclick=()=>{
   const mode=button.dataset.webTab||button.dataset.cashView||button.dataset.workMode;
   if(mode==='stock'&&ownerView()){ownerAction('departments');return;}
-  tab(mode);
+  tab(mode,mode==='orders'&&ownerView()&&ownerHomeScope.options.length>1?ownerHomeScope.value:undefined);
   if(mode==='pos'&&currentTab==='pos')void window.ummaCounterFullscreen?.enter();
   window.scrollTo({top:0,behavior:'instant'});
  };
@@ -2572,6 +2655,11 @@ const managerLocations=me.locations.filter(l=>owner||roles.some(a=>a.location_id
 overviewLocation.replaceChildren(...managerLocations.map(l=>{
  const option=document.createElement('option');option.value=l.id;option.textContent=l.name;return option;
 }));
+if(owner){
+ const all=document.createElement('option');all.value='';all.textContent='Все кафе';
+ const options=[...overviewLocation.options].map(option=>option.cloneNode(true));
+ ownerHomeScope.replaceChildren(...(options.length>1?[all,...options]:options));
+}
 const hasSingleCafe=managerLocations.length===1;
 overviewLocation.closest('label').hidden=hasSingleCafe;
 $('webOverviewCafeName').hidden=!hasSingleCafe;

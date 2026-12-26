@@ -44,7 +44,7 @@
     return element;
   }
 
-  window.ummaCafeSales = function ({api, money, locationId, visible}) {
+  window.ummaCafeSales = function ({api, money, locationId, visible, homeLocations}) {
     const byId = id => document.getElementById(id);
     const period = byId('webSalesPeriod');
     const dates = byId('webSalesDates');
@@ -422,68 +422,74 @@
       selection = {from, to};
       void refresh();
     };
-    // Owner home always refers to today's Nha Trang calendar day, independently of report period.
-    // Read-only, visible-tab only; no extra poll of full report on each 15-second order refresh.
     const home = byId('ownerHome');
     let homeKey, homeFlight, homeLoadedAt = 0, homeAttemptAt = 0;
-    function setHomeValues(values = {}) {
-      if (!home) return;
-      for (const field of home.querySelectorAll('[data-owner-money]')) {
-        const key = field.dataset.ownerMoney;
-        const value = values[key];
-        field.textContent = value == null ? '—' : ['orders','paid'].includes(key) ? String(value) : money(value);
-      }
-      for (const key of ['courier','other']) {
-        home.querySelector('[data-owner-pay-row="'+key+'"]').hidden = !values[key];
-      }
-      const refundRow = byId('ownerRefundRow');
-      refundRow.hidden = values.gross == null || values.gross === values.net;
-      for (const segment of home.querySelectorAll('[data-owner-bar]')) {
-        const share = values.gross > 0 ? Math.max(0,values[segment.dataset.ownerBar]||0)/values.gross : 0;
-        segment.style.flexGrow = String(share);
-        segment.hidden = share === 0;
-      }
-      byId('ownerPaymentBar').hidden = !(values.gross > 0);
+
+    function homeRange(choice = byId('ownerHomePeriod')?.value) {
+      const today = localDay();
+      if (choice === 'yesterday') return {from: localDay(-1), to: localDay(-1)};
+      return {from: choice === 'month' ? today.slice(0,8)+'01' : today, to: today};
     }
+
+    function setHomeCash(value, detail = 'Остаток и инкассация') {
+      byId('ownerCashValue').textContent = value;
+      byId('ownerCashDetail').textContent = detail;
+    }
+
     function clearHome() {
       homeKey = undefined; homeFlight = undefined; homeLoadedAt = 0; homeAttemptAt = 0;
-      setHomeValues();
-      if(home)byId('ownerFinanceStatus').textContent = 'Загрузка финансов…';
+      if (!home) return;
+      home.querySelectorAll('[data-owner-money]').forEach(field => { field.textContent = '—'; });
+      setHomeCash('—');
+      byId('ownerFinanceStatus').textContent = '';
     }
-    async function refreshHome({force=false}={}) {
-      if (!home || home.hidden || document.hidden || !document.body.classList.contains('work-owner')) return;
-      const id = locationId(), day = localDay();
-      if (!id) return;
-      const key = id + '/' + day;
-      byId('ownerDayLabel').textContent = 'Сегодня · ' + dateLabel.format(new Date(day));
-      if (homeKey !== key) {clearHome();homeKey=key;}
-      if (homeFlight || (!force && Date.now()-homeLoadedAt < 90000) || (!force && Date.now()-homeAttemptAt < 30000)) return;
-      const request = {key};homeFlight = request;homeAttemptAt=Date.now();
-      try {
-        const data = await api('report', {locationId:id,from:day,to:day}, 'cafe-manager-sales');
-        if (homeFlight !== request || locationId() !== id || localDay() !== day || home.hidden) return;
-        const rows = data.payments;
-        if (!Array.isArray(rows) || !Array.isArray(data.refunds) || !Number.isFinite(Number(data.orders?.total)))
-          throw Error('Не удалось прочитать финансовую сводку.');
-        const gross = sum(rows);
-        const values = {gross,net:gross-sum(data.refunds),orders:Number(data.orders.total),paid:orderCount(rows),
-          qr:0,cash:0,transfer:0,courier:0,other:0};
-        for(const row of rows) {
-          const method = ['qr','cash','transfer','courier'].includes(row.method) ? row.method : 'other';
-          values[method] += Number(row.amount_vnd);
-        }
-        values.bank=values.qr+values.transfer;
-        if(Object.values(values).some(value=>!Number.isFinite(value)))throw Error('Не удалось прочитать финансовую сводку.');
-        setHomeValues(values);
-        homeLoadedAt=Date.now();
-        byId('ownerFinanceStatus').textContent='Обновлено в '+new Intl.DateTimeFormat('ru-RU',{timeZone:zone,hour:'2-digit',minute:'2-digit'}).format(new Date());
-      } catch(error) {
-        if (homeFlight!==request || locationId()!==id || home.hidden) return;
-        if ([401,403].includes(error.status)) {setHomeValues();homeLoadedAt=0;}
-        byId('ownerFinanceStatus').textContent = homeLoadedAt ? 'Не обновлено · последние полученные данные' : 'Финансы недоступны · нажмите «Обновить»';
-        // Avoid tight retries even when the service is temporarily unavailable.
 
-      } finally {if (homeFlight===request)homeFlight=undefined;}
+    async function refreshHome({force=false}={}) {
+      if (!home || home.hidden || document.hidden || !ownerMode()) return;
+      const ids = homeLocations();
+      if (!ids.length) return;
+      const range = homeRange(), today = localDay();
+      const key = JSON.stringify([ids, range, today]);
+      if (homeKey !== key) { clearHome(); homeKey = key; }
+      if (homeFlight || (!force && Date.now()-homeLoadedAt < 90000) || (!force && Date.now()-homeAttemptAt < 30000)) return;
+      const request = {key}; homeFlight = request; homeAttemptAt = Date.now();
+      const status = byId('ownerFinanceStatus');
+      if (!homeLoadedAt) status.textContent = 'Загружаем продажи и кассу…';
+      try {
+        const reports = await Promise.all(ids.map(locationId => api('report', {locationId,...range}, 'cafe-manager-sales')));
+        if (homeFlight !== request || home.hidden) return;
+        let net = 0, paid = 0;
+        for (const data of reports) {
+          if (!Array.isArray(data.payments) || !Array.isArray(data.refunds)) throw Error('Не удалось прочитать финансовую сводку.');
+          net += sum(data.payments) - sum(data.refunds);
+          paid += orderCount(data.payments);
+        }
+        if (!Number.isFinite(net)) throw Error('Не удалось прочитать финансовую сводку.');
+        home.querySelector('[data-owner-money=net]').textContent = money(net);
+        home.querySelector('[data-owner-money=paid]').textContent = String(paid);
+        if (range.from === today && range.to === today) {
+          const records = reports.map(report => report.dailyCash);
+          if (records.every(record => record?.closingVnd != null && Number.isFinite(Number(record.closingVnd)))) {
+            setHomeCash(money(records.reduce((total, record) => total + Number(record.closingVnd), 0)), 'На конец дня · внесено');
+          } else {
+            setHomeCash(ids.length === 1 ? 'День не закрыт' : 'Не все закрыты');
+          }
+        } else {
+          setHomeCash('Открыть кассу');
+        }
+        homeLoadedAt = Date.now();
+        status.textContent = '';
+      } catch (error) {
+        if (homeFlight !== request || home.hidden) return;
+        if ([401,403].includes(error.status)) {
+          home.querySelectorAll('[data-owner-money]').forEach(field => { field.textContent = '—'; });
+          setHomeCash('—');
+          homeLoadedAt = 0;
+        }
+        status.textContent = homeLoadedAt ? 'Финансы не обновились. Показаны последние данные.' : 'Продажи и касса недоступны. Попробуйте обновить.';
+      } finally {
+        if (homeFlight === request) homeFlight = undefined;
+      }
     }
     function setRange(range){
       if(!range?.from||!range?.to)return;
@@ -492,6 +498,6 @@
       dates.hidden=period.value!=='custom';
       start.value=range.from;end.value=range.to;
     }
-    return {refresh,refreshHome,clearHome,setRange};
+    return {refresh,refreshHome,clearHome,homeRange,setRange};
   };
 })();

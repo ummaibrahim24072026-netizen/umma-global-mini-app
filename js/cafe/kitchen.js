@@ -154,6 +154,16 @@
       (action ? '<div class="kitchen-order-actions">' + action + '</div>' : "") + '</article>';
   }
 
+  function refreshOwnerOrderAges(root) {
+    const now = Date.now();
+    for (const age of root.querySelectorAll('[data-owner-order-created]')) {
+      const elapsed = Math.floor((now - Date.parse(age.dataset.ownerOrderCreated)) / 60000);
+      if (!(elapsed >= 0)) continue;
+      const duration = elapsed < 60 ? elapsed + " мин" : Math.floor(elapsed / 60) + " ч " + (elapsed % 60) + " мин";
+      age.textContent = elapsed === 0 ? "Только что" : duration + " с заказа";
+    }
+  }
+
   function render() {
     const root = byId("cafeKitchenOrders");
     if (!root) return;
@@ -167,6 +177,7 @@
     shown=shown.filter(o=>!hiddenFromPreparation(o)&&(!boardLocation||o.location_id===boardLocation));
     renderAppOrderBadge(orders.filter(order=>!finished(order)));
     const cashBoard=document.body.dataset.workspace==="cashOrders";
+    const ownerOrders=document.body.classList.contains("work-owner")&&document.body.dataset.workspace==="orders";
     if (filter === "payment") shown=shown.filter(cashBoard
       ? o=>o.canAcceptPayments===true&&o.payment_status==="pending"&&!finished(o)&&o.payment_timing!=="on_delivery"
       : awaitingCounterPayment);
@@ -318,7 +329,8 @@
           '<small class="courier-step-feedback" role="status" aria-live="polite" data-courier-step-status="'+esc(order.id)+'"></small></div>'+tracking+list+evidenceActions+'</article>';
       }
       const history=orderStaffRole==="manager"&&byId("webOverview")?'<button type="button" data-manager-history="'+esc(order.id)+'">История заказа</button>':"";
-      const secondary = cashBoard ? cancel + correctionButton(order) : history + correctionButton(order) + paymentProofButton(order) + cancel + (orderStaffRole === "courier" || awaitingCounterPayment(order) ? "" : paymentAction) + routeAction + courierAssignAction + refundAction + evidenceActions;
+      const secondaryIssue = ownerOrders && action ? quickIssue : "";
+      const secondary = cashBoard ? cancel + correctionButton(order) : secondaryIssue + history + correctionButton(order) + paymentProofButton(order) + cancel + (orderStaffRole === "courier" || awaitingCounterPayment(order) ? "" : paymentAction) + routeAction + courierAssignAction + refundAction + evidenceActions;
       const secondaryMenu = secondary ? '<details class="kitchen-secondary-actions"><summary>Другие действия</summary><div class="kitchen-order-actions">' + secondary + '</div></details>' : "";
       const courierHelp=orderStaffRole!=="courier"||["completed","cancelled"].includes(order.status)?"":'<section class="courier-task-guide"><ol aria-label="Этапы доставки">'+["Принять","Забрать","Доставить"].map((label,i)=>'<li '+(i===({courier_assigned:1,picked_up:2,delivered:3}[order.delivery_status]||0)?'aria-current="step"':'')+'>'+label+'</li>').join("")+'</ol><strong>'+esc(goingToCafe?"Забрать: "+(pickup?.name||"Кафе UMMA"):"Доставить: "+(order.delivery_address||"Уточните адрес у клиента"))+'</strong>'+(goingToCafe?'<p>'+esc(pickup?.address||"")+'</p><p>'+(order.status==="ready"?"Заказ готов. Сверьте блюда и сделайте фото при получении.":"Заказ ещё готовится. Дождитесь статуса «Готов».")+'</p>':'')+'<p class="courier-cash-guide">'+esc(order.payment_status==="paid"?"Оплачено · деньги за заказ получать не нужно":order.payment_timing==="on_delivery"?"Получить наличными: "+money(order.total_vnd):"Оплата через кафе · уточните оплату перед передачей")+'</p></section>';
       const courierStage=orderStaffRole!=="courier"?"":'<div class="courier-order-stage">'+esc({courier_assigned:"Забрать из кафе",picked_up:"Доставить клиенту",delivered:order.payment_status==="paid"?"Доставка завершена":"Получить оплату"}[order.delivery_status]||"Доставка")+'</div>';
@@ -343,8 +355,9 @@
       ].filter(Boolean).join("");
       const messageAction=order.created_via==="customer"&&webBoard&&counterRole&&!byId("counterMessagesTab")?.hidden?'<button type="button" class="kitchen-action" data-order-chat="'+esc(order.id)+'">Написать клиенту</button>':"";
       const primaryActions=cashBoard ? paymentProofButton(order)+(counterPaymentButton(order)||paymentAction)
-        : counterPaymentButton(order) + (waitingBatch(order)?'<small>Сборка после приёма готовой партии. Оплата доступна заранее.</small>':awaitingCounterPayment(order)?'<small>Приготовление и сборка начнутся после оплаты.</small>':'') + grabAction + greenAction + action + quickIssue + (webBoard ? window.ummaGreenSm?.transfer(order,actorTelegramId)||"" : "");
-      return '<article data-kitchen-order="' + esc(order.id) + '" data-payment-state="'+esc(order.payment_status)+'" class="kitchen-order-card status-' + esc(order.status) + '">' + notice + courierStage + courierHelp + '<div class="kitchen-order-top"><div><span class="kitchen-order-number">Заказ №' + esc(order.order_number) + '</span><small>' + esc(formatDate(order.created_at)) + '</small></div><span class="kitchen-status">' + esc(waitingBatch(order)?"Предзаказ · ждёт партию":awaitingCounterPayment(order)?"Ожидает оплаты у кассира":statusNames[order.status] || order.status) + '</span></div><div class="kitchen-order-details">' + details + '</div><ul class="kitchen-order-items">' + itemHtml + '</ul><div class="kitchen-order-total"><span>Итого</span><strong>' + money(order.total_vnd) + '</strong></div><div class="kitchen-order-actions">' + primaryActions + messageAction + contact + courierRoute + deliveryAction + courierPayment + '<small role="status" aria-live="polite" data-courier-step-status="' + esc(order.id) + '"></small>' + secondaryMenu + '</div></article>';
+        : counterPaymentButton(order) + (waitingBatch(order)?'<small>Сборка после приёма готовой партии. Оплата доступна заранее.</small>':awaitingCounterPayment(order)?'<small>Приготовление и сборка начнутся после оплаты.</small>':'') + grabAction + greenAction + action + (secondaryIssue ? "" : quickIssue) + (webBoard ? window.ummaGreenSm?.transfer(order,actorTelegramId)||"" : "");
+      const orderAge = ownerOrders && !finished(order) ? ' data-owner-order-created="' + esc(order.created_at) + '"' : "";
+      return '<article data-kitchen-order="' + esc(order.id) + '" data-payment-state="'+esc(order.payment_status)+'" class="kitchen-order-card status-' + esc(order.status) + '">' + notice + courierStage + courierHelp + '<div class="kitchen-order-top"><div><span class="kitchen-order-number">Заказ №' + esc(order.order_number) + '</span><small' + orderAge + '>' + esc(formatDate(order.created_at)) + '</small></div><span class="kitchen-status">' + esc(waitingBatch(order)?"Предзаказ · ждёт партию":awaitingCounterPayment(order)?"Ожидает оплаты у кассира":statusNames[order.status] || order.status) + '</span></div><div class="kitchen-order-details">' + details + '</div><ul class="kitchen-order-items">' + itemHtml + '</ul><div class="kitchen-order-total"><span>Итого</span><strong>' + money(order.total_vnd) + '</strong></div><div class="kitchen-order-actions">' + primaryActions + messageAction + contact + courierRoute + deliveryAction + courierPayment + '<small role="status" aria-live="polite" data-courier-step-status="' + esc(order.id) + '"></small>' + secondaryMenu + '</div></article>';
     }).join("");
     // Keep unchanged cards and their buttons mounted during background polling.
     const template = document.createElement("template");
@@ -362,6 +375,7 @@
       position++;
     }
     for (const card of existing.values()) card.remove();
+    if (ownerOrders) refreshOwnerOrderAges(root);
     syncStatusButtons();
   }
 
@@ -418,6 +432,8 @@
         renderOpenBills();
         renderStaffActiveOrders();
         renderStaffClosedOrders();
+      } else if (document.body.classList.contains("work-owner") && document.body.dataset.workspace === "orders") {
+        refreshOwnerOrderAges(byId("cafeKitchenOrders"));
       }
       window.ummaCourierTracking?.syncOrders(orders, courierWorkspace && !!byId("webOverview") ? actorTelegramId : null);
       window.UmmaCourierMap?.syncOrders?.(orders);
@@ -488,7 +504,8 @@
 
   function open(asCourier = false, initialFilter = "active", locationId) {
     const kitchenQueue=isKitchenQueue();
-    const cashBoard=!kitchenQueue&&initialFilter==="payment";
+    const ownerOrders=document.body.classList.contains("work-owner")&&document.body.dataset.workspace==="orders";
+    const cashBoard=!kitchenQueue&&!ownerOrders&&initialFilter==="payment";
     boardLocation=locationId;
     ordersRevision++;
     if(byId("webCashSearchLabel")){
@@ -502,7 +519,7 @@
     const filters=document.querySelector(".cafe-kitchen-filters");if(filters)filters.hidden=kitchenQueue||cashBoard||(courierWorkspace&&!!desk);
     const tools=document.querySelector(".kitchen-board-tools");
     const toolsLabel=tools?.querySelector("summary");
-    if(toolsLabel)toolsLabel.textContent=courierWorkspace?"Ещё":cashBoard?"Действия кассы":"Настройки кухни";
+    if(toolsLabel)toolsLabel.textContent=courierWorkspace?"Ещё":cashBoard?"Действия кассы":ownerOrders?"Действия":"Настройки кухни";
     if(byId("webOverview")&&tools){
       const tabletButton=byId("kitchenTabletToggle");
       const actions=tools.querySelector(".work-board-tools-actions");
@@ -514,6 +531,8 @@
         actions.insertBefore(tabletButton,byId("cafeCashToggle"));
       }
     }
+    const archiveFilter=document.querySelector('.cafe-kitchen-filters [data-kitchen-filter="closed"]:not(#courierClosedFilter)');
+    if(archiveFilter)archiveFilter.textContent=ownerOrders?"Закрытые":"Завершённые";
     const closedFilter=byId("courierClosedFilter");if(closedFilter)closedFilter.hidden=!courierWorkspace;
     const allFilter=document.querySelector('[data-kitchen-filter="all"]');if(allFilter)allFilter.hidden=courierWorkspace;
     document.querySelectorAll('[data-kitchen-filter]').forEach(button=>{
@@ -531,7 +550,7 @@
     if(cashToggle){cashToggle.setAttribute("aria-expanded","false");cashToggle.textContent="💰 Касса и смена";}
     const webCourier=courierWorkspace&&!!byId("webOverview");
     const hint=byId("workBoardHint");if(hint){hint.hidden=kitchenQueue||webCourier;hint.textContent=courierWorkspace?"Выйдите на линию → примите доставку → следуйте шагам заказа":cashBoard?"Выберите заказ и подтвердите фактическую оплату.":"Откройте заказ, проверьте блюда и отметьте следующий этап.";}
-    const title=byId("cafeKitchenPage")?.querySelector("h1");if(title)title.textContent=webCourier?"Доставки":courierWorkspace?"Курьер · Мои доставки":cashBoard?"Заказы к оплате":kitchenQueue?"Кухня":document.body.classList.contains("work-waiter")?"Заказы гостей":"Заказы кухни";
+    const title=byId("cafeKitchenPage")?.querySelector("h1");if(title)title.textContent=webCourier?"Доставки":courierWorkspace?"Курьер · Мои доставки":cashBoard?"Заказы к оплате":ownerOrders?"Заказы":kitchenQueue?"Кухня":document.body.classList.contains("work-waiter")?"Заказы гостей":"Заказы кухни";
     if (!isAllowed()) { if (typeof showToast === "function") showToast("Доступ запрещён"); return; }
     const home = document.querySelector(".app > main");
     const admin = byId("adminPage"), users = byId("adminUsersPage"), cafe = byId("cafePage"), kitchen = byId("cafeKitchenPage"), waiter = byId("cafeWaiterPage"), staffAdmin = byId("cafeStaffAdminPage"), inventory = byId("cafeInventoryPage"), locations = byId("locationAdminPage");
