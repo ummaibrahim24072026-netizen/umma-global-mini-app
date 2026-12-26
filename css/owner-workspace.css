@@ -377,3 +377,53 @@
 #financeExpenses [data-finance-wage-preview]{background:#ecf9f8;border:1px solid #b9e5e2;border-radius:10px;padding:10px;color:#00656c;font-weight:750;font-size:14px}
 #financeExpenses :is(input,select,button):focus-visible{outline:3px solid #00b8c8;outline-offset:2px}
 @media(max-width:340px){#financeExpenses .finance-time-pair{grid-template-columns:1fr}}
+/* Owner dashboard uses the reporting service's existing filters. */
+.web-work-app.work-owner.work-management #webMainNav>[data-web-tab]:is([data-web-tab=orders],[data-web-tab=stock]){display:none!important}
+#webMainNav #controlSales{order:1}
+#webMainNav #controlNetwork{order:3}
+.work-owner #webOverview:is([data-owner-page=sales],[data-owner-page=network]) :is(.work-overview-heading label,#webOverviewCafeName),
+.work-owner #webOverview:not([data-owner-page=company]) :is(#financeReadiness,#financeExpenses,#companyInternal,#companyExpenseDetails),
+.work-owner #webOverview:not([data-owner-page=home]) #controlBoard,
+.work-owner #webOverview:not([data-owner-page=network],[data-owner-page=sales]) #controlCompare,
+.work-owner #webOverview[data-owner-page=home] #companyReport>:not(#controlBoard,#companyUnallocated),
+.work-owner #webOverview[data-owner-page=network] #companyReport>:is(.owner-company-hero,.owner-company-grid),
+.work-owner #webOverview[data-owner-page=sales] .owner-company-grid>section:last-child,
+.work-owner #webOverview[data-owner-page=sales] #companyReport>section:has(#companyUnits),
+.work-owner #webOverview [hidden]:is(#ownerCompany,#companyReport,#controlShift,#companyDates),
+.work-owner #webOverview #controlShift:not([open])>:not(summary){display:none!important}
+.work-owner #webOverview[data-owner-page=sales] .owner-company-grid{grid-template-columns:1fr}
+.work-owner #webOverview[data-owner-page=home] .owner-company{gap:7px}
+.work-owner #webOverview #ownerCompany :is(label,select),#ownerCompany,#companyReport,#controlBoard,#controlTiles{min-width:0;max-width:100%}
+.work-owner #webOverview #companyStatus{margin:0;font-size:11px;color:#45686a}
+#controlBoard,#controlTiles{display:grid;gap:9px}
+#controlTiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+.work-owner #controlBoard button{display:flex;align-items:stretch;text-align:left;flex-direction:column;justify-content:center;gap:5px;margin:0;min-width:0;white-space:normal;font-variant-numeric:tabular-nums;text-shadow:none;box-shadow:none;line-height:1.22;letter-spacing:0;text-transform:none;cursor:pointer}
+.work-owner #controlBoard #controlHero{padding:16px 18px;border-radius:17px;background:linear-gradient(115deg,#01444c,#007e85);color:white;font-size:14px}
+#controlHero span,#controlHero strong,#controlHero small{color:white;z-index:1}
+#controlHero span b{float:right;color:#ffdd92}
+#controlHero strong{font-size:clamp(24px,7.6vw,37px);letter-spacing:-.035em;overflow-wrap:anywhere}
+#controlHero small{font-size:12px;font-weight:500}
+.work-owner #controlTiles button,.work-owner #controlBoard #controlLeaders{padding:12px;background:white;border:1px solid #d1e6e5;border-radius:14px;font-size:12px;font-weight:650;color:#385d61}
+#controlTiles strong{font-size:clamp(16px,4.6vw,23px);color:#073d43;overflow-wrap:anywhere}
+#controlTiles strong.controlPending{color:#885b0a}
+#controlTiles small,#controlRows small,#controlDates{display:block;color:#496c70;font-size:11px;font-weight:500}
+.work-owner #controlBoard #controlLeaders{flex-direction:row;justify-content:space-between;background:#def5f3;color:#005e65;font-size:14px}
+#controlShift{margin-top:10px;color:#16494d;font-size:14px}
+#controlShift #shiftPicker{margin:12px 0}
+#controlShift #shiftPicker label{display:flex;align-items:center;gap:10px}
+#controlShift #shiftPicker select{min-width:0}
+#controlShift #ownerHome button{margin:0}
+#controlCompare h2{font-size:18px;margin:0}
+#controlRows>div{display:flex;justify-content:space-between;padding:10px 0;border-top:1px solid #dce9e9;font-size:14px;gap:9px;color:#103d42}
+#controlRows>div>div:first-child{min-width:0;overflow-wrap:anywhere}
+#controlRows>div>div:last-child{text-align:right;flex:none;color:#00656b}
+#controlRows small{margin-top:4px}
+@media(min-width:740px){
+ #controlBoard{grid-template-columns:1fr 1.3fr;gap:15px}
+ #controlLeaders{grid-column:1/-1}
+}
+@media(max-width:400px){
+ .web-work-app.work-owner.work-management #webMainNav #ownerMoreNav{font-size:9px}
+ .work-owner #controlTiles button{padding:9px}
+ .work-owner #webOverview #ownerCompany .owner-company-controls{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+}

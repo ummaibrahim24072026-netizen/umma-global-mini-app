@@ -11,7 +11,7 @@
   const node=(tag,text,className)=>{const el=document.createElement(tag);if(text!=null)el.textContent=text;if(className)el.className=className;return el;};
   const numeric=(obj,key)=>Number.isFinite(Number(obj[key]))&&obj[key]!=null?Number(obj[key]):null;
   const sum=(rows,key)=>rows.reduce((acc,r)=>acc+Number(r[key]||0),0);
-  window.ummaCompanyFinance=({api,money,visible,openCafe})=>{
+  window.ummaCompanyFinance=({api,money,visible,openCafe,selectCafe,expenseVisible=visible})=>{
     const $=id=>document.getElementById(id), root=$('ownerCompany');
     if(!root)return null;
     const scope=$('companyScope'),period=$('companyPeriod'),dates=$('companyDates'),report=$('companyReport'),status=$('companyStatus');
@@ -20,6 +20,7 @@
       const today=day(0);
       if(period.value==='custom')return selectedRange||{from:today,to:today};
       if(period.value==='yesterday')return {from:day(-1),to:day(-1)};
+      if(period.value==='week')return {from:day(-6),to:today};
       if(period.value==='month')return {from:today.slice(0,8)+'01',to:today};
       return {from:today,to:today};
     }
@@ -66,7 +67,7 @@
         value.append(node('b',money(u.gross)),node('small',u.orders+' зак. · '+u.paid+' с оплатой'));
         const head=node('div',null,'owner-company-unit-head');head.append(title,value);card.append(head);
         const actions=node('div',null,'owner-company-unit-actions');
-        const select=node('button','Сводка точки');select.type='button';select.onclick=()=>{scope.value=u.key;render();};actions.append(select);
+        const select=node('button','Сводка точки');select.type='button';select.onclick=()=>{scope.value=u.key;scope.onchange();root.scrollIntoView?.({block:'start'});};actions.append(select);
         if(u.kind==='cafe'&&u.active){
           const details=node('button','Касса и чеки →');details.type='button';details.onclick=()=>openCafe(u.location_id,range);
           actions.append(details);
@@ -80,6 +81,66 @@
         const head=node('div',null,'owner-company-unit-head');head.append(title,badge);card.append(head);list.append(card);
       }
       if(!rows.length&&!plans.length)list.append(node('p','Нет зарегистрированных точек в этом направлении.'));
+    }
+    let prior, priorRequest, comparing=false;
+    const shift=(date,n)=>new Date(Date.parse(date)+n*86400000).toISOString().slice(0,10);
+    const short=date=>date.slice(8)+'.'+date.slice(5,7);
+    const caption=r=>short(r.from)+(r.from===r.to?'':'–'+short(r.to));
+    const total=items=>sum(items,'gross')-sum(items,'refunded');
+    function change(now,before){
+      if(before==null)return 'Нет сравнения';
+      if(before<=0)return 'Ранее '+money(before);
+      const pct=(now-before)*100/before;
+      return (pct>0?'+':'')+pct.toLocaleString('ru-RU',{maximumFractionDigits:1})+'%';
+    }
+    function previous(r){
+      const days=1+(Date.parse(r.to)-Date.parse(r.from))/86400000;
+      return {from:shift(r.from,-days),to:shift(r.from,-1)};
+    }
+    function drawControl(rows,v,kind){
+      const linked=rows.length>0, old=previous(range);
+      const priorRows=prior?.units.filter(u=>kind==='all'||(scope.value.startsWith('group:')?u.kind===kind:u.key===scope.value));
+      const previousAmount=priorRows?.length?total(priorRows):null;
+      const label=caption(old)+(range.to===day(0)?' · текущий день ещё идёт':'');
+      $('controlNet').textContent=linked?money(v.net):'Нет данных';
+      $('controlPaid').textContent=linked?String(v.paid):'—';
+      $('controlOrders').textContent=linked?'Оформлено · '+v.orders:'Нет продаж в отчёте';
+      $('controlAverage').textContent=v.paid?money(Math.round(v.gross/v.paid)):'—';
+      $('controlRefunds').textContent=linked?money(v.refunded):'—';
+      $('controlDelta').textContent=linked?(comparing?'Сравниваем…':change(v.net,previousAmount)+' · база '+label):$('companyCoverage').textContent;
+      $('controlDates').textContent='После возвратов · '+caption(range)+' / '+label;
+      const list=$('controlRows');list.replaceChildren();
+      const line=(title,now,before)=>{
+        const row=node('div'),info=node('div');
+        info.append(node('strong',title),node('small',before==null?'Нет базы сравнения':'Ранее '+money(before)));
+        const value=node('div');value.append(node('strong',money(now)),node('small',comparing?'…':change(now,before)));
+        row.append(info,value);list.append(row);
+      };
+      if(!linked)list.append(node('p',$('companyCoverage').textContent));
+      else {
+        line('Итого',v.net,previousAmount);
+        const same=rows.filter(u=>priorRows?.some(o=>o.key===u.key&&Number(o.paid)>0)&&Number(u.paid)>0);
+        if(same.length&&rows.length>1)line('С оплатами в обоих периодах · '+same.length,total(same),total(priorRows.filter(o=>same.some(u=>u.key===o.key))));
+        for(const u of [...rows].sort((a,b)=>total([b])-total([a]))){
+          const oldUnit=priorRows?.find(o=>o.key===u.key);
+          line(u.name+' · '+(u.kind==='cafe'?'Кафе':'Market'),total([u]),oldUnit?total([oldUnit]):null);
+        }
+      }
+    }
+    async function compare(r){
+      const ticket={};priorRequest=ticket;
+      try{
+        const result=await api('companyReport',previous(r),'cafe-manager-sales');
+        if(ticket===priorRequest&&data&&range===r)prior=validate(result);
+      }catch{if(ticket===priorRequest)prior=undefined;}
+      finally{
+        if(ticket===priorRequest&&data&&range===r){
+          comparing=false;
+          const {rows,scope:kind}=selectScope();
+          const v=Object.fromEntries(fields.map(k=>[k,sum(rows,k)]));
+          drawControl(rows,{...v,net:v.gross-v.refunded},kind);
+        }
+      }
     }
     function render(){
       if(!data)return;
@@ -118,6 +179,7 @@
       }
       $('companyUnallocated').hidden=!flags.length;
       $('companyUnallocated').textContent=flags.length?flags.join(' · ')+'. Не включены в сводку внешних оплат до сверки.':'';
+      drawControl(rows,values,kind);
       report.hidden=false;
     }
     function validate(result){
@@ -140,7 +202,7 @@
       try{
         const result=await api('companyReport',r,'cafe-manager-sales');
         if(inFlight!==request||!visible()||rangeNow().from!==r.from||rangeNow().to!==r.to)return;
-        data=validate(result);range=r;loadedAt=Date.now();
+        data=validate(result);range=r;loadedAt=Date.now();prior=undefined;comparing=true;void compare(r);
         setOptions();render();status.textContent='Обновлено в '+new Intl.DateTimeFormat('ru-RU',{timeZone:zone,hour:'2-digit',minute:'2-digit'}).format(new Date())+' · '+r.from+(r.from!==r.to?' — '+r.to:'');
       }catch(error){
         if(inFlight!==request||!visible())return;
@@ -148,10 +210,14 @@
         status.textContent=data?'Не обновлено · последние полученные данные':'Отчёт компании пока недоступен. '+error.message;
       }finally{if(inFlight===request)inFlight=undefined;}
     }
-    scope.onchange=render;
-    period.onchange=()=>{dates.hidden=period.value!=='custom';if(!dates.hidden){dates.elements.start.value=selectedRange?.from||day(0);dates.elements.end.value=selectedRange?.to||day(0);return;}void refresh(true);};
+    scope.onchange=()=>{
+      render();
+      const u=data?.units.find(u=>u.key===scope.value);
+      if(u?.kind==='cafe')selectCafe?.(u.location_id);
+    };
+    period.onchange=()=>{dates.hidden=period.value!=='custom';if(!dates.hidden){selectedRange=range||{from:day(0),to:day(0)};dates.elements.start.value=selectedRange?.from||day(0);dates.elements.end.value=selectedRange?.to||day(0);return;}void refresh(true);};
     dates.onsubmit=e=>{e.preventDefault();const from=dates.elements.start.value,to=dates.elements.end.value;if(!from||!to||from>to||to>day(0)||Date.parse(to)-Date.parse(from)>30*86400000){status.textContent='Выберите период до 31 дня, не позднее сегодня.';return;}selectedRange={from,to};void refresh(true);};
-    window.ummaFinanceExpenses?.({api,money,visible,onChanged:()=>void refresh(true)});
+    window.ummaFinanceExpenses?.({api,money,visible:expenseVisible,onChanged:()=>void refresh(true)});
     return {refresh};
   };
 })();
