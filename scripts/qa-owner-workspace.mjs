@@ -34,18 +34,22 @@ async function workspace(path='staff.html',role='super_admin'){
      {key:'market:m1',unit_id:'m1',location_id:'cafe',name:'UMMA Market',kind:'market',active:true,sales_enabled:true,orders:5,order_value:500000,paid:5,gross:500000,qr:400000,cash:100000,transfer:0,courier:0,other:0,refunded:0}],
      expenses:[{location_id:'cafe',name:'HALAL UMMA',purchases:500000,operating:100000,other:0},{location_id:'cafe2',name:'Второе кафе',purchases:200000,operating:0,other:0}],unallocatedReceipts:0,unallocatedRefunds:0,creditReceipts:0,unallocatedWholesale:0});
    assert.equal(b.action,'report','This navigation test must not write financial data');
-   result={ok:true,dailyCash:{openingVnd:123000,closingVnd:null,carryVnd:null,revision:0,canEdit:role==='super_admin'},orders:{total:50,paid:48,pending:1,cancelled:1},payments:[
+   result={ok:true,dailyCash:{openingVnd:123000,closingVnd:b.locationId==='cafe2'?554000:null,carryVnd:null,revision:0,canEdit:role==='super_admin'},orders:{total:50,paid:48,pending:1,cancelled:1},payments:[
     ...Array.from({length:31},(_,i)=>({id:'cash'+i,order_id:'cash'+i,order_number:100+i,at:'2026-12-25T00:00:00Z',amount_vnd:i===30?25000:100000,method:'cash'})),
     ...Array.from({length:14},(_,i)=>({id:'qr'+i,order_id:'qr'+i,order_number:131+i,at:'2026-12-25T00:00:00Z',amount_vnd:i===13?125000:120000,method:'qr'})),
     {id:'transfer',order_id:'qr0',order_number:131,at:'2026-12-25T00:00:00Z',amount_vnd:300000,method:'transfer'},
     {id:'courier',order_id:'courier',order_number:145,at:'2026-12-25T00:00:00Z',amount_vnd:120000,method:'courier'},
     ...Array.from({length:2},(_,i)=>({id:'usdt'+i,order_id:'usdt'+i,order_number:146+i,at:'2026-12-25T00:00:00Z',amount_vnd:45000,method:'usdt'}))],refunds:[{id:'refund1',order_id:'test4',order_number:103,at:'2026-12-25T00:00:00Z',amount_vnd:20000}]};
   }else if(b.action==='me')result={ok:true,user:{id:20,name:'Владелец',role},locations:places,assignments:[{location_id:'cafe',staff_role:role==='super_admin'?'manager':'cashier',can_accept_payments:true}]};
-  else if(b.action==='managerOverview')result={ok:true,metrics:{new:1,payment:2,ready:3,preparing:4,delivery:0,completed:5,cancelled:0},soldOut:['Манты']};
+  else if(b.action==='managerOverview')result={ok:true,metrics:{new:1,payment:2,ready:3,preparing:4,delivery:0,completed:5,cancelled:0},soldOut:b.locationId==='cafe'?['Манты']:[]};
   else if(b.action==='dashboard')result={ok:true,data:{...dashboard,days:b.days,role:role==='super_admin'?'owner':'manager'}};
   else if(b.action==='suppliers')result={ok:true,data:{suppliers:[],alerts:[],canEdit:true,configured:false}};
   else if(b.action==='staffAppAnalytics')result={ok:true,daily:[{day:'2026-12-25',total:0,new:0,returning:0,regular:0}],installations:{total:0,period:0},uniqueVisitors:0,interests:[],activity:[]};
-  else if(b.action==='list')result={ok:true,orders:[],staffRole:'manager',locationIds:places.map(l=>l.id),locations:places};
+  else if(b.action==='list')result={ok:true,orders:[{
+   id:'owner-test-order',order_number:1182,location_id:'cafe',status:'confirmed',
+   payment_status:'paid',payment_method:'cash',order_type:'pickup',created_via:'staff',created_at:new Date(Date.now()-18*60000).toISOString(),
+   total_vnd:120000,staffRole:'manager',cafe_order_items:[{product_name_ru:'Плов с ягнёнком',quantity:1,line_total_vnd:120000}]
+  }],staffRole:'manager',locationIds:places.map(l=>l.id),locations:places};
   else if(b.action==='staffList')result={ok:true,accounts:[]};
   else if(b.action==='stockList')result={ok:true,products:[]};
   else if(b.action==='post'||b.action==='saveDailyCash')throw Error('No writes in navigation QA');
@@ -66,16 +70,41 @@ try{
  const {d,w,requests}=owner,$=id=>d.getElementById(id),click=selector=>d.querySelector(selector).click();
  assert.equal(d.body.dataset.workspace,'overview');
  assert.equal($('webOverview').dataset.ownerPage,'home');assert.equal($('ownerHome').hidden,false);
- assert.equal(requests.filter(r=>r.action==='report').length,1,'Home loads today once');
+ assert.equal($('ownerHomeScope').value,'');
+ assert.equal(d.querySelectorAll('.owner-dashboard-tile').length,6);
+ assert.equal(requests.filter(r=>r.action==='report').length,2,'One financial request per café');
  const amount=key=>d.querySelector('[data-owner-money='+key+']').textContent.replace(/[^0-9]/g,'');
- assert.equal(amount('gross'),'5220000');assert.equal(amount('qr'),'1685000');assert.equal(amount('bank'),'1985000');assert.equal(amount('cash'),'3025000');assert.equal(amount('transfer'),'300000');assert.equal(amount('courier'),'120000');assert.equal(amount('other'),'90000');
- assert.equal(amount('net'),'5200000');assert.equal(amount('orders'),'50');assert.equal(amount('paid'),'48','Separate payments for same order count once');
- assert.equal($('ownerRefundRow').hidden,false);
- assert.equal(requests.filter(r=>r.action==='report').length,1,'Single request on home');
- 
- assert.equal(requests.some(r=>r.action==='staffAppAnalytics'),false,'Analytics only loads when opened');
- assert.equal(d.querySelector('[data-owner-metric=payment]').textContent,'2');
+ assert.equal(amount('net'),'10400000');
+ assert.equal(amount('paid'),'96','Multiple payments of one order count once per café');
+ assert.match($('ownerAttentionValue').textContent,/4/);
+ assert.match($('ownerCashValue').textContent,/Не все закрыты/);
+ assert.equal(d.querySelector('[data-owner-metric=preparing]').textContent,'8');
  assert.match($('ownerSoldOutHint').textContent,/1/);
+ $('ownerHomeScope').value='cafe2';$('ownerHomeScope').dispatchEvent(new w.Event('change'));await settle();
+ assert.equal(amount('net'),'5200000');
+ assert.equal($('ownerCashValue').textContent.replace(/[^0-9]/g,''),'554000');
+ assert.match($('ownerAttentionValue').textContent,/2/);
+ $('ownerHomePeriod').value='yesterday';$('ownerHomePeriod').dispatchEvent(new w.Event('change'));await settle();
+ assert.equal(requests.filter(r=>r.action==='report').at(-1).locationId,'cafe2');
+ assert.notEqual(requests.filter(r=>r.action==='report').at(-1).from,requests.find(r=>r.action==='report').from);
+ assert.equal($('ownerCashValue').textContent,'Открыть кассу');
+ click('[data-owner-action=sales]');await settle();
+ assert.equal($('webOverview').dataset.ownerPage,'finance');
+ assert.equal($('webSalesPeriod').value,'yesterday');
+ click('[data-web-tab=overview]');await settle();
+ $('ownerHomePeriod').value='today';$('ownerHomePeriod').dispatchEvent(new w.Event('change'));await settle();
+ $('ownerHomeScope').value='';$('ownerHomeScope').dispatchEvent(new w.Event('change'));await settle();
+ click('[data-owner-action=production]');await settle();
+ assert.equal($('webOverview').dataset.ownerPage,'production');
+ assert.equal($('ownerProductionSoldOut').textContent,'Манты · HALAL UMMA');
+ assert.match($('ownerProduction').querySelector('[data-owner-stock-link=batches]').href,/section=batches/);
+ click('[data-web-tab=overview]');await settle();
+ click('[data-owner-action=profit]');await settle();
+ assert.equal($('webOverview').dataset.ownerPage,'company');
+ assert.equal($('companyScope').value,'group:cafe');
+ click('[data-web-tab=overview]');await settle();
+ $('companyScope').value='all';$('companyScope').dispatchEvent(new w.Event('change'));
+ assert.equal(requests.some(r=>r.action==='staffAppAnalytics'),false,'Analytics only loads when opened');
  d.dispatchEvent(new w.CustomEvent('umma:staff-inbox-counts',{detail:{unread:3}}));
  assert.equal($('ownerMoreUnread').textContent,'3');capture(d,'owner-home');
  $('ownerFinanceNav').click();await settle();
@@ -118,11 +147,15 @@ try{
  $('ownerMoreNav').click();await settle();assert.equal($('webOverview').dataset.ownerPage,'more');assert.equal($('ownerMore').hidden,false);capture(d,'owner-more');
  click('[data-owner-action=analytics]');await settle();assert.equal($('webOverview').dataset.ownerPage,'analytics');assert.ok(requests.some(r=>r.action==='staffAppAnalytics'));
  click('[data-web-tab=overview]');await settle();assert.equal($('webOverview').dataset.ownerPage,'home');
+ $('ownerHomeScope').value='cafe';$('ownerHomeScope').dispatchEvent(new w.Event('change'));await settle();
  click('[data-owner-action=cash]');await settle();assert.equal($('webSales').dataset.ownerFinanceView,'cash');click('[data-web-tab=overview]');await settle();
- click('[data-owner-action=pos]');await settle();assert.equal(d.body.dataset.workspace,'pos');$('counterExit').click();await settle();assert.equal(d.body.dataset.workspace,'overview');
- click('[data-owner-action=orders][data-owner-order-filter=payment]');await settle();assert.equal(d.body.dataset.workspace,'orders');assert.equal(d.querySelector('[data-kitchen-filter=payment]').classList.contains('is-active'),true);
- click('[data-web-tab=overview]');click('[data-owner-action=messages]');assert.equal(d.body.dataset.workspace,'messages');
- click('[data-web-tab=overview]');$('ownerHomeAi').click();await settle();assert.equal(d.body.dataset.workspace,'stock');
+ $('ownerMoreNav').click();click('#ownerMore [data-owner-action=pos]');await settle();assert.equal(d.body.dataset.workspace,'pos');$('counterExit').click();await settle();assert.equal(d.body.dataset.workspace,'overview');
+ click('[data-owner-action=cashOrders]');await settle();assert.equal(d.body.dataset.workspace,'cashOrders');assert.equal(d.querySelector('[data-kitchen-filter=payment]').classList.contains('is-active'),true);
+ click('[data-web-tab=overview]');click('[data-owner-action=orders]');await settle();assert.equal(d.body.dataset.workspace,'orders');assert.equal(d.querySelector('#cafeKitchenPage h1').textContent,'Заказы');assert.equal($('ownerOrderScopeLabel').textContent,'HALAL UMMA');assert.match($('cafeKitchenOrders').textContent,/18 мин с заказа/);
+ assert.ok($('cafeKitchenOrders').querySelector('details [data-new-status=completed]'),'Quick handout remains available under other actions');
+ capture(d,'owner-orders');
+ click('[data-web-tab=overview]');$('ownerMoreNav').click();click('[data-owner-action=messages]');assert.equal(d.body.dataset.workspace,'messages');
+ $('ownerMoreNav').click();$('ownerHomeAi').click();await settle();assert.equal(d.body.dataset.workspace,'stock');
  const root=$('webOwnerManager');assert.equal(root.querySelector('[data-umma-ai-assistant]').open,true);
  capture(d,'owner-ai');
  const command=root.querySelector('textarea');command.value='Поступило пять килограммов лука';

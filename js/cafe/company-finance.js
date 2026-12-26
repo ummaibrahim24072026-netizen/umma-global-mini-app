@@ -15,7 +15,7 @@
     const $=id=>document.getElementById(id), root=$('ownerCompany');
     if(!root)return null;
     const scope=$('companyScope'),period=$('companyPeriod'),dates=$('companyDates'),report=$('companyReport'),status=$('companyStatus');
-    let data,range,selectedRange,inFlight,lastKey,loadedAt=0,attemptAt=0;
+    let data,range,selectedRange,requestedScope,inFlight,lastKey,loadedAt=0,attemptAt=0;
     function rangeNow(){
       const today=day(0);
       if(period.value==='custom')return selectedRange||{from:today,to:today};
@@ -24,7 +24,8 @@
       return {from:today,to:today};
     }
     function setOptions(){
-      const selected=scope.value;
+      const selected=requestedScope??scope.value;
+      requestedScope=undefined;
       scope.replaceChildren();
       const add=(parent,key,label)=>{const opt=node('option',label);opt.value=key;parent.append(opt);};
       add(scope,'all',groups.all);
@@ -152,6 +153,17 @@
     period.onchange=()=>{dates.hidden=period.value!=='custom';if(!dates.hidden){dates.elements.start.value=selectedRange?.from||day(0);dates.elements.end.value=selectedRange?.to||day(0);return;}void refresh(true);};
     dates.onsubmit=e=>{e.preventDefault();const from=dates.elements.start.value,to=dates.elements.end.value;if(!from||!to||from>to||to>day(0)||Date.parse(to)-Date.parse(from)>30*86400000){status.textContent='Выберите период до 31 дня, не позднее сегодня.';return;}selectedRange={from,to};void refresh(true);};
     window.ummaFinanceExpenses?.({api,money,visible,onChanged:()=>void refresh(true)});
-    return {refresh};
+    function setSelection(key, rangeChoice) {
+      period.value=rangeChoice;
+      dates.hidden=true;
+      if (data) {
+        requestedScope=key;
+        setOptions();
+        render();
+      } else {
+        requestedScope=key;
+      }
+    }
+    return {refresh,setSelection};
   };
 })();
