@@ -324,8 +324,8 @@
       byId('webSalesDay').textContent = periodLabel(range);
       byId('webSalesGross').textContent = money(gross);
       byId('webSalesPaidCount').textContent = 'Оплачено: ' + ordersLabel(orderCount(data.payments));
-      const orderField=byId('ownerPeriodOrderCount');
-      if(orderField){orderField.hidden=!ownerMode();orderField.textContent='Оформлено: '+ordersLabel(Number(data.orders.total));}
+      const totalRow=report.querySelector('[data-sales-order=total]')?.closest('div');
+      if(totalRow)totalRow.hidden=ownerMode();
       byId('webSalesRefundTotals').hidden = !data.refunds.length;
       byId('webSalesRefunds').textContent = 'Возвраты ' + money(returned);
       byId('webSalesRefunds').onclick = () => showRefunds(data.refunds, range);
@@ -466,7 +466,7 @@
         if (!Array.isArray(rows) || !Array.isArray(data.refunds) || !Number.isFinite(Number(data.orders?.total)))
           throw Error('Не удалось прочитать финансовую сводку.');
         const gross = sum(rows);
-        const values = {gross,net:gross-sum(data.refunds),orders:Number(data.orders.total),paid:orderCount(rows),
+        const values = {gross,net:gross-sum(data.refunds),paid:orderCount(rows),
           qr:0,cash:0,transfer:0,courier:0,other:0};
         for(const row of rows) {
           const method = ['qr','cash','transfer','courier'].includes(row.method) ? row.method : 'other';

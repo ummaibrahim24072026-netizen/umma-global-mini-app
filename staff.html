@@ -222,7 +222,7 @@
           <small id="controlDelta"></small>
         </button>
         <div id="controlTiles">
-          <button type="button" data-owner-action="sales">Заказы с оплатой<strong id="controlPaid"></strong><small id="controlOrders"></small></button>
+          <button type="button" data-owner-action="sales">Заказы с оплатой<strong id="controlPaid"></strong></button>
           <button type="button" data-owner-action="sales">На один заказ<strong id="controlAverage"></strong><small>До возвратов</small></button>
           <button type="button" data-owner-action="company">Возвраты<strong id="controlRefunds"></strong><small>К финансам →</small></button>
           <button type="button" data-owner-action="company">Чистая прибыль<strong class="controlPending">На сверке</strong><small>Затраты и остатки</small></button>
@@ -234,7 +234,7 @@
         <div class="owner-revenue-top"><span id="companyScopeLabel">Вся компания</span><span class="owner-vnd-tag">VND</span></div>
         <small>Подтверждённые внешние оплаты</small>
         <strong class="owner-revenue-amount" data-company-money="gross">—</strong>
-        <div class="owner-day-stats"><div><strong data-company-money="orders">—</strong><span>Оформлено заказов</span></div><div><strong data-company-money="paid">—</strong><span>Заказов с оплатой</span></div></div>
+        <div class="owner-day-stats" style="grid-template-columns:1fr"><div><strong data-company-money="paid">—</strong><span>Заказов с оплатой</span></div></div>
         <div class="owner-net-row"><span>После возвратов</span><strong data-company-money="net">—</strong></div>
         <p id="companyCoverage">Только подключённые источники; не прибыль.</p>
       </section>
@@ -244,7 +244,7 @@
           <dl class="owner-company-lines"><div><dt>QR</dt><dd data-company-money="qr">—</dd></div><div><dt>Наличные на стойке</dt><dd data-company-money="cash">—</dd></div><div><dt>Переводы без QR</dt><dd data-company-money="transfer">—</dd></div><div><dt>Наличные курьеру</dt><dd data-company-money="courier">—</dd></div><div><dt>Прочие / USDT</dt><dd data-company-money="other">—</dd></div></dl><p class="owner-pay-caption">Учтённые оплаты, не банковская выписка.</p>
         </section>
         <section class="owner-payments-card"><div class="owner-section-heading"><h2>Движение денег</h2></div>
-          <dl class="owner-company-lines"><div><dt>Сумма оформленных заказов*</dt><dd data-company-money="order_value">—</dd></div><div><dt>Возвраты</dt><dd data-company-money="refunded">—</dd></div><div><dt>Оплаченные закупки</dt><dd data-company-money="purchases">—</dd></div><div><dt>Операционные расходы</dt><dd data-company-money="operating">—</dd></div><div><dt>Прочие учтённые расходы</dt><dd data-company-money="expenseOther">—</dd></div></dl>
+          <dl class="owner-company-lines"><div><dt>Сумма заказов без отмен*</dt><dd data-company-money="order_value">—</dd></div><div><dt>Возвраты</dt><dd data-company-money="refunded">—</dd></div><div><dt>Оплаченные закупки</dt><dd data-company-money="purchases">—</dd></div><div><dt>Операционные расходы</dt><dd data-company-money="operating">—</dd></div><div><dt>Прочие учтённые расходы</dt><dd data-company-money="expenseOther">—</dd></div></dl>
           <p class="owner-pay-caption" id="companyExpenseNote">*Без отменённых. Расходы по имеющемуся журналу, не полная себестоимость и не прибыль.</p>
         </section>
       </div>
@@ -264,8 +264,8 @@
         <div class="owner-revenue-top"><span id="ownerRevenueTitle">Получено сегодня</span><span class="owner-vnd-tag">VND</span></div>
         <strong class="owner-revenue-amount" data-owner-money="gross">—</strong>
         <p>Подтверждённые оплаты заказов</p>
-        <div class="owner-day-stats">
-          <div><strong data-owner-money="orders">—</strong><span>Оформлено заказов</span></div>
+        <div class="owner-day-stats" style="grid-template-columns:1fr">
+          
           <div><strong data-owner-money="paid">—</strong><span>Заказов с оплатой</span></div>
         </div>
         <div class="owner-net-row" id="ownerRefundRow" hidden><span>После возвратов</span><strong data-owner-money="net">—</strong></div>
@@ -400,7 +400,7 @@
     <div id="webSalesReport" hidden><p id="ownerCashMissing" class="work-sales-muted">Для кассы выберите один конкретный день. Для отчёта за несколько дней откройте «Продажи и оплаты».</p>
       <div class="work-sales-total">
         <div><span>Оплаты заказов · все способы</span><strong id="webSalesGross"></strong></div>
-        <p><span id="webSalesDay"></span><span id="ownerPeriodOrderCount" hidden></span><span id="webSalesPaidCount"></span></p>
+        <p><span id="webSalesDay"></span><span id="webSalesPaidCount"></span></p>
       </div>
       <div id="webSalesRefundTotals" class="work-sales-totals" hidden>
         <button type="button" id="webSalesRefunds" aria-haspopup="dialog"></button>
@@ -453,8 +453,8 @@
       <details class="work-sales-secondary">
         <summary>Все заказы за период</summary>
         <dl class="work-sales-orders">
-          <div><dt>Оформлено</dt><dd data-sales-order="total">—</dd></div>
-          <div><dt>Оплачено из оформленных</dt><dd data-sales-order="paid">—</dd></div>
+          <div><dt>Всего, включая отмены</dt><dd data-sales-order="total">—</dd></div>
+          <div><dt>С оплатой</dt><dd data-sales-order="paid">—</dd></div>
           <div><dt>Ждут оплаты</dt><dd data-sales-order="pending">—</dd></div>
           <div><dt>Отменено</dt><dd data-sales-order="cancelled">—</dd></div>
         </dl>
@@ -1032,7 +1032,7 @@
     </div>
   </form>
 </dialog>
-<script src="js/cafe/counter-issues.js?v=2"></script><script src="js/cafe/sales-overview.js?v=company-3"></script><script src="js/cafe/assortment-copy.js?v=4"></script><script src="js/cafe/assortment-customer.js?v=20261214"></script><script src="js/cafe/assortment-work.js?v=owner-votes-1"></script><script src="js/cafe/app-analytics.js?v=owner-clarity-1"></script><script src="js/cafe/finance-expenses.js?v=finance-private-3"></script><script src="js/cafe/company-finance.js?v=control-2612a"></script><script src="js/cafe/web-operations.js?v=control-2612a"></script><script src="js/cafe/connect-local-translation.js?v=6"></script><script src="js/cafe/connect-media.js?v=chat-photo-5"></script><script src="js/cafe/connect-composer.js?v=courier-chat-layout-1"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/connect-admin.js?v=photo-inline-3"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/connect-realtime.js?v=staff-inbox-1" data-fulfillment-realtime></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script><script src="js/delivery/green-quote-desk.js?v=grab-preview-2"></script></body></html>
+<script src="js/cafe/counter-issues.js?v=2"></script><script src="js/cafe/sales-overview.js?v=paid-2612"></script><script src="js/cafe/assortment-copy.js?v=4"></script><script src="js/cafe/assortment-customer.js?v=20261214"></script><script src="js/cafe/assortment-work.js?v=owner-votes-1"></script><script src="js/cafe/app-analytics.js?v=owner-clarity-1"></script><script src="js/cafe/finance-expenses.js?v=finance-private-3"></script><script src="js/cafe/company-finance.js?v=paid-2612"></script><script src="js/cafe/web-operations.js?v=control-2612a"></script><script src="js/cafe/connect-local-translation.js?v=6"></script><script src="js/cafe/connect-media.js?v=chat-photo-5"></script><script src="js/cafe/connect-composer.js?v=courier-chat-layout-1"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/connect-admin.js?v=photo-inline-3"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/connect-realtime.js?v=staff-inbox-1" data-fulfillment-realtime></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script><script src="js/delivery/green-quote-desk.js?v=grab-preview-2"></script></body></html>
 
 
 

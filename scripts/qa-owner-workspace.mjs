@@ -69,7 +69,7 @@ try{
  assert.equal(requests.filter(r=>r.action==='report').length,1,'Home loads today once');
  const amount=key=>d.querySelector('[data-owner-money='+key+']').textContent.replace(/[^0-9]/g,'');
  assert.equal(amount('gross'),'5220000');assert.equal(amount('qr'),'1685000');assert.equal(amount('bank'),'1985000');assert.equal(amount('cash'),'3025000');assert.equal(amount('transfer'),'300000');assert.equal(amount('courier'),'120000');assert.equal(amount('other'),'90000');
- assert.equal(amount('net'),'5200000');assert.equal(amount('orders'),'50');assert.equal(amount('paid'),'48','Separate payments for same order count once');
+ assert.equal(amount('net'),'5200000');assert.equal(d.querySelector('[data-owner-money=orders]'),null);assert.equal(amount('paid'),'48','Separate payments for same order count once');
  assert.equal($('ownerRefundRow').hidden,false);
  assert.equal(requests.filter(r=>r.action==='report').length,1,'Single request on home');
  
@@ -78,6 +78,10 @@ try{
  assert.match($('ownerSoldOutHint').textContent,/1/);
  d.dispatchEvent(new w.CustomEvent('umma:staff-inbox-counts',{detail:{unread:3}}));
  assert.equal($('ownerMoreUnread').textContent,'3');capture(d,'owner-home');
+ assert.equal($('controlPaid').textContent,'63');
+ assert.equal($('controlPaid').parentElement.textContent,'Заказы с оплатой63');
+ assert.equal(d.querySelector('[data-company-money=orders]'),null);
+ assert.match($('companyUnits').textContent,/Заказов с оплатой · 48/);
  $('ownerFinanceNav').click();await settle();
  assert.equal($('webOverview').dataset.ownerPage,'company');assert.equal($('companyReport').hidden,false);
  assert.equal(d.querySelector('[data-company-money=gross]').textContent.replace(/[^0-9]/g,''),'6720000');
@@ -108,6 +112,8 @@ try{
  [...$('companyUnits').querySelectorAll('button')].find(b=>b.textContent.includes('Касса и чеки')).click();await settle();
  assert.equal($('webOverview').dataset.ownerPage,'finance');
  assert.equal($('ownerHome').hidden,true);assert.equal($('webSalesReport').hidden,false);
+ assert.equal(d.querySelector('[data-sales-order=total]').closest('div').hidden,true);
+ assert.equal($('ownerPeriodOrderCount'),null);
  assert.equal($('webSales').dataset.ownerFinanceView,'sales');capture(d,'owner-finance-sales');click('[data-owner-finance-view=cash]');assert.equal($('webDailyCash').hidden,false);assert.match($('webDailyCashState').textContent,/ещё не подтверждено/);
  assert.equal(d.querySelector('.owner-payment-history').open,false);capture(d,'owner-finance');
  click('[data-owner-finance-view=sales]');assert.equal($('webSales').dataset.ownerFinanceView,'sales');

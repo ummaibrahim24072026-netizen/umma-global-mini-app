@@ -64,7 +64,7 @@
         const title=node('div',null,'owner-company-unit-title');
         title.append(node('strong',u.name),node('small',!u.active?'Архив · операции за период':!u.sales_enabled?'Продажи отключены':u.kind==='cafe'?'Кафе':'UMMA Market'));
         const value=node('div',null,'owner-company-unit-value');
-        value.append(node('b',money(u.gross)),node('small',u.orders+' зак. · '+u.paid+' с оплатой'));
+        value.append(node('b',money(u.gross)),node('small','Заказов с оплатой · '+u.paid));
         const head=node('div',null,'owner-company-unit-head');head.append(title,value);card.append(head);
         const actions=node('div',null,'owner-company-unit-actions');
         const select=node('button','Сводка точки');select.type='button';select.onclick=()=>{scope.value=u.key;scope.onchange();root.scrollIntoView?.({block:'start'});};actions.append(select);
@@ -104,7 +104,6 @@
       const label=caption(old)+(range.to===day(0)?' · текущий день ещё идёт':'');
       $('controlNet').textContent=linked?money(v.net):'Нет данных';
       $('controlPaid').textContent=linked?String(v.paid):'—';
-      $('controlOrders').textContent=linked?'Оформлено · '+v.orders:'Нет продаж в отчёте';
       $('controlAverage').textContent=v.paid?money(Math.round(v.gross/v.paid)):'—';
       $('controlRefunds').textContent=linked?money(v.refunded):'—';
       $('controlDelta').textContent=linked?(comparing?'Сравниваем…':change(v.net,previousAmount)+' · база '+label):$('companyCoverage').textContent;
