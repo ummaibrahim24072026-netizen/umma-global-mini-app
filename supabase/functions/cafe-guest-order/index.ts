@@ -1,4 +1,6 @@
 import {googleRubleQuote,paymentQuote} from './ruble-rate.ts';
+import {customerReadyCatalog} from '../_shared/cafe-customer-catalog.ts';
+import {verifyCatalogStaff} from '../_shared/cafe-catalog-staff-auth.ts';
 import {assortmentClient} from '../_shared/cafe-assortment-auth.ts';
 import {paymentFor} from '../cafe-my-orders/payment.ts';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.95.3';
@@ -70,11 +72,17 @@ Deno.serve(async req=>{
   }
   if(!new URL(req.url).searchParams.has('catalog')){const target=new URL('https://ummaibrahim24072026-netizen.github.io/umma-global-mini-app/menu/');const point=new URL(req.url).searchParams.get('point');if(point)target.searchParams.set('point',point.slice(0,80));return Response.redirect(target.href,302);}
   const {data,error}=await db.rpc('cafe_ready_catalog',{p_location:new URL(req.url).searchParams.get('location')||'e22788bd-4734-4b3a-911e-ba103d52617a'});
-  return error?reply({ok:false,error:'Menu unavailable'},503):reply(data);
+  return error?reply({ok:false,error:'Menu unavailable'},503):reply(customerReadyCatalog(data));
  }
  try{
   const raw=await req.text();if(raw.length>12000)return reply({ok:false,error:'Request too large'},413);
   const b=JSON.parse(raw);
+  if(b.action==='staffCatalog'){
+   try{await verifyCatalogStaff(db,b.initData,Deno.env.get('TELEGRAM_BOT_TOKEN')||'');}
+   catch{return reply({ok:false,error:'Staff access denied'},401);}
+   const {data,error}=await db.rpc('cafe_ready_catalog',{p_location:new URL(req.url).searchParams.get('location')||cafeId});
+   return error?reply({ok:false,error:'Menu unavailable'},503):reply(data);
+  }
   if(b.action==='status'){
    if(!/^[0-9a-f-]{36}$/i.test(b.requestKey||'')||!/^[0-9a-f-]{36}$/i.test(b.orderId||''))return reply({ok:false,error:'Invalid request'},400);
    const {data,error}=await db.rpc('cafe_guest_order_status',{p_request_key:b.requestKey,p_order_id:b.orderId});
