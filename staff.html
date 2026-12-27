@@ -1,4 +1,4 @@
-<!doctype html><html lang="ru" class="web-work-root"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#00B8C8"><title>UMMA · Работа кафе</title><link rel="manifest" href="umma-staff.webmanifest"><link rel="stylesheet" href="css/brand.css?v=palette-2"><link rel="stylesheet" href="css/app.css?v=38"><link rel="stylesheet" href="css/cafe-comfort.css?v=palette-1"><link rel="stylesheet" href="css/cafe-payment.css?v=palette-1"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous"><link rel="stylesheet" href="css/web-operations.css?v=counter-ready-stock-1"><link rel="stylesheet" href="css/workspace-layout.css?v=counter-parity-1"><script defer src="js/core/screen-awake.js?v=1"></script><link rel="stylesheet" href="css/interface-polish.css?v=palette-1"><link rel="stylesheet" href="css/cafe-connect.css?v=photo-visible-4"><link rel="stylesheet" href="css/connect-video-circles.css?v=chat-photo-5"><script defer src="js/core/pwa-registration.js?v=1"></script><link rel="stylesheet" href="css/connect-calls.css?v=call-stability-1"><link rel="stylesheet" href="css/staff-operations.css?v=palette-1"><link rel="stylesheet" href="css/staff-messages-client-theme.css?v=palette-1"><link rel="stylesheet" href="css/staff-chat-fullscreen.css?v=palette-1"><link rel="stylesheet" href="css/delivery-chat.css?v=courier-web-alerts-1"><link rel="stylesheet" href="css/staff-quick-counter.css?v=point-workspace-2"><link rel="stylesheet" href="css/cafe-extras.css?v=dish-actions-1"><link rel="stylesheet" href="css/courier-workspace.css?v=2"><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/cafe-owner-manager.css?v=recipe-simple-1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"><link rel="stylesheet" href="css/counter-issues.css?v=aligned-rows-1"><link rel="stylesheet" href="css/cafe-sales-overview.css?v=cash-clarity-1"><link rel="stylesheet" href="css/owner-workspace.css?v=control-2612a"><style>
+<!doctype html><html lang="ru" class="web-work-root"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#00B8C8"><title>UMMA · Работа кафе</title><link rel="manifest" href="umma-staff.webmanifest"><link rel="stylesheet" href="css/brand.css?v=palette-2"><link rel="stylesheet" href="css/app.css?v=38"><link rel="stylesheet" href="css/cafe-comfort.css?v=palette-1"><link rel="stylesheet" href="css/cafe-payment.css?v=palette-1"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous"><link rel="stylesheet" href="css/web-operations.css?v=counter-ready-stock-1"><link rel="stylesheet" href="css/workspace-layout.css?v=counter-parity-1"><script defer src="js/core/screen-awake.js?v=1"></script><link rel="stylesheet" href="css/interface-polish.css?v=palette-1"><link rel="stylesheet" href="css/cafe-connect.css?v=photo-visible-4"><link rel="stylesheet" href="css/connect-video-circles.css?v=chat-photo-5"><script defer src="js/core/pwa-registration.js?v=1"></script><link rel="stylesheet" href="css/connect-calls.css?v=call-stability-1"><link rel="stylesheet" href="css/staff-operations.css?v=palette-1"><link rel="stylesheet" href="css/staff-messages-client-theme.css?v=palette-1"><link rel="stylesheet" href="css/staff-chat-fullscreen.css?v=palette-1"><link rel="stylesheet" href="css/delivery-chat.css?v=courier-web-alerts-1"><link rel="stylesheet" href="css/staff-quick-counter.css?v=point-workspace-2"><link rel="stylesheet" href="css/cafe-extras.css?v=dish-actions-1"><link rel="stylesheet" href="css/courier-workspace.css?v=2"><link rel="stylesheet" href="css/viewport.css?v=1"><link rel="stylesheet" href="css/cafe-owner-manager.css?v=recipe-simple-1"><link rel="stylesheet" href="css/delivery-contact.css?v=1"><link rel="stylesheet" href="css/counter-issues.css?v=aligned-rows-1"><link rel="stylesheet" href="css/cafe-sales-overview.css?v=cash-2712"><link rel="stylesheet" href="css/owner-workspace.css?v=control-2612a"><style>
 /* Shared menu management: owner workspace and counter modal. */
 #readyStockPanel{color:#163b40}
 #readyStockPanel [hidden]{display:none!important}
@@ -382,6 +382,7 @@
       <button type="button" data-owner-finance-view="cash" aria-pressed="false">Дневная касса</button>
     </div>
     <div class="work-overview-card-heading">
+      <input id="drawerDate" type="date" aria-label="День кассы">
       <h2 id="webSalesTitle">Продажи</h2>
       <label class="work-sales-period">Период
         <select id="webSalesPeriod">
@@ -408,30 +409,34 @@
       </div>
       <div id="webSalesMethods" class="work-sales-methods" role="group" aria-label="Фильтр по способу оплаты"></div>
       <section id="webDailyCash" class="work-daily-cash" aria-labelledby="webDailyCashTitle" hidden>
-        <div class="work-overview-card-heading">
-          <h3 id="webDailyCashTitle">Дневная касса · наличные VND</h3>
-          <button type="button" id="webDailyCashEdit" aria-controls="webDailyCashForm" aria-expanded="false" hidden>Внести суммы</button>
-        </div>
-        <dl class="work-daily-cash-values">
-          <div><dt>1. Касса на начало дня</dt><dd data-cash-value="openingVnd">—</dd><small>Наличные до начала продаж</small></div>
-          <div><dt>2. Касса на конец дня</dt><dd data-cash-value="closingVnd">—</dd><small>Фактически пересчитано при закрытии</small></div>
-          <div><dt>3. Переходящий остаток</dt><dd data-cash-value="carryVnd">—</dd><small>Оставлено в кассе на завтра</small></div>
+        <header class="drawer-summary">
+          <div><h3 id="webDailyCashTitle">Наличные на стойке</h3><span id="drawerDay"></span></div>
+          <span id="drawerLabel"></span>
+          <strong id="drawerTotal"></strong>
+          <p id="webDailyCashState"></p>
+        </header>
+        <dl class="drawer-lines">
+          <div><dt id="drawerOpening">На начало дня</dt><dd data-cash-value="openingVnd">—</dd></div>
+          <div><dt>Продажи за наличные</dt><dd id="webDailyCashCounter">—</dd></div>
+          <div data-closed-row hidden><dt>По расчёту</dt><dd id="drawerExpected"></dd></div>
+          <div hidden><dt>Пересчитано</dt><dd data-cash-value="closingVnd">—</dd></div>
+          <div data-closed-row hidden><dt>Разница с расчётом</dt><dd id="drawerDelta"></dd></div>
+          <div data-closed-row hidden><dt>К инкассации</dt><dd id="webDailyCashRemoved">—</dd></div>
+          <div data-closed-row hidden><dt>На завтра</dt><dd data-cash-value="carryVnd">—</dd></div>
         </dl>
-        <p id="webDailyCashState" class="work-sales-muted"></p>
         <p id="webDailyCashSavedWarning" class="work-cash-warning" hidden></p>
-        <details class="owner-cash-details" open><summary>Детали и сверка наличных</summary><dl class="work-cash-reference">
-          <div><dt>Оплачено наличными VND на стойке</dt><dd id="webDailyCashCounter">—</dd></div>
-          <div><dt>Оплачено наличными курьеру (не в кассе)</dt><dd id="webDailyCashCourier">—</dd></div>
-          <div><dt>Разница между концом дня и остатком</dt><dd id="webDailyCashRemoved">—</dd></div>
-        </dl>
-        <p class="work-sales-muted">Оплаты заказов не равны наличным в кассе. Возвраты, расходы, внесения, изъятия и сдачу иностранной валюты следует сверять отдельно. Разница не является записью о движении денег.</p></details>
+        <div class="drawer-buttons">
+          <button type="button" class="primary" id="webDailyCashEdit" aria-controls="webDailyCashForm" aria-expanded="false" hidden>Открыть смену</button>
+          <button type="button" id="drawerCorrect" hidden>Изменить начало</button>
+        </div>
         <form id="webDailyCashForm" class="work-daily-cash-form" hidden>
           <div class="work-daily-cash-values">
-            <label>1. На начало дня, VND<input type="number" name="openingVnd" min="0" max="2147483647" step="1" inputmode="numeric" required placeholder="500000"><output data-cash-preview="openingVnd"></output></label>
-            <label>2. Пересчитано на конец дня, VND<input type="number" name="closingVnd" min="0" max="2147483647" step="1" inputmode="numeric" placeholder="250000"><output data-cash-preview="closingVnd"></output></label>
-            <label>3. Оставлено на завтра, VND<input type="number" name="carryVnd" min="0" max="2147483647" step="1" inputmode="numeric" placeholder="250000"><output data-cash-preview="carryVnd"></output></label>
+            <label>На начало дня, ₫<input type="number" name="openingVnd" min="0" max="2147483647" step="1" inputmode="numeric" required placeholder="500000"><output data-cash-preview="openingVnd"></output></label>
+            <label>В кассе до инкассации, ₫<input type="number" name="closingVnd" min="0" max="2147483647" step="1" inputmode="numeric" placeholder="250000"><output data-cash-preview="closingVnd"></output></label>
+            <label>Оставить на завтра, ₫<input type="number" name="carryVnd" min="0" max="2147483647" step="1" inputmode="numeric" placeholder="250000"><output data-cash-preview="carryVnd"></output></label>
           </div>
-          <p class="work-sales-muted"><strong>Введите полную сумму в донгах, не в тысячах:</strong> 250000 = 250 000 ₫. На утро вечерние поля оставьте пустыми. Вечером укажите фактически пересчитанную кассу и отдельно сумму, оставленную на завтра. Если изъятие уже выполнено, не восстанавливайте сумму по догадке.</p>
+          <p id="drawerPreview" aria-live="polite"></p>
+          <p class="work-sales-muted">Вводите сумму целиком, например 250000 для 250 000 ₫.</p>
           <div id="webDailyCashConfirmSmall" class="work-cash-warning" hidden><p id="webDailyCashSmallMessage"></p><label><input type="checkbox" name="confirmSmall"> Подтверждаю, что ввёл сумму в донгах, а не в тысячах.</label></div>
           <div class="work-daily-cash-actions">
             <button type="submit" class="primary">Сохранить</button>
@@ -439,6 +444,11 @@
           </div>
         </form>
         <p id="webDailyCashStatus" class="work-sales-muted" role="status"></p>
+        <details class="owner-cash-details" open><summary>Как считается касса</summary>
+          <p>К остатку на начало дня прибавляем оплаты на стойке наличными в донгах. Отдельно проверьте возвраты, расходы, внесения, изъятия и сдачу с валюты.</p>
+          <p>Наличные у курьера вне кассы · <strong id="webDailyCashCourier"></strong></p>
+          <p>К инкассации — пересчитанная сумма минус остаток на завтра. Закрытие сохраняет суммы и не проводит изъятие.</p>
+        </details>
       </section>
       <details class="work-sales-ledger owner-payment-history" open aria-labelledby="webSalesPaymentsTitle"><summary class="owner-history-summary">История оплат · найти заказ</summary>
         <div class="work-sales-ledger-heading">
@@ -1032,7 +1042,7 @@
     </div>
   </form>
 </dialog>
-<script src="js/cafe/counter-issues.js?v=2"></script><script src="js/cafe/sales-overview.js?v=paid-2612"></script><script src="js/cafe/assortment-copy.js?v=4"></script><script src="js/cafe/assortment-customer.js?v=20261214"></script><script src="js/cafe/assortment-work.js?v=owner-votes-1"></script><script src="js/cafe/app-analytics.js?v=owner-clarity-1"></script><script src="js/cafe/finance-expenses.js?v=finance-private-3"></script><script src="js/cafe/company-finance.js?v=paid-2612"></script><script src="js/cafe/web-operations.js?v=control-2612a"></script><script src="js/cafe/connect-local-translation.js?v=6"></script><script src="js/cafe/connect-media.js?v=chat-photo-5"></script><script src="js/cafe/connect-composer.js?v=courier-chat-layout-1"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/connect-admin.js?v=photo-inline-3"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/connect-realtime.js?v=staff-inbox-1" data-fulfillment-realtime></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script><script src="js/delivery/green-quote-desk.js?v=grab-preview-2"></script></body></html>
+<script src="js/cafe/counter-issues.js?v=2"></script><script src="js/cafe/sales-overview.js?v=cash-2712"></script><script src="js/cafe/assortment-copy.js?v=4"></script><script src="js/cafe/assortment-customer.js?v=20261214"></script><script src="js/cafe/assortment-work.js?v=owner-votes-1"></script><script src="js/cafe/app-analytics.js?v=owner-clarity-1"></script><script src="js/cafe/finance-expenses.js?v=finance-private-3"></script><script src="js/cafe/company-finance.js?v=paid-2612"></script><script src="js/cafe/web-operations.js?v=control-2612a"></script><script src="js/cafe/connect-local-translation.js?v=6"></script><script src="js/cafe/connect-media.js?v=chat-photo-5"></script><script src="js/cafe/connect-composer.js?v=courier-chat-layout-1"></script><script src="js/cafe/connect-calls.js?v=delivery-contact-1"></script><script src="js/cafe/connect-admin.js?v=photo-inline-3"></script><script src="js/cafe/delivery-chat.js?v=courier-web-alerts-1"></script><script src="js/cafe/connect-realtime.js?v=staff-inbox-1" data-fulfillment-realtime></script><script src="js/cafe/delivery-contact.js?v=chat-archive-1"></script><script src="js/delivery/green-quote-desk.js?v=grab-preview-2"></script></body></html>
 
 
 

@@ -68,6 +68,20 @@
     const cashWarning = byId('webDailyCashSavedWarning');
     const cashSmall = byId('webDailyCashConfirmSmall');
     const cashSmallMessage = byId('webDailyCashSmallMessage');
+    const opening = cashForm.elements.openingVnd;
+    const evening = [cashForm.elements.closingVnd, cashForm.elements.carryVnd];
+    const correct = byId('drawerCorrect');
+    const counterCash = () => sum((currentReport?.payments || []).filter(row =>
+      row.method === 'cash' && (!row.currency || row.currency === 'VND')));
+    const signed = n => (n > 0 ? '+' : n < 0 ? '−' : '') + money(Math.abs(n));
+    function previewDrawer({openingVnd, closingVnd, carryVnd}) {
+      const lines = [];
+      if (openingVnd != null && closingVnd != null)
+        lines.push('Разница с расчётом  ' + signed(closingVnd - openingVnd - counterCash()));
+      if (closingVnd != null && carryVnd != null)
+        lines.push(carryVnd > closingVnd ? 'Остаток превышает наличные' : 'К инкассации  ' + money(closingVnd - carryVnd));
+      byId('drawerPreview').textContent = lines.join('\n');
+    }
     const smallVnd = n => Number.isInteger(n) && n > 0 && n < 1000;
     const cashValues = () => Object.fromEntries(cashFields.map(field => {
       const name = field.dataset.cashValue;
@@ -80,6 +94,7 @@
         const out = cashForm.querySelector('[data-cash-preview="' + name + '"]');
         out.textContent = Number.isInteger(value) && value >= 0 ? money(value) : 'Не указано';
       }
+      previewDrawer(values);
       const small = Object.values(values).filter(smallVnd);
       cashSmall.hidden = !small.length;
       cashSmallMessage.textContent = small.length ? 'Проверьте сумму меньше 1 000 ₫: ' + small.map(money).join(', ') + '.' : '';
@@ -226,18 +241,35 @@
       cashBalance = balance;
       cashCard.hidden = range.from !== range.to || !balance;
       cashEdit.hidden = !balance?.canEdit;
-      cashEdit.textContent = balance?.revision ? 'Изменить суммы' : 'Внести суммы';
+      const closed = balance?.closingVnd != null;
+      const started = !!balance?.revision;
+      correct.hidden = !balance?.canEdit || !started || closed;
+      cashEdit.textContent = closed ? 'Исправить суммы' : started ? 'Закрыть смену' : 'Открыть смену';
       if (balance) {
-        cashState.textContent = balance.closingVnd != null
-          ? 'Вечерние суммы внесены вручную; движения денег необходимо сверить.'
-          : balance.revision ? 'Начальный остаток внесён. День ещё не закрыт.'
-          : balance.openingVnd != null ? 'Начало предложено из вчерашнего остатка; ещё не подтверждено.' : 'Начальный остаток не внесён.';
+        const suggested = !started && balance.openingVnd != null;
+        const expected = started ? balance.openingVnd + counterCash() : null;
+        byId('drawerDay').textContent = periodLabel(range);
+        byId('drawerOpening').textContent = suggested ? 'Остаток со вчера' : 'На начало дня';
+        byId('drawerLabel').textContent = closed ? 'Пересчитано до инкассации' :
+          started ? 'По расчёту · начало + продажи' : 'Принято за день · VND';
+        byId('drawerTotal').textContent = money(closed ? balance.closingVnd : expected ?? counterCash());
+        cashState.textContent = closed ? 'Смена закрыта' : started ? 'Смена открыта' :
+          suggested ? 'Начало смены ещё не подтверждено. Сверьте остаток со вчера.' : 'Смена не открыта. Укажите остаток до продаж.';
+        const delta = byId('drawerDelta');
+        if (closed) {
+          byId('drawerExpected').textContent = money(expected);
+          delta.textContent = signed(balance.closingVnd - expected);
+          delta.parentElement.classList.toggle('drawer-check', balance.closingVnd !== expected);
+        }
+        byId('drawerOpening').parentElement.hidden = balance.openingVnd == null;
+        for (const row of cashCard.querySelectorAll('[data-closed-row]')) row.hidden = !closed;
+        if (cashDraft) previewDrawer(cashValues());
         const suspicious = [balance.openingVnd,balance.closingVnd,balance.carryVnd].filter(smallVnd);
         cashWarning.hidden = !suspicious.length;
         cashWarning.textContent = suspicious.length ? 'Указано менее 1 000 ₫ (' + suspicious.map(money).join(', ') + '). Убедитесь, что это донги, а не тысячи.' : '';
         const rows = currentReport?.payments || [];
         const native = row => !row.currency || row.currency === 'VND';
-        byId('webDailyCashCounter').textContent = money(sum(rows.filter(row => row.method === 'cash' && native(row))));
+        byId('webDailyCashCounter').textContent = money(counterCash());
         byId('webDailyCashCourier').textContent = money(sum(rows.filter(row => row.method === 'courier' && native(row))));
         byId('webDailyCashRemoved').textContent = balance.closingVnd != null && balance.carryVnd != null ? money(balance.closingVnd - balance.carryVnd) : '—';
       }
@@ -248,12 +280,23 @@
       }
     }
 
-    cashEdit.onclick = () => {
+    cashEdit.onclick = () => editDrawer(false);
+    correct.onclick = () => editDrawer(true);
+    function editDrawer(correctOpening) {
       if (cashSaving || !cashBalance?.canEdit) return;
       if (cashDraft) {
         closeCashForm();
         return;
       }
+      const closed = cashBalance.closingVnd != null;
+      const closing = !closed && !!cashBalance.revision && !correctOpening;
+      opening.parentElement.hidden = closing;
+      for (const input of evening) {
+        input.parentElement.hidden = !closed && !closing;
+        input.required = closed || closing;
+      }
+      cashForm.querySelector('[type=submit]').textContent = closing ? 'Подтвердить закрытие' :
+        cashBalance.revision ? 'Сохранить изменения' : 'Подтвердить открытие';
       cashDraft = {...cashContext, revision: cashBalance.revision};
       for (const field of cashFields) {
         const name = field.dataset.cashValue;
@@ -264,7 +307,7 @@
       amountPreview();
       cashForm.hidden = false;
       cashEdit.setAttribute('aria-expanded', 'true');
-      cashForm.elements.namedItem('openingVnd').focus();
+      (closing ? evening[0] : opening).focus();
     };
 
     byId('webDailyCashCancel').onclick = () => {
@@ -286,6 +329,12 @@
         cashStatus.textContent = 'Укажите обе вечерние суммы. Остаток на завтра должен быть не больше суммы на конец дня.';
         return;
       }
+      if (locationId() !== cashDraft.id || (period.value !== 'custom' &&
+          cashDraft.range.from !== localDay(period.value === 'yesterday' ? -1 : 0))) {
+        closeCashForm();
+        void refresh();
+        return;
+      }
       const draft = cashDraft;
       cashSaving = true;
       cashEdit.disabled = true;
@@ -301,6 +350,7 @@
         renderCash(data.dailyCash, draft.range);
         closeCashForm();
         cashStatus.textContent = 'Суммы сохранены.';
+        setTimeout(() => { if (cashStatus.textContent === 'Суммы сохранены.') cashStatus.textContent = ''; }, 3000);
       } catch (error) {
         if (cashDraft !== draft) return;
         cashStatus.textContent = error.message;
@@ -358,6 +408,8 @@
       if (!visible() || !id || document.hidden) return;
       const day = localDay(period.value === 'yesterday' ? -1 : 0);
       const range = period.value === 'custom' && selection ? selection : {from: day, to: day};
+      drawerDate.max = localDay();
+      drawerDate.value = range.from === range.to ? range.from : '';
       const key = [id, range.from, range.to].join('/');
       if (inFlight?.key === key) return;
       const request = {key};
@@ -399,6 +451,16 @@
       }
     }
 
+    const drawerDate = byId('drawerDate');
+    drawerDate.onchange = () => {
+      const day = drawerDate.value;
+      if (!day || day > localDay()) {
+        drawerDate.value = cashContext?.range.from || localDay();
+        return;
+      }
+      setRange({from: day, to: day});
+      void refresh();
+    };
     period.onchange = () => {
       dates.hidden = period.value !== 'custom';
       if (!dates.hidden) {

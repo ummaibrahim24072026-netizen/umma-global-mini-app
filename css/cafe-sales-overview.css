@@ -128,3 +128,36 @@
 .work-cash-warning { border: 1px solid #d8a44c; border-radius: 9px; background: #fff6dd; color: #66430b; padding: 8px; margin: 8px 0; }
 .work-cash-warning p { margin: 0 0 6px; }
 .work-daily-cash-form .work-cash-warning input { width: auto; min-height: auto; margin-inline-end: 6px; }
+
+/* Daily VND drawer */
+#drawerDate { display:none }
+.work-owner #webSales[data-owner-finance-view=cash] :is(#webSalesTitle,.work-sales-period,#webSalesDates) {display:none!important}
+.work-owner #webSales[data-owner-finance-view=cash] #drawerDate {display:block;width:100%;min-width:0;min-height:42px;font-size:16px;text-align:center}
+.work-owner #webSales[data-owner-finance-view=cash]>.work-overview-card-heading {display:block;margin:10px 0}
+.web-work-app.work-owner #webSales #webDailyCash {padding:0;margin:0}
+#webDailyCash [hidden],#webDailyCash:has(#webDailyCashForm:not([hidden])) .drawer-buttons,
+#webDailyCash:has(#webDailyCashForm:not([hidden])) .drawer-lines,
+#webDailyCashStatus:empty,#drawerPreview:empty {display:none!important}
+#webDailyCash .drawer-summary {background:linear-gradient(120deg,#01484e,#007981);border-radius:16px;padding:15px;color:white;position:static;text-align:left}
+.drawer-summary>div,.drawer-lines>div {display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#webDailyCashTitle {color:white;font-size:15px}
+#drawerDay,#drawerLabel {color:#ccf5f3;font-size:13px}
+#drawerLabel {display:block;margin-top:14px}
+#drawerTotal {display:block;font-size:clamp(23px,7vw,34px);line-height:1.3;letter-spacing:-.02em;color:white;overflow-wrap:anywhere}
+#webDailyCashState {margin:6px 0 0;color:#fff;font-size:13px;line-height:1.35}
+.drawer-lines {margin:6px 0 12px}
+.drawer-lines>div {padding:9px 0;border-bottom:1px solid #deebea;font-size:14px;color:#446460}
+.drawer-lines dd {margin:0 0 0 auto;color:#103e3e;font-size:16px;font-weight:750;font-variant-numeric:tabular-nums}
+.drawer-lines .drawer-check,.drawer-lines .drawer-check dd {color:#994400}
+#webDailyCash button {min-height:44px;border-radius:12px}
+#webDailyCash .primary {background:#006e76;color:white;border:0;flex:1}
+#webDailyCashEdit,#drawerCorrect {width:100%}
+#drawerCorrect {background:transparent;color:#00646a;border:none;box-shadow:none;font-size:14px}
+#webDailyCash .owner-cash-details {font-size:14px;line-height:1.45;margin-top:12px}
+#webDailyCash .owner-cash-details summary {padding:7px 0;color:#35605e}
+#drawerPreview {white-space:pre-line;background:#e8f7f6;color:#00585c;padding:10px;border-radius:10px;line-height:1.65;font-weight:700}
+#webDailyCashForm input[type=number] {font-size:18px;margin:4px 0}
+#webDailyCashForm output:empty {display:none}
+#webDailyCashStatus {color:#80420b;font-weight:600}
+.web-work-app #webDailyCash button.primary {background:#006870!important;color:#fff!important;border-radius:12px!important}
+#webDailyCashStatus {color:#175858}
