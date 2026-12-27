@@ -9,7 +9,7 @@ const read=p=>readFileSync(p,'utf8');
  const good={id:'live-guest',requestKey:'new-key',status:'pending',paymentStatus:'pending'};
  let receipts=[bad,good];
  const window={setInterval(){}};const banner={textContent:''};
- const document={hidden:false,addEventListener(){},getElementById(id){assert.equal(id,'syncState');return banner;}};
+ const retryButton={hidden:true};const document={hidden:false,addEventListener(){},getElementById(id){assert.ok(['syncState','retryGuestStatus'].includes(id));return id==='syncState'?banner:retryButton;}};
  const source=read('js/cafe/public-menu-extras.js');
  const exportLine='window.ummaGuestExtras={receipt,convert,formatForeign,clearReceipt(){order=null;context=null;}};';
  assert.ok(source.includes(exportLine));
@@ -36,6 +36,33 @@ const read=p=>readFileSync(p,'utf8');
  networkDown=false;now+=3000;await window.TEST.poll();assert.equal(requests.filter(x=>x===good.id).length,prior+1);
  receipts=[good];await window.TEST.poll();assert.equal(bad.paymentStatus,'pending');
  console.log('PASS guest tracking: per-receipt 404/network backoff, independent receipts, retry recovery, unchanged payment state');
+}
+{
+ let now=Date.parse('2026-12-26T02:00:00Z'), calls=0, unavailable=true, updates=0;
+ const data=new Map(), receipt={id:'qa-old-order',requestKey:'qa-receipt-secret',status:'pending',paymentStatus:'pending'};
+ const localStorage={getItem:key=>data.get(key)||null,setItem:(key,value)=>data.set(key,value)};
+ const source=read('js/cafe/public-menu-extras.js'),exportLine='window.ummaGuestExtras={receipt,convert,formatForeign,clearReceipt(){order=null;context=null;}};';
+ function browser(){
+  const window={setInterval(){}},banner={textContent:''},button={hidden:true};
+  vm.runInNewContext(source.replace(exportLine,exportLine+'window.TEST={poll,setContext:(value,ctx)=>{order=value;context=ctx;},showReceiptRetry,unavailableReceipt};'),{
+   window,document:{hidden:false,addEventListener(){},getElementById:id=>id==='syncState'?banner:button},localStorage,
+   Date:class extends Date{static now(){return now;}},AbortSignal,
+   fetch:async()=>{calls++;return unavailable?new Response(JSON.stringify({ok:false}),{status:404}):new Response(JSON.stringify({ok:true,order:{id:receipt.id,status:'confirmed',paymentStatus:'pending'}}));}
+  });
+  window.TEST.setContext(receipt,{API:'https://qa.invalid/',receiptsToRefresh:()=>[receipt],t:s=>s,updated:()=>updates++});
+  return {test:window.TEST,banner,button};
+ }
+ let ui=browser();await ui.test.poll();assert.equal(calls,1);
+ now+=30000;ui=browser();await ui.test.poll();assert.equal(calls,1,'reload retains 404 cooldown');
+ now+=30000;await ui.test.poll();assert.equal(calls,2);
+ now+=120000;await ui.test.poll();assert.equal(calls,3);
+ now+=3600000;ui=browser();await ui.test.poll();assert.equal(calls,3,'three 404 responses pause automatic polling');
+ assert.equal(receipt.paymentStatus,'pending');assert.ok([...data.values()].every(x=>!x.includes(receipt.requestKey)));
+ unavailable=false;
+ await ui.test.poll(receipt);assert.equal(calls,4);assert.equal(receipt.status,'confirmed');assert.equal(receipt.paymentStatus,'pending');
+ assert.equal(ui.test.unavailableReceipt(receipt),null);assert.equal(updates,1);
+ now+=3000;await ui.test.poll();assert.equal(calls,5);
+ console.log('PASS persistent per-receipt 404 cap across page reloads; manual refresh recovers without payment mutation or stored credentials.');
 }
 {
  let now=Date.parse('2026-12-24T03:05:00Z'), calls=0, up=true;
