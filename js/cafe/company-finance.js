@@ -3,10 +3,9 @@
   const zone='Asia/Ho_Chi_Minh';
   const day=delta=>new Intl.DateTimeFormat('sv-SE',{timeZone:zone}).format(new Date(Date.now()+delta*86400000));
   const planned = [
-    {key:'planned:kitchen',kind:'kitchen',name:'Центральная кухня',description:'Внутренние поставки и внешние продажи. Не подключена.'},
-    {key:'planned:darkstore',kind:'darkstore',name:'Дарксторы',description:'Нет зарегистрированных подразделений этого типа.'}
+    {key:'planned:kitchen',kind:'kitchen',name:'Центральная кухня',description:'Город пока не указан.'},
   ];
-  const groups={all:'Вся компания',cafe:'Все кафе',market:'Все точки UMMA Market',kitchen:'Центральная кухня',darkstore:'Все дарксторы'};
+  const groups={all:'Вся компания',cafe:'Все кафе',market:'Все точки UMMA Market',kitchen:'Центральная кухня'};
   const fields=['orders','order_value','paid','gross','qr','cash','transfer','courier','other','refunded'];
   const node=(tag,text,className)=>{const el=document.createElement(tag);if(text!=null)el.textContent=text;if(className)el.className=className;return el;};
   const numeric=(obj,key)=>Number.isFinite(Number(obj[key]))&&obj[key]!=null?Number(obj[key]):null;
@@ -24,28 +23,100 @@
       if(period.value==='month')return {from:today.slice(0,8)+'01',to:today};
       return {from:today,to:today};
     }
+    const trigger=$('companyPicker'), dialog=$('companyDirectory'), list=$('companyChoices');
+    const cityName=value=>{
+      const name=String(value||'').trim();
+      const norm=name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+      return new Map([['nha trang','Нячанг'],['phu quoc','Фукуок'],['da nang','Дананг'],['ha noi','Ханой'],['ho chi minh','Хошимин']]).get(norm)||name||'Город не указан';
+    };
+    let choices=[];
     function setOptions(){
       const selected=scope.value;
-      scope.replaceChildren();
-      const add=(parent,key,label)=>{const opt=node('option',label);opt.value=key;parent.append(opt);};
-      add(scope,'all',groups.all);
-      for(const kind of ['cafe','market','kitchen','darkstore']){
-        const group=node('optgroup');group.label=groups[kind];scope.append(group);
-        if(kind!=='kitchen')add(group,'group:'+kind,groups[kind]);
-        const rows=[...data.units.filter(u=>u.kind===kind),...planned.filter(u=>u.kind===kind)];
-        for(const u of rows)add(group,u.key,u.name+(u.key.startsWith('planned:')?' · не подключено':!u.active?' · архив':!u.sales_enabled?' · продажи выключены':''));
+      const locations=new Map((data.locations||[]).map(l=>[l.id,l]));
+      const units=data.units.map(u=>{
+        const l=locations.get(u.location_id);
+        const city=cityName(l?.city||u.city);
+        const market=u.kind==='market';
+        const origin=l?.name||data.units.find(c=>c.kind==='cafe'&&c.location_id===u.location_id)?.name;
+        const title=market&&/^UMMA Market\s*[—-]\s*Nha Trang$/i.test(u.name)?'UMMA Market':u.name;
+        const note=market?'Отправка · '+(origin||'точка не указана'):(l?.address||'');
+        return {key:u.key,title,city,kind:u.kind,note,archive:!u.active,
+          state:!u.active?'Архив':!u.sales_enabled?'Продажи выключены':''};
+      });
+      for(const e of data.expenses){
+        if(data.units.some(u=>u.location_id===e.location_id))continue;
+        const l=locations.get(e.location_id);
+        const kitchen=['central_kitchen','kitchen'].includes(e.location_type||l?.type);
+        units.push({key:'expense:'+e.location_id,title:e.name,city:cityName(l?.city||e.city),
+          kind:kitchen?'kitchen':'warehouse',note:'Только расходы',archive:e.active===false});
       }
-      const warehouses=data.expenses.filter(e=>!data.units.some(u=>u.location_id===e.location_id));
-      if(warehouses.length){
-        const group=node('optgroup');group.label='Физические склады · расходы';scope.append(group);
-        for(const e of warehouses)add(group,'expense:'+e.location_id,e.name+' · расходы');
+      choices=[{key:'all',title:groups.all}];
+      for(const kind of ['cafe','market']){
+        const count=units.filter(u=>u.kind===kind).length;
+        if(count>1)choices.push({key:'group:'+kind,title:kind==='cafe'?'Все кафе':'Весь UMMA Market',note:String(count)});
       }
-      if([...scope.options].some(o=>o.value===selected))scope.value=selected;
-      else scope.value='all';
+      choices.push(...units);
+      if(!units.some(u=>u.kind==='kitchen'&&!u.archive))choices.push({key:'planned:kitchen',title:'Центральная кухня',note:'Не подключена · город не указан'});
+      scope.replaceChildren(...choices.map(c=>new Option(c.title,c.key)));
+      scope.value=choices.some(c=>c.key===selected)?selected:'all';
+      trigger.disabled=false;
+      if(dialog.open)drawDirectory();
+    }
+    function drawDirectory(){
+      list.replaceChildren();
+      const add=(parent,c)=>{
+        const b=node('button');b.type='button';b.dataset.choice=c.key;
+        b.setAttribute('aria-pressed',String(scope.value===c.key));
+        const info=node('span');info.append(node('strong',c.title));
+        if(c.note)info.append(node('small',c.note));
+        if(c.state)info.append(node('small',c.state,'directory-state'));
+        b.append(info,node('b',scope.value===c.key?'✓':'›'));
+        b.onclick=()=>{dialog.close();scope.value=c.key;scope.onchange();};
+        parent.append(b);
+      };
+      for(const c of choices.filter(c=>!c.city&&c.key!=='planned:kitchen'))add(list,c);
+      const active=choices.filter(c=>c.city&&!c.archive);
+      const cities=[...new Set(active.map(c=>c.city))].sort((a,b)=>a.localeCompare(b,'ru'));
+      for(const city of cities){
+        const section=node('details');
+        const rows=active.filter(c=>c.city===city);
+        section.open=cities.length===1||rows.some(c=>c.key===scope.value)||(!active.some(c=>c.key===scope.value)&&city===cities[0]);
+        const summary=node('summary',city);
+        const count=rows.filter(c=>c.kind==='cafe').length;
+        if(count)summary.append(node('small',count+' кафе'));
+        section.append(summary);
+        for(const [kind,label] of Object.entries({cafe:'Кафе',market:'UMMA Market',warehouse:'Склад',kitchen:'Центральная кухня'})){
+          const items=rows.filter(c=>c.kind===kind);
+          if(!items.length)continue;
+          if(items.length!==1||items[0].title!==label)section.append(node('h4',label));
+          for(const c of items)add(section,c);
+        }
+        list.append(section);
+      }
+      for(const c of choices.filter(c=>c.key==='planned:kitchen'))add(list,c);
+      const archived=choices.filter(c=>c.archive);
+      if(archived.length){
+        const section=node('details');section.open=archived.some(c=>c.key===scope.value);
+        section.append(node('summary','Архив · '+archived.length));
+        for(const c of archived)add(section,{...c,title:c.city+' · '+c.title});
+        list.append(section);
+      }
+    }
+    trigger.onclick=()=>{
+      if(!data)return;
+      drawDirectory();dialog.showModal();
+      list.querySelector('[aria-pressed=true]')?.focus();
+    };
+    $('companyClose').onclick=()=>dialog.close();
+    dialog.onclick=e=>{if(e.target===dialog)dialog.close();};
+    function syncTrigger(){
+      const c=choices.find(c=>c.key===scope.value);
+      trigger.replaceChildren(node('strong',c?.title||groups.all));
+      if(c?.city)trigger.append(node('small',c.city));
     }
     function selectScope(){
       const key=scope.value;
-      if(key==='all')return {rows:data.units,plans:planned,scope:'all',label:groups.all};
+      if(key==='all')return {rows:data.units,plans:planned.filter(p=>choices.some(c=>c.key===p.key)),scope:'all',label:groups.all};
       if(key.startsWith('group:')){
         const kind=key.slice(6);
         return {rows:data.units.filter(u=>u.kind===kind),plans:planned.filter(u=>u.kind===kind),scope:kind,label:groups[kind]};
@@ -62,7 +133,8 @@
       for(const u of rows){
         const card=node('article',null,'owner-company-unit');
         const title=node('div',null,'owner-company-unit-title');
-        title.append(node('strong',u.name),node('small',!u.active?'Архив · операции за период':!u.sales_enabled?'Продажи отключены':u.kind==='cafe'?'Кафе':'UMMA Market'));
+        const city=choices.find(c=>c.key===u.key)?.city;
+        title.append(node('strong',u.name),node('small',!u.active?'Архив · операции за период':!u.sales_enabled?'Продажи отключены':u.kind==='cafe'?'Кафе · '+city:'UMMA Market · '+city));
         const value=node('div',null,'owner-company-unit-value');
         value.append(node('b',money(u.gross)),node('small','Заказов с оплатой · '+u.paid));
         const head=node('div',null,'owner-company-unit-head');head.append(title,value);card.append(head);
@@ -142,6 +214,7 @@
       }
     }
     function render(){
+      syncTrigger();
       if(!data)return;
       const {rows,plans,scope:kind,label,expenseLocation}=selectScope();
       const covered=kind==='all'||rows.length>0;
@@ -149,12 +222,12 @@
       root.dataset.companyCoverage=covered?'connected':kind==='expense'?'expense':'planned';
       if(covered){values.net=values.gross-values.refunded;values.bank=values.qr+values.transfer;}
       $('companyScopeLabel').textContent=label;
-      $('companyCoverage').textContent=covered?(kind==='all'?'Кафе и UMMA Market · только подключённые источники. Не прибыль.':'Учтённые внешние оплаты выбранного подразделения. Не прибыль.'):kind==='expense'?'Физический склад · учтённые расходы. Отдельный канал продаж не настроен.':'Подразделение ещё не подключено. Финансовые данные отсутствуют.';
+      $('companyCoverage').textContent=covered?(kind==='all'?'Кафе и UMMA Market · только подключённые источники. Не прибыль.':'Учтённые внешние оплаты выбранного подразделения. Не прибыль.'):kind==='expense'?'Учтённые расходы подразделения. Отдельный канал продаж не настроен.':'Подразделение ещё не подключено. Финансовые данные отсутствуют.';
       const expenses=kind==='all'?data.expenses:kind==='cafe'?data.expenses.filter(e=>rows.some(u=>u.location_id===e.location_id)):kind==='expense'?data.expenses.filter(e=>e.location_id===expenseLocation):[];
       if(kind==='all'||kind==='expense'||kind==='cafe'&&rows.length){
         values.purchases=sum(expenses,'purchases');values.operating=sum(expenses,'operating');values.expenseOther=sum(expenses,'other');
       }
-      $('companyExpenseNote').textContent=kind==='all'?'*Без отменённых. Расходы из существующего журнала по физическим точкам; не прибыль.':kind==='cafe'?'*Без отменённых. Расходы по адресу точки, включая общие расходы, пока без распределения по направлениям.':kind==='expense'?'Расходы из имеющегося журнала склада. Не полная себестоимость.':'*Без отменённых. Расходы по этому направлению пока не распределены отдельно.';
+      $('companyExpenseNote').textContent=kind==='all'?'*Без отменённых. Расходы из существующего журнала по физическим точкам; не прибыль.':kind==='cafe'?'*Без отменённых. Расходы по адресу точки, включая общие расходы, пока без распределения по направлениям.':kind==='expense'?'Расходы из имеющегося журнала подразделения. Не полная себестоимость.':'*Без отменённых. Расходы по этому направлению пока не распределены отдельно.';
       for(const field of root.querySelectorAll('[data-company-money]')){
         const k=field.dataset.companyMoney,n=values[k];
         field.textContent=n==null?'—':['orders','paid'].includes(k)?String(n):money(n);
@@ -196,7 +269,7 @@
       if(!visible()||document.hidden)return;
       const r=rangeNow(),key=r.from+'/'+r.to;
       if(inFlight?.key===key||(!force&&lastKey===key&&Date.now()-loadedAt<90000)||(!force&&lastKey===key&&Date.now()-attemptAt<30000))return;
-      if(lastKey!==key){report.hidden=true;data=undefined;loadedAt=0;status.textContent='Загрузка отчёта…';}
+      if(lastKey!==key){report.hidden=true;data=undefined;trigger.disabled=true;if(dialog.open)dialog.close();loadedAt=0;status.textContent='Загрузка отчёта…';}
       const request={key};inFlight=request;attemptAt=Date.now();lastKey=key;
       try{
         const result=await api('companyReport',r,'cafe-manager-sales');
@@ -205,7 +278,7 @@
         setOptions();render();status.textContent='Обновлено в '+new Intl.DateTimeFormat('ru-RU',{timeZone:zone,hour:'2-digit',minute:'2-digit'}).format(new Date())+' · '+r.from+(r.from!==r.to?' — '+r.to:'');
       }catch(error){
         if(inFlight!==request||!visible())return;
-        if([401,403].includes(error.status)){data=undefined;report.hidden=true;loadedAt=0;}
+        if([401,403].includes(error.status)){data=undefined;trigger.disabled=true;if(dialog.open)dialog.close();report.hidden=true;loadedAt=0;}
         status.textContent=data?'Не обновлено · последние полученные данные':'Отчёт компании пока недоступен. '+error.message;
       }finally{if(inFlight===request)inFlight=undefined;}
     }
