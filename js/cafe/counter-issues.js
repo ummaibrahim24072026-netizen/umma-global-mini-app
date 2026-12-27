@@ -10,7 +10,7 @@
   const kitchen=$('kitchenInternalIssues');
   const kitchenCafe=$('kitchenIssueCafe');
   const category={
-    staff:'Питание персонала',sadaqa:'Садака',gift:'Угощение за счёт кафе',
+    owner:'Питание владельца',staff:'Питание персонала',sadaqa:'Садака',gift:'Угощение за счёт кафе',
     waste:'Испортилось',family:'Питание семьи',credit:'Записать на счёт'
   };
   const destinations={cafe:'В кафе',school:'В школу',home:'Домой'};
@@ -76,8 +76,8 @@
   function reasonFields(){
     const kind=form.elements.kind.value;
     const group=$('counterIssueReasonFields');
-    const reason=kind==='staff'?'<label>Сотрудник<select name="staffId" required><option value="">Выберите сотрудника</option>'+
-      edit.catalog.staff.map(staff=>'<option value="'+esc(staff.id)+'">'+esc(staff.name)+'</option>').join('')+'</select></label>':
+    const reason=kind==='owner'?'<p>Владелец · без оплаты</p><input type="hidden" name="staffId" value="'+esc(edit.catalog.staff.find(s=>s.owner)?.id)+'">':kind==='staff'?'<label>Сотрудник<select name="staffId" required><option value="">Выберите сотрудника</option>'+
+      edit.catalog.staff.filter(s=>!s.owner).map(staff=>'<option value="'+esc(staff.id)+'">'+esc(staff.name)+'</option>').join('')+'</select></label>':
       kind==='family'?'<fieldset><legend>Куда передать еду?</legend><div class="counter-issue-choices">'+
         Object.entries(destinations).map(([key,label])=>'<label><input type="radio" name="destination" required value="'+key+'"> '+label+'</label>').join('')+'</div></fieldset>':
       kind==='credit'?'<label>На чей счёт<input name="recipient" maxlength="120" required placeholder="Имя плательщика"></label>':'';
@@ -103,7 +103,7 @@
       const catalog=await api('catalog',location);
       if(!dialog.open||edit!==loading)return;
       const reasons=Object.fromEntries(Object.entries(category).filter(([name])=>
-        name!=='credit'||catalog.manager));
+        (name!=='credit'||catalog.manager)&&(name!=='owner'||catalog.staff.some(s=>s.owner))));
       const canResume=resume?.location===location&&resume.useCart===useCart&&resume.key===key;
       openEditor({action:'create',location,id:canResume?resume.id:crypto.randomUUID(),catalog,useCart,key},
         'Выдать или списать',
@@ -115,7 +115,7 @@
       addRows(canResume?resume.items:(items.length?items:[{}]),catalog.products);
       form.elements.fulfillment.value=canResume?(resume.prepare?'kitchen':'now'):(items.some(item=>item.planned)?'kitchen':'now');
       if(canResume){
-        form.elements.kind.value=resume.kind;
+        form.elements.kind.value=resume.kind==='staff'&&catalog.staff.some(s=>s.owner&&s.id===resume.staffId)?'owner':resume.kind;
         reasonFields();
         for(const name of ['destination','staffId','recipient','note']){
           if(form.elements[name]&&resume[name]!=null)form.elements[name].value=resume[name];
@@ -140,17 +140,22 @@
       'Подтвердить отмену');
   }
   function rowMarkup(row,manager,isKitchen){
-    const title=category[row.kind]+(row.destination?' · '+destinations[row.destination]:'');
+    const title=category[row.ownerMeal?'owner':row.kind]+(row.destination?' · '+destinations[row.destination]:'');
     const status=row.status==='issued'&&row.kind==='credit'?(row.paidAt?'Оплачен':'К оплате'):
       row.kind==='waste'&&row.status==='issued'?'Списано':statuses[row.status];
     const button=(action,label)=>'<button type="button" data-issue-action="'+action+'" data-issue-id="'+esc(row.id)+'">'+label+'</button>';
     return '<article class="counter-internal-issue"><strong>'+esc(title)+'</strong>'+
-      '<p>'+esc(status)+(row.orderNumber?' · №'+esc(row.orderNumber):'')+' · '+esc(time.format(new Date(row.createdAt)))+'</p>'+
+      '<p>'+esc(status)+(row.orderNumber?' · №'+esc(row.orderNumber):'')+' · '+esc(time.format(new Date(row.issuedAt||row.createdAt)))+'</p>'+
       (row.recipient?'<p>'+esc(row.recipient)+'</p>':'')+
       (row.actor?'<p>Оформил: '+esc(row.actor)+'</p>':'')+
       (row.note?'<p>'+esc(row.note)+'</p>':'')+
       (row.cancelReason?'<p>Причина отмены: '+esc(row.cancelReason)+'</p>':'')+
-      '<ul>'+row.items.map(item=>'<li>'+esc(item.label)+' × '+item.quantity+'</li>').join('')+'</ul>'+
+      '<ul>'+row.items.map(item=>'<li>'+esc(item.label)+' × '+item.quantity+
+        (row.kind==='staff'&&!isKitchen?' · меню '+money(item.menu)+
+          (manager&&row.status==='issued'?(item.cost!=null?' · себест. '+money(item.cost)+(item.source==='manual'?' (вручную)':!item.source?' (архив)':''):
+            row.canCost?' <button type="button" data-issue-id="'+esc(row.id)+'" data-issue-action="cost" data-product="'+esc(item.productId)+'">Указать себестоимость</button>':' · нет себестоимости'):''):'')+'</li>').join('')+'</ul>'+
+      (row.stockBypassed?'<p><strong>Без списания остатка</strong></p>':'')+
+      (row.kind==='staff'&&!isKitchen?'<p>Без оплаты · по меню '+money(row.amount)+'</p>':'')+
       (row.kind==='credit'?'<p>'+money(row.amount)+
         (row.paidAt?' · '+esc(paymentMethods[row.method]||'')+(row.reference?' · '+esc(row.reference):''):'')+'</p>':'')+
       (manager&&row.kind!=='credit'&&row.status==='issued'?
@@ -166,6 +171,12 @@
   }
   function report(rows,manager){
     const totals=new Map();
+    const meals={units:0,cost:0,missing:0,menu:0,bypass:0};
+    const staffTotals={...meals};
+    const summary=entry=>entry.units+' шт. · по меню '+money(entry.menu)+
+      (manager?' · себестоимость '+(entry.missing===entry.units?'не указана':money(entry.cost))+
+        (entry.missing?' · без оценки '+entry.missing+' шт.':''):'')+
+      (entry.bypass?' · без списания '+entry.bypass+' шт.':'');
     let received=0;
     let due=0;
     for(const row of rows){
@@ -174,16 +185,32 @@
         if(!row.paidAt)due+=Number(row.amount);
       }
       if(row.status!=='issued'||!row.issuedInPeriod||row.kind==='credit')continue;
-      const name=category[row.kind]+(row.destination?' · '+destinations[row.destination]:'');
-      const entry=totals.get(name)||{units:0,cost:0,missing:0};
+      const name=row.kind==='staff'?(row.ownerMeal?'Владелец':'Сотрудник · '+row.recipient):category[row.kind]+(row.destination?' · '+destinations[row.destination]:'');
+      const entry=totals.get(name)||{units:0,cost:0,missing:0,menu:0,bypass:0,meal:row.kind==='staff'};
+      entry.menu+=Number(row.amount);
+      if(row.stockBypassed)entry.bypass+=Number(row.units);
+      if(entry.meal){
+        if(!row.ownerMeal){
+          staffTotals.units+=Number(row.units);
+          staffTotals.menu+=Number(row.amount);
+          staffTotals.cost+=Number(row.cost||0);
+          staffTotals.missing+=Number(row.unknownCost||0);
+          if(row.stockBypassed)staffTotals.bypass+=Number(row.units);
+        }
+        meals.units+=Number(row.units);
+        meals.cost+=Number(row.cost||0);
+        meals.missing+=Number(row.unknownCost||0);
+        meals.menu+=Number(row.amount);
+        if(row.stockBypassed)meals.bypass+=Number(row.units);
+      }
       entry.units+=Number(row.units);
       entry.cost+=Number(row.cost||0);
       entry.missing+=Number(row.unknownCost||0);
       totals.set(name,entry);
     }
-    return '<dl>'+[...totals].map(([label,entry])=>'<div><dt>'+esc(label)+'</dt><dd>'+entry.units+' шт.'+
+    return (meals.units?'<p><strong>Владелец и персонал</strong><br>'+summary(meals)+'</p>':'')+(staffTotals.units?'<p><strong>Персонал всего</strong><br>'+summary(staffTotals)+'</p>':'')+'<dl>'+[...totals].map(([label,entry])=>'<div><dt>'+esc(label)+'</dt><dd>'+(entry.meal?summary(entry):entry.units+' шт.'+
       (manager&&entry.missing<entry.units?' · '+money(entry.cost):'')+
-      (manager&&entry.missing?' · без себестоимости: '+entry.missing+' шт.':'')+'</dd></div>').join('')+
+      (manager&&entry.missing?' · без себестоимости: '+entry.missing+' шт.':''))+'</dd></div>').join('')+
       '<div><dt>Получено по счетам за период</dt><dd>'+money(received)+'</dd></div>'+
       '<div><dt>Открытые счета</dt><dd>'+money(due)+'</dd></div></dl>';
   }
@@ -208,6 +235,7 @@
       else{
         journalRows=rows;
         $('counterIssueReport').innerHTML=report(operations,data.manager);
+
       }
       const markup=operations.map(row=>rowMarkup(row,data.manager,isKitchen)).join('');
       if(root.dataset.rendered!==markup){
@@ -225,6 +253,11 @@
     const row=(isKitchen?kitchenRows:journalRows).get(button.dataset.issueId);
     const action=button.dataset.issueAction;
     if(!row)return;
+    if(action==='cost'){
+      const item=row.items.find(i=>i.productId===button.dataset.product);
+      if(item&&row.canCost)costEditor(hooks.location(),[item],row.id);
+      return;
+    }
     if(action==='pay'){openPayment(row);return;}
     if(action==='cancel'){openCancel(row);return;}
     const location=isKitchen?kitchenCafe.value:hooks.location();
@@ -271,7 +304,8 @@
     delete payload.quantity;
     delete payload.fulfillment;
     if(current.id)payload.id=current.id;
-    if(current.action==='create'){
+    if(current.action==='create'&&!current.rate){
+      if(payload.kind==='owner')payload.kind='staff';
       payload.prepare=data.get('fulfillment')==='kitchen'&&payload.kind!=='waste';
       payload.items=data.getAll('productId').map((productId,index)=>({productId,quantity:Number(data.getAll('quantity')[index])}));
       resume={location:current.location,useCart:current.useCart,key:current.key,...payload};
@@ -285,16 +319,17 @@
     feedback.textContent='Сохраняем…';
     try{
       await api(current.action,current.location,payload);
-      if(current.action==='create'){
+      if(current.action==='create'&&!current.rate){
         resume=null;
         if(current.useCart)hooks.removeIssuedItems(current.key,current.location,payload.items);
         hooks.notice(payload.prepare?'Выдача отправлена на кухню.':payload.kind==='waste'?'Порции списаны.':'Выдача сохранена.');
       }
       dialog.close();
-      hooks.stockChanged();
+      if(!current.rate)hooks.stockChanged();
+      else hooks.notice('Себестоимость сохранена.');
       void load(false);
     }catch(error){
-      if(current.action==='create'&&error.status>=400&&error.status<500){
+      if(current.action==='create'&&!current.rate&&error.status>=400&&error.status<500){
         resume=null;
       }
       feedback.textContent=error.message;
@@ -305,6 +340,23 @@
       submit.disabled=false;
     }
   });
+  function costEditor(location,products,issueId){
+    openEditor({action:'create',rate:true,location},'Себестоимость питания',
+      '<input type="hidden" name="kind" value="meal_cost">'+
+      (issueId?'<input type="hidden" name="issueId" value="'+esc(issueId)+'">':'')+
+      '<label>Блюдо<select name="mealProduct" required>'+ (issueId?'':'<option value="">Выберите блюдо</option>')+
+      products.map(p=>'<option value="'+esc(p.productId||p.id)+'">'+esc(p.label)+(p.rate?' · '+money(p.rate):'')+'</option>').join('')+'</select></label>'+
+      '<label>Себестоимость 1 шт., ₫<input name="cost" type="number" inputmode="numeric" min="1" max="999999999" required></label>'+
+      '<p>'+(issueId?'Для этой выдачи и следующих. ':'Для следующих выдач. ')+
+      'Используется, если нет оценки склада или готовой партии. Остаток и касса не изменятся.</p>','Сохранить');
+  }
+  $('mealRates').onclick=async()=>{
+    const location=hooks.location();
+    try{
+      const catalog=await api('catalog',location);
+      if(catalog.owner&&location===hooks.location()&&!dialog.open)costEditor(location,catalog.products);
+    }catch(error){$('counterIssueStatus').textContent=error.message;}
+  };
   $('counterIssueOpen').onclick=()=>void startIssue(true);
   $('counterIssueManual').onclick=()=>void startIssue(false);
   $('counterIssueRefresh').onclick=()=>void load(false);
@@ -319,6 +371,7 @@
   $('kitchenIssueRows').onclick=event=>void advance(event,true);
   document.addEventListener('umma:staff-ready',({detail})=>{
     const owner=detail.user.role==='super_admin';
+    $('mealRates').hidden=!owner;
     const roles=detail.assignments||[];
     const locations=detail.locations.filter(location=>owner||roles.some(role=>role.location_id===location.id&&['manager','kitchen'].includes(role.staff_role)));
     kitchenCafe.replaceChildren(...locations.map(location=>new Option(location.name,location.id)));
@@ -340,6 +393,7 @@
       $('counterIssueManual').disabled=busy||!location;
     },
     location(){
+
       journalRows.clear();
       $('counterIssueRows').replaceChildren();
       delete $('counterIssueRows').dataset.rendered;
