@@ -748,6 +748,46 @@
     return box;
   }
 
+  function dailyProductionPanel(){
+    const box=el("section",null,{className:"owner-card"});
+    box.append(el("h2","Выпуск кухни по дням"));
+    const range=select(warehousePeriods,String(data.days));
+    const date=el("input",null,{type:"date",value:selectedDay,max:today()});
+    const change=(day,days=Number(range.value))=>run(async()=>{await refresh(days,day);status("");});
+    date.onchange=()=>change(date.value);range.onchange=()=>change("");
+    const filters=el("div",null,{className:"owner-actions"});
+    filters.append(field("Период",range),field("Дата",date),btn("Сегодня",()=>change(today())),btn("Все даты периода",()=>change("")));
+    box.append(filters);
+    if(!Array.isArray(data.productionReport)){
+      box.append(el("p","Отчёт пока недоступен. Обновите данные."));return box;
+    }
+    const groups=new Map();
+    for(const row of data.productionReport){
+      if(!groups.has(row.day))groups.set(row.day,[]);
+      groups.get(row.day).push(row);
+    }
+    const sum=(rows,key)=>rows.reduce((n,r)=>n+Number(r[key]||0),0);
+    const fmt=n=>formatNumber.format(Math.round(n*1000)/1000);
+    const qty=(r,key)=>Number(r[key])>0 ? (r.pieces?fmt(Number(r[key])*Number(r.pieces))+" шт.":fmt(Number(r[key]))+" порц.") : "—";
+    const all=data.productionReport;
+    box.append(el("p","Подтверждено: "+fmt(sum(all,"confirmed"))+" порций · Автоматически: "+fmt(sum(all,"scheduled"))+" порций · Пересчёты: "+fmt(sum(all,"corrections"))+" зап."),
+      el("small","Порции в итогах — эквивалент стандартной позиции меню. Пересчёты остатков не считаются выпуском; автоматические партии не подтверждают фактическую готовность."));
+    const days=selectedDay?[selectedDay]:Array.from({length:data.days},(_,i)=>{
+      const d=new Date(today()+"T12:00:00Z");d.setUTCDate(d.getUTCDate()-i);return d.toISOString().slice(0,10);
+    });
+    for(const day of days){
+      const rows=groups.get(day)||[];
+      const confirmed=sum(rows,"confirmed"),scheduled=sum(rows,"scheduled"),corrections=sum(rows,"corrections");
+      const card=el("details",null,{className:"owner-batch",open:day===today()||!!selectedDay});
+      card.append(el("summary",dayLabel(day)+" · "+(confirmed?fmt(confirmed)+" порц. подтверждено":"выпуск не зафиксирован")+(scheduled?" · "+fmt(scheduled)+" авто":"")+(corrections?" · "+corrections+" пересч.":"")));
+      if(rows.length)card.append(table(["Блюдо","Добавлено","Авто","Пересчёты"],rows.map(r=>[r.name,qty(r,"confirmed"),qty(r,"scheduled"),Number(r.corrections)||"—"])));
+      else card.append(el("p","За этот день нет записей добавления продукции."));
+      box.append(card);
+    }
+    box.append(el("small","История до введения явного добавления партий может быть неполной. Не зафиксированный выпуск не означает, что кухня ничего не приготовила."));
+    return box;
+  }
+
   function historyPanel(batchesOnly=false){
     const box=el("section",null,{className:"owner-card"});
     if(batchesOnly) box.append(productionPlanner(),btn("Записать выпуск вручную",()=>openManual("production",{inputArea:"main",inputs:[]}),true));
@@ -955,7 +995,10 @@
     else if(activeTab==="purchases") stats.append(purchasesPanel());
     else if(activeTab==="recipes") stats.append(recipePanel());
     else if(activeTab==="suppliers") stats.append(supplierPanel());
-    else stats.append(historyPanel(activeTab==="batches"));
+    else {
+      if(activeTab==="batches" && data.role==="owner") stats.append(dailyProductionPanel());
+      stats.append(historyPanel(activeTab==="batches"));
+    }
     if(activeTab==="journal" && data.role!=="kitchen") stats.append(analysisPanel());
   }
   function historyScope(section=activeTab){
