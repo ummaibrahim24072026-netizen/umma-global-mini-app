@@ -55,7 +55,7 @@ try{
     ]}});
     if(request.action==="post"){
       if(!lost){lost=true;throw Error("Связь прервалась");}
-      return Response.json({ok:true,data:{kind:"purchase",total:500000}});
+      return Response.json({ok:true,data:{kind:request.payload.kind,total:request.payload.kind==="purchase"?500000:null}});
     }
     return Response.json({ok:true,data:{...data,days:request.days || data.days,
       receipts:request.historyDate ? data.receipts.filter(r=>r.date===request.historyDate) : data.receipts}});
@@ -248,5 +248,26 @@ try{
   await tick();
   button("Ингредиенты").click();
   assert.equal(button("Проверить остатки"),undefined);
+  data.role="owner";
+  data.centralDispatch=true;
+  data.dispatchTargets=[{id:"cafe",name:"HALAL UMMA"},{id:"next",name:"Вторая точка"}];
+  Object.assign(data.stock.find(s=>s.id==="samsa"),{linked_product_id:"menu-samsa",kitchen:25});
+  button("Обновить").click();
+  await tick();
+  button("Готовая продукция").click();
+  assert.match(root.textContent,/Точка продаж \/ центральная кухня/);
+  button("Передать на точку").click();
+  const dispatchForm=button("Провести").form;
+  const selects=dispatchForm.querySelectorAll("select");
+  selects[0].value="next";
+  selects[1].value="samsa";
+  selects[1].dispatchEvent(new w.Event("change",{bubbles:true}));
+  dispatchForm.querySelector('input[type=number]').value="7";
+  dispatchForm.querySelector('input[type=checkbox]').checked=true;
+  dispatchForm.dispatchEvent(new w.Event("submit",{bubbles:true,cancelable:true}));
+  await tick();
+  assert.deepEqual(requests.find(r=>r.action==="post"&&r.payload.kind==="dispatch").payload,
+    {kind:"dispatch",source:"manual",destinationId:"next",lines:[{itemId:"samsa",quantity:"7",unit:"pcs"}]});
+  console.log("PASS central dispatch UI: separate balances, target selection and confirmed transfer.");
   console.log("PASS owner UI: inventory, safe invoice review, explicit confirmation, exact replay, purchase filters, receipt access and multilingual owner-only stock review.");
 } finally {w.close();}
