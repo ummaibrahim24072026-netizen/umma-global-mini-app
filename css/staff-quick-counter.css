@@ -603,3 +603,23 @@ body.web-work-app[data-workspace="pos"] { min-height: 0; height: 100dvh; overflo
 @media(max-width:380px){
  #webPos .counter-primary-actions > button,#webPos .counter-settings > summary{font-size:11px;padding:4px 6px}
 }
+
+/* The shared staff account menu remains available in the fullscreen POS. */
+#webPos .counter-primary-actions > .web-account-menu { position: relative; flex: none; }
+#webPos .counter-primary-actions > .web-account-menu > summary {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 42px;
+  padding: 7px 12px; border: 1px solid #cfe0e1; border-radius: 10px;
+  background: #fff; color: #17636a; font-size: 13px; font-weight: 700;
+  white-space: nowrap; box-sizing: border-box;
+}
+#webPos .web-account-menu[open] > summary { background: #ddf5f5; border-color: #71c5ca; }
+#webPos .web-account-menu > div {
+  z-index: 70; right: 0; max-height: 65dvh; overflow-y: auto;
+  width: min(270px, calc(100vw - 32px));
+}
+#webPos .web-account-menu:not([open]) > div { display: none; }
+#webPos .web-account-menu > div button { border-radius: 10px; font-size: 13px; min-height: 44px; }
+#webPos .web-account-menu > div small:empty { display: none; }
+@media (max-width:700px) {
+  #webPos .counter-primary-actions > .web-account-menu > summary { min-height: 40px; padding: 5px 8px; font-size: 12px; }
+}

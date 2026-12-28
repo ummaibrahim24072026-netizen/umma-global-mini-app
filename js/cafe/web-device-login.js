@@ -28,6 +28,21 @@
   let decoder;
   let redeeming = false;
 
+  // The POS uses a separate fullscreen header. Move the same account menu
+  // instead of duplicating controls or keeping them in the hidden main header.
+  const accountMenu = add.closest('details');
+  const mainHeader = get('webMainHeader');
+  const counterActions = document.querySelector('#webPos .counter-primary-actions');
+  function placeAccountMenu() {
+    const target = document.body.dataset.workspace === 'pos' ? counterActions : mainHeader;
+    if (target && accountMenu.parentElement !== target) {
+      accountMenu.open = false;
+      target.append(accountMenu);
+    }
+  }
+  document.addEventListener('umma:staff-tab', placeAccountMenu);
+  placeAccountMenu();
+
   window.ummaStaffDeviceLogin = {enable() { add.hidden = false; }};
   if (get('webLogin').hidden) window.ummaStaffDeviceLogin.enable();
   scan.hidden = new URLSearchParams(location.hash.slice(1)).has('invite');

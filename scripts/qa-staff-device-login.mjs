@@ -131,7 +131,30 @@ const onPhone = staffPage(staffUrl, phone, async body => {
   return {ok:true, code, validForSeconds:60};
 });
 onPhone.ummaStaffDeviceLogin.enable();
+// Combined-role staff and cashiers must be able to pair a device directly in POS.
+const accountMenu = onPhone.document.querySelector('.web-account-menu');
+const mainHeader = onPhone.document.getElementById('webMainHeader');
+const counterActions = onPhone.document.querySelector('#webPos .counter-primary-actions');
+assert.equal(accountMenu.parentElement, mainHeader);
+const switchWorkspace = name => {
+  onPhone.document.body.dataset.workspace = name;
+  mainHeader.hidden = name === 'pos';
+  onPhone.document.getElementById('webPos').hidden = name !== 'pos';
+  onPhone.document.dispatchEvent(new onPhone.CustomEvent('umma:staff-tab', {detail:name}));
+};
+switchWorkspace('pos');
+assert.equal(accountMenu.parentElement, counterActions);
+assert.equal(onPhone.document.getElementById('webAddDevice').hidden, false);
+assert.equal(onPhone.document.querySelectorAll('#webAddDevice').length, 1);
+accountMenu.open = true;
+switchWorkspace('kitchen');
+assert.equal(accountMenu.parentElement, mainHeader);
+assert.equal(accountMenu.open, false);
+switchWorkspace('pos');
+assert.equal(accountMenu.parentElement, counterActions);
+accountMenu.open = true;
 onPhone.document.getElementById('webAddDevice').click();
+assert.equal(accountMenu.open, false);
 await tick();
 assert.ok(onPhone.document.querySelector('#webDeviceQr svg'));
 assert.match(onPhone.document.getElementById('webDeviceCountdown').textContent, /[0-9]+ сек/);
