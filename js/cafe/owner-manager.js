@@ -2,7 +2,7 @@
   "use strict";
   const root=document.getElementById("webOwnerManager");
   const api="https://zwzojugspldexyyljwpr.supabase.co/functions/v1/cafe-owner-manager";
-  const operations={purchase:"Поступление",transfer:"Перемещение",production:"Выпуск партии",count:"Инвентаризация",
+  const operations={purchase:"Поступление",transfer:"Перемещение",dispatch:"Передача на точку продаж",production:"Выпуск партии",count:"Инвентаризация",
     waste:"Списание",return:"Возврат",recipe:"Утвердить техкарту",mode:"Режим учёта",item:"Складская позиция",reorder:"Настроить закупку"};
   const units={kg:"кг",g:"г",l:"л",ml:"мл",pcs:"шт.",portion:"порций"};
   const areas={main:"Основной склад",kitchen:"Кухня"};
@@ -302,7 +302,10 @@
     const box=el("section",null,{className:"owner-card"});
     const items=data.stock.filter(item=>finished(item)===isFinished);
     const actions=el("div",null,{className:"owner-actions"});
-    if(isFinished) actions.append(btn("Записать выпуск",()=>openManual("production",{inputArea:"main",inputs:[]}),true));
+    if(isFinished) {
+      actions.append(btn("Записать выпуск",()=>openManual("production",{inputArea:"main",inputs:[]}),true));
+      if(data.centralDispatch) actions.append(btn("Передать на точку",()=>openManual("dispatch",{destinationId:cafe}),true));
+    }
     else if(data.role!=="kitchen") actions.append(btn(operations.purchase,()=>openManual("purchase"),true));
     if(data.role==="owner") actions.append(btn(isFinished ? "Добавить продукцию" : "Добавить ингредиент",
       ()=>openManual("item",{itemType:isFinished ? "finished_good" : "raw_material"})));
@@ -326,7 +329,7 @@
     function renderRows(){
       const found=items.filter(item=>[item.name_ru,item.name_vi,item.name_en].some(name=>normalize(name).includes(normalize(query))));
       const priced=data.role!=="kitchen";
-      const headers=["Позиция","Всего","Склад / кухня",...(priced?[isFinished ? "Себестоимость за ед." : "Средняя закупочная цена","Стоимость остатка"]:[])];
+      const headers=["Позиция","Всего",isFinished&&data.centralDispatch?"Точка продаж / центральная кухня":"Склад / кухня",...(priced?[isFinished ? "Себестоимость за ед." : "Средняя закупочная цена","Стоимость остатка"]:[])];
       results.replaceChildren(found.length ? table(headers,found.map(item=>{
         const unit=units[item.base_unit] || item.base_unit;
         const mainPrice=item.unit_cost;
@@ -817,8 +820,14 @@
           card.append(el("summary",operations[h.result.kind]+" · "+formatDate.format(new Date(h.at))));
           if(h.note) card.append(el("p",h.note));
           if(h.result.total!=null) card.append(el("p",vnd.format(h.result.total)));
-          const rows=(h.result.rows || []).map(row=>[product(row.itemId),areas[row.area] || "—",quantity(row.before,row.itemId),quantity(row.quantity,row.itemId)]);
-          if(rows.length) card.append(table(["Позиция","Место","Было","Стало"],rows));
+          if(h.result.kind==="dispatch"){
+            card.append(el("p","Точка: "+((data.dispatchTargets||[]).find(t=>t.id===h.result.destinationId)?.name||h.result.destinationId)));
+            const rows=(h.result.rows||[]).map(row=>[product(row.itemId),quantity(row.quantity,row.itemId),quantity(row.remainingKitchen,row.itemId),quantity(row.pointBalance,row.itemId)]);
+            if(rows.length) card.append(table(["Продукция","Передано","Осталось на кухне","Остаток точки"],rows));
+          }else{
+            const rows=(h.result.rows || []).map(row=>[product(row.itemId),areas[row.area] || "—",quantity(row.before,row.itemId),quantity(row.quantity,row.itemId)]);
+            if(rows.length) card.append(table(["Позиция","Место","Было","Стало"],rows));
+          }
           content.append(card);
         }
       }
@@ -1064,13 +1073,18 @@
     function control(id,label,input){fields[id]=input;group.append(field(label,input));return input;}
     if(kind==="count") control("full","Вид пересчёта",select({partial:"Выбранные товары",full:"Полная ведомость"},draft.full ? "full" : "partial")).onchange=e=>{
       const full=e.target.value==="full";
-      open({...draft,full,lines:full ? data.stock.flatMap(s=>[{itemId:s.id,area:"main"},...(s.item_type==="finished_good" ? [] : [{itemId:s.id,area:"kitchen"}])]) : [{}]});
+      open({...draft,full,lines:full ? data.stock.flatMap(s=>[{itemId:s.id,area:"main"},...(s.item_type==="finished_good" && !data.centralDispatch ? [] : [{itemId:s.id,area:"kitchen"}])]) : [{}]});
     };
     if(kind==="production"){
+      if(data.centralDispatch) form.append(el("p","Выпуск поступает на центральную кухню. Для продажи отдельно передайте продукцию на точку."));
       control("date","Дата выпуска",el("input",null,{type:"date",required:true,max:today(),value:draft.date || today()}));
       control("inputArea","Откуда списать ингредиенты",select(areas,draft.inputArea || "main"));
       control("plannedQuantity","План выпуска (если есть)",number(draft.plannedQuantity));
       control("usageBasis","Расход ингредиентов",select({actual:"Указать фактический расход",unknown:"Записать только выпуск"},draft.usageBasis || "actual"));
+    }
+    if(kind==="dispatch"){
+      control("destinationId","Точка продаж",select(Object.fromEntries((data.dispatchTargets||[]).map(t=>[t.id,t.name+(t.id===cafe?" · текущая точка":"")])),draft.destinationId || cafe,"Выберите точку")).required=true;
+      form.append(el("p","Списание с центральной кухни и приход на выбранную точку выполняются одной операцией."));
     }
     if(kind==="purchase"){
       control("supplier","Поставщик",el("input",null,{value:draft.supplier || "",required:draft.source==="invoice"}));
@@ -1122,6 +1136,7 @@
       const options=data.stock.filter(s=>ingredient ? s.item_type!=="finished_good" :
         production ? finished(s) :
         kind==="purchase" ? ["raw_material","packaging","other"].includes(s.item_type) && !s.linked_product_id :
+        kind==="dispatch" ? s.item_type==="finished_good" && !!s.linked_product_id && Number(s.kitchen)>0 :
         kind==="transfer" ? s.item_type!=="finished_good" : true);
       const item=select(Object.fromEntries(options.map(s=>[s.id,s.name_ru+" · "+units[s.base_unit]])),value.itemId,"Выберите позицию");
       item.required=true;
@@ -1149,6 +1164,7 @@
       place.onchange=countLabel;
       part.append(field(ingredient ? "Ингредиент" : production ? "Результат приготовления" : "Позиция",item),field(production && !ingredient ? (kind==="recipe" ? "Выход по техкарте" : "Фактический выпуск") : "Количество",qty),field("Единица",unit));
       if(kind==="count"){part.append(field("Место",place),current);countLabel();}
+      if(kind==="dispatch"){const available=()=>{current.textContent=item.value?"На кухне: "+quantity(catalog(item.value)?.kitchen,item.value):"";};item.addEventListener("change",available);part.append(current);available();}
       if(price){price.required=true;part.append(field("Цена за выбранную единицу, VND",price),field("Сумма по накладной, VND",total));}
       if(draft.full) {item.disabled=true;unit.disabled=true;place.disabled=true;}
       if(kind==="production"&&draft.standardId&&!ingredient){item.disabled=true;unit.disabled=true;}
@@ -1247,6 +1263,7 @@
       e.preventDefault();
       if(!confirmed.checked || !form.reportValidity()) return status("Проверьте и подтвердите черновик",true);
       const payload={kind,source:draft.source};
+      if(kind==="production" && data.centralDispatch) payload.outputArea="kitchen";
       if(draft.hash) payload.hash=draft.hash;
       if(kind==="production") payload.standardId=draft.standardId??(data.standards || []).find(r=>r.output_id===rows[0].item.value)?.id ?? null;
       for(const [field,input] of Object.entries(fields)){
