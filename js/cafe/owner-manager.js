@@ -5,8 +5,8 @@
   const operations={purchase:"Поступление",transfer:"Перемещение",production:"Выпуск партии",count:"Инвентаризация",
     waste:"Списание",return:"Возврат",recipe:"Утвердить техкарту",mode:"Режим учёта",item:"Складская позиция",reorder:"Настроить закупку"};
   const units={kg:"кг",g:"г",l:"л",ml:"мл",pcs:"шт.",portion:"порций"};
-  const areas={main:"Основной склад",kitchen:"Кухня"};
-  const tabs={ingredients:"Ингредиенты",purchases:"Закупки",finished:"Готовая продукция",batches:"Производство",recipes:"Техкарты",suppliers:"Поставщики",journal:"История"};
+  const areas={main:"Склад сырья",kitchen:"Центральная кухня"};
+  const tabs={ingredients:"Склад сырья",purchases:"Закупки",finished:"Готовая продукция",batches:"Центральная кухня",recipes:"Техкарты",suppliers:"Поставщики",journal:"История"};
   const formatNumber=new Intl.NumberFormat("ru-RU",{maximumFractionDigits:6});
   const colors={positive:"owner-more",negative:"owner-less"};
   const displayQty=(qty,unit)=>formatNumber.format(Number(qty))+" "+(units[unit] || unit || "");
@@ -302,8 +302,15 @@
     const box=el("section",null,{className:"owner-card"});
     const items=data.stock.filter(item=>finished(item)===isFinished);
     const actions=el("div",null,{className:"owner-actions"});
-    if(isFinished) actions.append(btn("Записать выпуск",()=>openManual("production",{inputArea:"main",inputs:[]}),true));
-    else if(data.role!=="kitchen") actions.append(btn(operations.purchase,()=>openManual("purchase"),true));
+    if(isFinished) {
+      actions.append(btn("Записать выпуск",()=>openManual("production",{inputArea:"kitchen",inputs:[]}),true));
+      box.append(el("p","Готовые блюда меню пока поступают в остаток точки при выпуске. Отдельная передача готовых блюд на стойку ещё не включена."));
+    }
+    else {
+      if(data.role!=="kitchen") actions.append(btn("Приход на склад",()=>openManual("purchase"),true));
+      actions.append(btn("Со склада на кухню",()=>openManual("transfer",{area:"main"}),true),btn("Возврат с кухни на склад",()=>openManual("transfer",{area:"kitchen"})));
+      box.append(el("p","Принимайте сырьё по накладной на склад. Перед приготовлением оформляйте перемещение на центральную кухню. Остатки учитываются отдельно."));
+    }
     if(data.role==="owner") actions.append(btn(isFinished ? "Добавить продукцию" : "Добавить ингредиент",
       ()=>openManual("item",{itemType:isFinished ? "finished_good" : "raw_material"})));
     const more=el("details");
@@ -326,7 +333,7 @@
     function renderRows(){
       const found=items.filter(item=>[item.name_ru,item.name_vi,item.name_en].some(name=>normalize(name).includes(normalize(query))));
       const priced=data.role!=="kitchen";
-      const headers=["Позиция","Всего","Склад / кухня",...(priced?[isFinished ? "Себестоимость за ед." : "Средняя закупочная цена","Стоимость остатка"]:[])];
+      const headers=["Позиция","Всего",isFinished?"На продаже / кухня":"Склад сырья / центральная кухня",...(priced?[isFinished ? "Себестоимость за ед." : "Средняя закупочная цена","Стоимость остатка"]:[])];
       results.replaceChildren(found.length ? table(headers,found.map(item=>{
         const unit=units[item.base_unit] || item.base_unit;
         const mainPrice=item.unit_cost;
@@ -556,7 +563,7 @@
        const qty=el("input",null,{type:"text",inputMode:"decimal",value:mass?String(calc(r.yield,base,"kg")):String(r.yield)});
        const unit=select(mass?{kg:"кг",g:"г",portion:"порции"}:{[base]:units[base]||base},mass?"kg":base);
        const portion=el("input",null,{type:"text",inputMode:"decimal",placeholder:"Например, 300"}),portionField=field("Вес одной порции, г",portion);
-       const area=select(areas,r.rows.some(i=>catalog(i.itemId)?.item_type==="semi_finished")?"kitchen":"main");
+       const area=select(areas,"kitchen");
        const output=el("div",null,{className:"owner-grid"}),instruction=el("div",null,{className:"owner-grid"});
        panel.append(field("Сколько приготовить",qty),field("Единица",unit),portionField,field("Откуда списывать после выпуска",area),output,instruction);
        // A measurement note is shown only when the result and exact ingredient norms match.
@@ -790,7 +797,7 @@
 
   function historyPanel(batchesOnly=false){
     const box=el("section",null,{className:"owner-card"});
-    if(batchesOnly) box.append(productionPlanner(),btn("Записать выпуск вручную",()=>openManual("production",{inputArea:"main",inputs:[]}),true));
+    if(batchesOnly) box.append(productionPlanner(),btn("Записать выпуск вручную",()=>openManual("production",{inputArea:"kitchen",inputs:[]}),true));
     const range=select(warehousePeriods,String(data.days));
     const date=el("input",null,{type:"date",value:selectedDay,max:today()});
     const tools=el("div",null,{className:"owner-actions"});
@@ -1068,11 +1075,12 @@
     };
     if(kind==="production"){
       control("date","Дата выпуска",el("input",null,{type:"date",required:true,max:today(),value:draft.date || today()}));
-      control("inputArea","Откуда списать ингредиенты",select(areas,draft.inputArea || "main"));
+      control("inputArea","Откуда списать ингредиенты",select(areas,draft.inputArea || "kitchen"));
       control("plannedQuantity","План выпуска (если есть)",number(draft.plannedQuantity));
       control("usageBasis","Расход ингредиентов",select({actual:"Указать фактический расход",unknown:"Записать только выпуск"},draft.usageBasis || "actual"));
     }
     if(kind==="purchase"){
+      group.append(el("p","Получатель: склад сырья. Для передачи в производство оформите отдельное перемещение."));
       control("supplier","Поставщик",el("input",null,{value:draft.supplier || "",required:draft.source==="invoice"}));
       control("date","Дата прихода",el("input",null,{type:"date",required:true,max:today(),value:draft.date || (draft.source==="invoice" ? "" : today())}));
       control("number","Номер накладной",el("input",null,{value:draft.number || ""}));
@@ -1086,7 +1094,7 @@
       }
       group.append(extras);
     }
-    if(["transfer","return","waste"].includes(kind)) control("area",kind==="transfer" ? "Откуда перемещаем" : "Место хранения",select(areas,draft.area || "main"));
+    if(["transfer","return","waste"].includes(kind)) control("area",kind==="transfer" ? "Направление перемещения" : "Место хранения",select(kind==="transfer"?{main:"Склад сырья → центральная кухня",kitchen:"Центральная кухня → склад сырья"}:areas,draft.area || "main"));
     if(["return","waste"].includes(kind)) control("note","Причина",el("input",null,{required:true,value:draft.note || ""}));
     if(kind==="mode") control("mode","Режим",select({A:"A · Фактический учёт",B:"B · Предварительная оценка",C:"C · Утверждённая техкарта"},draft.mode || "A"));
     if(kind==="item"){
@@ -1149,6 +1157,10 @@
       place.onchange=countLabel;
       part.append(field(ingredient ? "Ингредиент" : production ? "Результат приготовления" : "Позиция",item),field(production && !ingredient ? (kind==="recipe" ? "Выход по техкарте" : "Фактический выпуск") : "Количество",qty),field("Единица",unit));
       if(kind==="count"){part.append(field("Место",place),current);countLabel();}
+      if(kind==="transfer"){
+        const showAvailable=()=>{const position=catalog(item.value);current.textContent=position?"Остаток в месте отправления: "+quantity(fields.area.value==="kitchen"?position.kitchen:position.quantity,position.id):"";};
+        item.addEventListener("change",showAvailable);fields.area.addEventListener("change",showAvailable);part.append(current);showAvailable();
+      }
       if(price){price.required=true;part.append(field("Цена за выбранную единицу, VND",price),field("Сумма по накладной, VND",total));}
       if(draft.full) {item.disabled=true;unit.disabled=true;place.disabled=true;}
       if(kind==="production"&&draft.standardId&&!ingredient){item.disabled=true;unit.disabled=true;}
