@@ -11,6 +11,7 @@ const counterOnlyProducts = new Map([
  ['06d3b549-3479-4d74-a2bc-c94e5638c1d0', 'UMMA-CAFE-SHASHLIK-LAMB-PLATE'],
  ['ab7cd028-c756-46a8-8878-ae9e42b375fa', 'UMMA-CAFE-LYULYA-PLATE'],
  ['e8db66e6-fd7b-4ac7-b448-8267dcaa19c4', 'UMMA-CAFE-GRILLED-WINGS-UMMA-16'],
+ ['df44f4ea-6dcb-44a9-ac9c-da927ae0bb42', 'UMMA-CAFE-GRILLED-CHICKEN-WINGS'],
 ]);
 const counterOnlySkus = new Set(counterOnlyProducts.values());
 
