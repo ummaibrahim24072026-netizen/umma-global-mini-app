@@ -11,8 +11,8 @@ const products=[
  {id:'06d3b549-3479-4d74-a2bc-c94e5638c1d0',name_ru:'QA counter only without SKU',price_vnd:12345},
  {id:'hidden-plate-sku-1',sku:'UMMA-CAFE-LYULYA-PLATE',name_ru:'QA counter only',price_vnd:12345},
  {id:'ab7cd028-c756-46a8-8878-ae9e42b375fa',name_ru:'QA counter only without SKU',price_vnd:12345},
- {id:'hidden-plate-sku-2',sku:'UMMA-CAFE-GRILLED-WINGS-4-PLATE',name_ru:'QA counter only',price_vnd:12345},
- {id:'54b97511-2ac5-4a28-98c7-637860b133f1',name_ru:'QA counter only without SKU',price_vnd:12345},
+ {id:'hidden-plate-sku-2',sku:'UMMA-CAFE-GRILLED-CHICKEN-WINGS',name_ru:'QA counter only',price_vnd:12345},
+ {id:'df44f4ea-6dcb-44a9-ac9c-da927ae0bb42',name_ru:'QA counter only without SKU',price_vnd:12345},
 ];
 const inventory=products.map((p,i)=>({product_id:p.id,location_id:'cafe',quantity:i===2?0:2,reserved_quantity:0,is_available:true}));
 w.fetch=async()=>({ok:true,json:async()=>({ok:true,products,inventory,inventoryControlEnabled:true,location:{id:'cafe',name:'UMMA'}})});
@@ -74,7 +74,9 @@ try{
  // Exercise category/search intersection with distinct dishes and ambiguous names.
  const extra=[
   ['soup','SHURPA','Шурпа'],['chicken','CHICKEN-LEG-SALAD','Куриный окорочок с салатом'],
-  ['qa-wings','GRILLED-CHICKEN-WINGS','QA блюдо Шашлык'],
+  ['qa-drumsticks','GRILLED-DRUMSTICKS-4','QA шашлык из голени'],
+   ['qa-wings','GRILLED-WINGS-4-PLATE','QA крылышки 4 шт'],
+   ['qa-pirzola','GRILLED-CHICKEN-PIRZOLA-4','QA пирзола'],
   ['qa-wings-umma','GRILLED-WINGS-UMMA-16','QA counter-only wings'],
   ['e8db66e6-fd7b-4ac7-b448-8267dcaa19c4','QA-NO-SKU','QA counter-only wing ID'],
   ['salad','CRUNCHY-SALAD','Салат Хрустящий'],['bread','FLATBREAD','Лепёшка'],
@@ -89,7 +91,7 @@ try{
  assert.equal(category('all').getAttribute('aria-pressed'),'true');
  assert.ok(category('desserts'),'desserts separate from savoury bakery');
  category('grill').click();
- assert.deepEqual([...d.querySelectorAll('[data-product-card]')].map(card=>card.dataset.productCard),['qa-wings']);
+ assert.deepEqual([...d.querySelectorAll('[data-product-card]')].map(card=>card.dataset.productCard),['qa-drumsticks','qa-wings','qa-pirzola']);
  assert.match(category('grill').textContent,/Шашлык/);
  category('mains').click();
  assert.equal(d.querySelectorAll('[data-product-card]').length,2);
@@ -102,7 +104,7 @@ try{
  search('Плов');assert.equal(d.querySelectorAll('[data-product-card]').length,0,'search intersects selected category');
  assert.equal(d.getElementById('cafeMenuReset').hidden,false);
  d.getElementById('cafeMenuReset').click();
- assert.equal(d.querySelectorAll('[data-product-card]').length,10);
+ assert.equal(d.querySelectorAll('[data-product-card]').length,12);
  assert.equal(category('all').getAttribute('aria-pressed'),'true');
  assert.equal(d.getElementById('cafeMenuSearch').value,'');
  assert.equal(d.querySelector('[data-product-card="plov"] .cafe-card-quantity strong').textContent,'1','cart survives category reset');
