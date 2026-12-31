@@ -160,7 +160,7 @@ const counterCategories=[
   {id:'mains',label:'Горячее',sku:/^(PLOV|MANTI|DAMLAMA|CHICKEN-LEG|BUCKWHEAT|SPAGHETTI|STEWED-FLATBREAD)(-|$)/},
   {id:'grill',label:'Шашлык',sku:/^(GRILL(?:ED)?|SHASHLIK|KEBAB|LYULYA)(-|$)/},
   {id:'breakfast',label:'Завтраки',sku:/^(FRIED-EGGS|OMELET|OATMEAL|PANCAKES?)(-|$)/},
-  {id:'salads',label:'Салаты',sku:/^(SALAD|CRUNCHY-SALAD|OLIVIER|VINAIGRETTE)(-|$)/},
+  {id:'salads',label:'Салаты',sku:/^(SALAD|CRUNCHY-SALAD|OLIVIER|VINAIGRETTE|ASIAN-RICE-NOODLE-SALAD)(-|$)/},
   {id:'bakery',label:'Выпечка',sku:/^(FLATBREAD|KULCHA|SAMSA|CHEBUREK|CROISSANT|COOKIE|KHACHAPURI|CHEESE-KHACHAPURI)(-|$)/},
   {id:'desserts',label:'Десерты',sku:/^(BAKLAVA|DESSERT)(-|$)/},
   {id:'drinks',label:'Напитки',sku:/^(AYRAN|TURKISH-AYRAN|GREEN-TEA|BLACK-TEA|BLACKBERRY-COMPOTE|COMPOTE|WATER|COFFEE|JUICE)(-|$)/},
