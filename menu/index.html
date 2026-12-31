@@ -1934,7 +1934,7 @@ function renderCafeSections(){
  }).join('');
 }
 
-const categoryFor=p=>menuCategories.find(c=>c.skus.includes(cafeSku(p)))?.id||'other';
+const categoryFor=p=>menuCategories.find(c=>c.skus.some(s=>p.sku==='UMMA-CAFE-'+s||(!p.sku&&p.id==='54b97511-2ac5-4a28-98c7-637860b133f1'&&s==='GRILLED-WINGS-4-PLATE')))?.id||'other';
 const qty=id=>cart.get(id)||0;
 const count=()=>[...cart.values()].reduce((a,b)=>a+b,0);
 const total=()=>products.reduce((a,p)=>a+qty(p.id)*(Number(p.price_vnd)||0),0);
