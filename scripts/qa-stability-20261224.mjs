@@ -150,8 +150,10 @@ const read=p=>readFileSync(p,'utf8');
  const url = 'https://qa.invalid?catalog=1';
  const response = await handler(new Request(url));
  assert.equal(response.headers.get('cache-control'),'no-store');
- assert.deepEqual(await response.json(),{...catalog,products:products.slice(-1)});
+ // Owner authorized the four-wing plate (120,000 VND) for the public web catalog on 31 Dec.
+ // Other counter-only items must remain hidden; public prices must remain unchanged.
+ assert.deepEqual(await response.json(),{...catalog,products:[products[3],products[6]]});
  const counterResponse = await handler(new Request(url+'&location='+location));
  assert.deepEqual(await counterResponse.json(),catalog);
- console.log('PASS customer availability omits counter-only dishes with or without SKU and keeps the public wings');
+ console.log('PASS customer availability omits counter-only dishes with or without SKU and keeps both approved wing plates');
 }
