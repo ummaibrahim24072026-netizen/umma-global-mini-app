@@ -128,14 +128,20 @@ const read=p=>readFileSync(p,'utf8');
 {
  let handler;
  const location = 'e22788bd-4734-4b3a-911e-ba103d52617a';
+ const approvedPublic = [
+  {id:'54b97511-2ac5-4a28-98c7-637860b133f1',price_vnd:120000},
+  {id:'qa-drumsticks',sku:'UMMA-CAFE-GRILLED-DRUMSTICKS-4',price_vnd:120000},
+  {id:'qa-pirzola',sku:'UMMA-CAFE-GRILLED-CHICKEN-PIRZOLA-4',price_vnd:120000},
+ ];
  const products = [
   {id:'6026b30e-040b-4999-a07f-a8dfde30ac54'},
   {id:'06d3b549-3479-4d74-a2bc-c94e5638c1d0'},
   {id:'ab7cd028-c756-46a8-8878-ae9e42b375fa'},
-  {id:'54b97511-2ac5-4a28-98c7-637860b133f1',price_vnd:120000},
+  ...approvedPublic,
   {id:'e8db66e6-fd7b-4ac7-b448-8267dcaa19c4',price_vnd:160000},
   {id:'replacement-row',sku:'UMMA-CAFE-SHASHLIK-LAMB-PLATE'},
-  {id:'df44f4ea-6dcb-44a9-ac9c-da927ae0bb42',sku:'UMMA-CAFE-GRILLED-CHICKEN-WINGS',price_vnd:160000},
+  {id:'df44f4ea-6dcb-44a9-ac9c-da927ae0bb42',price_vnd:160000},
+  {id:'replacement-old-wings',sku:'UMMA-CAFE-GRILLED-CHICKEN-WINGS',price_vnd:160000},
  ];
  const catalog = {ok:true,products,stockChecksPaused:false};
  const source = readFileSync('supabase/functions/cafe-guest-order/index.ts','utf8');
@@ -150,8 +156,8 @@ const read=p=>readFileSync(p,'utf8');
  const url = 'https://qa.invalid?catalog=1';
  const response = await handler(new Request(url));
  assert.equal(response.headers.get('cache-control'),'no-store');
- assert.deepEqual(await response.json(),{...catalog,products:products.slice(-1)});
+ assert.deepEqual(await response.json(),{...catalog,products:approvedPublic});
  const counterResponse = await handler(new Request(url+'&location='+location));
  assert.deepEqual(await counterResponse.json(),catalog);
- console.log('PASS customer availability omits counter-only dishes with or without SKU and keeps the public wings');
+ console.log('PASS customer availability omits counter-only dishes with or without SKU and keeps only the three approved grill plates');
 }
