@@ -105,6 +105,40 @@
       if (event.target.name !== 'confirmSmall') {cashForm.elements.confirmSmall.checked = false; amountPreview();}
     });
     let cashSaving = false;
+    const placed = byId('ownerPlacedOrders'), placedFilter = byId('ownerPlacedFilter'), placedMethod = byId('ownerPlacedMethod'), placedSearch=byId('ownerPlacedSearch'), placedList=byId('ownerPlacedList'), placedMore=byId('ownerPlacedMore');
+    let placedShown=10;
+    function renderPlaced(){
+      if(!placed || !ownerMode() || !currentReport)return;
+      placed.hidden=false;
+      byId('ownerPlacedValue').textContent=currentReport.orders?.order_value==null?'—':money(currentReport.orders.order_value);
+      if(!Array.isArray(currentReport.orderRows)){
+        byId('ownerPlacedStatus').textContent='Подробный список пока недоступен. Подтверждённые оплаты показаны ниже.';
+        placedList.replaceChildren();placedMore.hidden=true;return;
+      }
+      const q=placedSearch.value.trim().replace(/^№\s*/,'');
+      const method=placedMethod.value, filter=placedFilter.value;
+      const orderState=r=>r.status==='cancelled'?'cancelled':r.payment_status;
+      const rows=currentReport.orderRows.filter(r=>(filter==='all'||filter===orderState(r))&&
+        (method==='all'||(r.receipts||[]).some(p=>p.method===method))&&(!q||String(r.order_number).includes(q)));
+      const open=new Set([...placedList.querySelectorAll('details[open]')].map(d=>d.dataset.orderId));
+      placedList.replaceChildren(...rows.slice(0,placedShown).map(r=>{
+        const d=node('details',null,'work-sales-entry'); d.dataset.orderId=r.order_id;d.open=open.has(r.order_id);
+        const head=node('summary'), left=node('span','№'+r.order_number,'work-sales-entry-order');
+        const label={paid:'Оплачен',pending:'Ждёт оплаты',cancelled:'Отменён',refunded:'Возврат'}[orderState(r)]||'Статус требует проверки';
+        const names=[...new Set((r.receipts||[]).map(p=>methodNames.get(p.method)||'Другой способ'))];
+        left.append(node('small',[paymentTime.format(new Date(r.at)),label,...names].join(' · ')));
+        head.append(left,node('strong',money(r.total_vnd)));d.append(head);
+        d.append(node('p','Подтверждённые оплаты: '+money(sum(r.receipts||[]))));
+        for(const receipt of r.receipts||[])d.append(node('p',(methodNames.get(receipt.method)||'Другой способ')+' · '+money(receipt.amount_vnd)));
+        if(Number(r.refunded_vnd)>0)d.append(node('p','Возвращено: '+money(r.refunded_vnd)));
+        if(r.items?.length){const items=node('ul');items.append(...r.items.map(i=>node('li',i.quantity+' × '+i.name+' · '+money(i.total))));d.append(items);}
+        return d;
+      }));
+      byId('ownerPlacedStatus').textContent=rows.length?'Найдено: '+rows.length:'Нет заказов по выбранным фильтрам.';
+      placedMore.hidden=rows.length<=placedShown;
+    }
+    if(placed){placedFilter.onchange=placedMethod.onchange=placedSearch.oninput=()=>{placedShown=10;renderPlaced();};
+      placedMore.onclick=()=>{placedShown+=10;renderPlaced();};}
     let activeMethod = 'all';
     let shown = paymentsPerPage;
 
@@ -374,14 +408,14 @@
       byId('webSalesDay').textContent = periodLabel(range);
       byId('webSalesGross').textContent = money(gross);
       byId('webSalesPaidCount').textContent = 'Оплачено: ' + ordersLabel(orderCount(data.payments));
-      const totalRow=report.querySelector('[data-sales-order=total]')?.closest('div');
-      if(totalRow)totalRow.hidden=ownerMode();
+      const totalRow=report.querySelector('.work-sales-secondary [data-sales-order=total]')?.closest('div');
+      if(totalRow)totalRow.hidden=false;
       byId('webSalesRefundTotals').hidden = !data.refunds.length;
       byId('webSalesRefunds').textContent = 'Возвраты ' + money(returned);
       byId('webSalesRefunds').onclick = () => showRefunds(data.refunds, range);
       byId('webSalesNet').textContent = money(gross - returned);
       report.querySelectorAll('[data-sales-order]').forEach(field => {
-        field.textContent = data.orders[field.dataset.salesOrder];
+        field.textContent = data.orders[field.dataset.salesOrder] ?? '—';
       });
       const focusedMethod = methodList.contains(document.activeElement) ? document.activeElement.closest('[data-method]')?.dataset.method : null;
       const displayedMethods = ownerMode() ? [['qr','QR Vietcombank'],['cash','Наличные на стойке'],['transfer','Переводы без QR'],['courier','Наличные курьеру'],['usdt','USDT'],['other','Другие']] : methods;
@@ -399,6 +433,7 @@
       if (focusedMethod)
         methodList.querySelector('[data-method="' + focusedMethod + '"]')?.focus({preventScroll: true});
       renderCash(data.dailyCash, range);
+      renderPlaced();
       renderPayments();
       report.hidden = false;
     }
@@ -431,6 +466,7 @@
         if (displayedKey !== key) {
           shown = paymentsPerPage;
           search.value = '';
+          if(placed){placedShown=10;placedFilter.value=placedMethod.value='all';placedSearch.value='';}
           activeMethod = 'all';
         }
         if (displayedKey !== key || reportSignature !== signature) render(data, range);

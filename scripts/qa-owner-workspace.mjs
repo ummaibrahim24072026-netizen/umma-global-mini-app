@@ -10,7 +10,7 @@ const dashboard={role:'owner',mode:'A',days:30,stock:[
  {id:'rice',name_ru:'Рис',base_unit:'kg',item_type:'raw_material',quantity:22,kitchen:2,unit_cost:25000,kitchen_cost:25000},
  {id:'onion',name_ru:'Лук',base_unit:'kg',item_type:'raw_material',quantity:5,kitchen:0,unit_cost:15000},
  {id:'manty',name_ru:'Манты',base_unit:'pcs',item_type:'finished_good',quantity:40,kitchen:0,unit_cost:7000}],
- receipts:[],history:[],batches:[],standards:[],menuLinks:[],norms:[],flows:[],recipes:[],reorder:[],
+ receipts:[],history:[],batches:[],standards:[{id:'recipe-1',output_id:'manty',yield:4,version:1,approved_at:'2026-12-25T00:00:00Z',rows:[{itemId:'rice',quantity:1}]}],menuLinks:[],norms:[],flows:[],recipes:[],reorder:[],
  sales:{portions:0,grossLineRevenue:0,knownCost:0,unpricedPortions:0},valuation:{knownValue:1000000,unpriced:0}};
 const fixture=process.env.UMMA_OWNER_PREVIEW_DIR;
 async function workspace(path='staff.html',role='super_admin'){
@@ -40,6 +40,8 @@ async function workspace(path='staff.html',role='super_admin'){
     {id:'transfer',order_id:'qr0',order_number:131,at:'2026-12-25T00:00:00Z',amount_vnd:300000,method:'transfer'},
     {id:'courier',order_id:'courier',order_number:145,at:'2026-12-25T00:00:00Z',amount_vnd:120000,method:'courier'},
     ...Array.from({length:2},(_,i)=>({id:'usdt'+i,order_id:'usdt'+i,order_number:146+i,at:'2026-12-25T00:00:00Z',amount_vnd:45000,method:'usdt'}))],refunds:[{id:'refund1',order_id:'test4',order_number:103,at:'2026-12-25T00:00:00Z',amount_vnd:20000}]};
+   result.orders.order_value=5400000;
+   result.orderRows=[{order_id:'paid',order_number:100,at:'2026-12-25T00:00:00Z',status:'completed',payment_status:'paid',total_vnd:100000,receipts:[{method:'cash',amount_vnd:100000}]},{order_id:'pending',order_number:200,at:'2026-12-25T00:00:00Z',status:'new',payment_status:'pending',total_vnd:200000,receipts:[]},{order_id:'cancelled',order_number:300,at:'2026-12-25T00:00:00Z',status:'cancelled',payment_status:'pending',total_vnd:300000,receipts:[]}];
   }else if(b.action==='me')result={ok:true,user:{id:20,name:'Владелец',role},locations:places,assignments:[{location_id:'cafe',staff_role:role==='super_admin'?'manager':'cashier',can_accept_payments:true}]};
   else if(b.action==='managerOverview')result={ok:true,metrics:{new:1,payment:2,ready:3,preparing:4,delivery:0,completed:5,cancelled:0},soldOut:['Манты']};
   else if(b.action==='dashboard')result={ok:true,data:{...dashboard,days:b.days,role:role==='super_admin'?'owner':'manager'}};
@@ -61,6 +63,9 @@ function capture(d,name){
  const banner=d.createElement('p');banner.textContent='ПРЕДПРОСМОТР · тестовые данные, не реальные операции';banner.style.cssText='margin:0;padding:4px 10px;background:#fff5db;color:#775720;font:10px system-ui';
  d.body.prepend(banner);writeFileSync(fixture+'/'+name+'.html',d.documentElement.outerHTML);banner.remove();
 }
+const recipe=await workspace('staff.html?work=stock&section=recipes');
+try{const p=recipe.d.querySelector('.owner-cost-panel');assert.ok(p);assert.match(p.textContent,/Манты/);const card=p.querySelector('.owner-cost-item');assert.match(card.textContent,/6[\s,.]*250/);const fields=card.querySelectorAll('input');for(const [i,v] of ['2000','1000','500','250','15000'].entries()){fields[i].value=v;fields[i].dispatchEvent(new recipe.w.Event('input'));}assert.match(card.querySelector('.owner-cost-totals').textContent,/5[\s,.]*000/);}
+finally{recipe.dom.window.close();}
 const owner=await workspace();
 try{
  const {d,w,requests}=owner,$=id=>d.getElementById(id),click=selector=>d.querySelector(selector).click();
@@ -80,8 +85,8 @@ try{
  assert.equal($('ownerMoreUnread').textContent,'3');capture(d,'owner-home');
  assert.equal($('controlPaid').textContent,'63');
  assert.equal($('controlPaid').parentElement.textContent,'Заказы с оплатой63');
- assert.equal(d.querySelector('[data-company-money=orders]'),null);
- assert.match($('companyUnits').textContent,/Заказов с оплатой · 48/);
+ assert.equal(d.querySelector('[data-company-money=orders]').textContent,'65');assert.equal($('controlOrders').textContent,'65');assert.match($('controlOrderValue').textContent,/6[\s.]*900[\s.]*000/);
+ assert.match($('companyUnits').textContent,/Заказов · 50 \/ с оплатой · 48/);
  $('ownerFinanceNav').click();await settle();
  assert.equal($('webOverview').dataset.ownerPage,'company');assert.equal($('companyReport').hidden,false);
  assert.equal(d.querySelector('[data-company-money=gross]').textContent.replace(/[^0-9]/g,''),'6720000');
@@ -109,10 +114,10 @@ try{
  assert.equal(d.querySelector('[data-company-money=gross]').textContent,'—');
  $('companyScope').value='cafe:cafe';$('companyScope').dispatchEvent(new w.Event('change'));
  capture(d,'owner-company-cafe');
- [...$('companyUnits').querySelectorAll('button')].find(b=>b.textContent.includes('Касса и чеки')).click();await settle();
+ [...$('companyUnits').querySelectorAll('button')].find(b=>b.textContent.includes('Заказы и оплаты')).click();await settle();
  assert.equal($('webOverview').dataset.ownerPage,'finance');
  assert.equal($('ownerHome').hidden,true);assert.equal($('webSalesReport').hidden,false);
- assert.equal(d.querySelector('[data-sales-order=total]').closest('div').hidden,true);
+ assert.equal(d.querySelector('[data-sales-order=total]').closest('div').hidden,false);assert.equal($('ownerPlacedOrders').hidden,false);assert.equal($('ownerPlacedList').children.length,3);$('ownerPlacedFilter').value='pending';$('ownerPlacedFilter').dispatchEvent(new w.Event('change'));assert.equal($('ownerPlacedList').children.length,1);assert.match($('ownerPlacedList').textContent,/№200/);$('ownerPlacedFilter').value='all';$('ownerPlacedFilter').dispatchEvent(new w.Event('change'));
  assert.equal($('ownerPeriodOrderCount'),null);
  assert.equal($('webSales').dataset.ownerFinanceView,'sales');capture(d,'owner-finance-sales');click('[data-owner-finance-view=cash]');assert.equal($('webDailyCash').hidden,false);assert.match($('webDailyCashState').textContent,/ещё не подтверждено/);
  assert.equal(d.querySelector('.owner-payment-history').open,false);capture(d,'owner-finance');

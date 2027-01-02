@@ -136,12 +136,12 @@
         const city=choices.find(c=>c.key===u.key)?.city;
         title.append(node('strong',u.name),node('small',!u.active?'Архив · операции за период':!u.sales_enabled?'Продажи отключены':u.kind==='cafe'?'Кафе · '+city:'UMMA Market · '+city));
         const value=node('div',null,'owner-company-unit-value');
-        value.append(node('b',money(u.gross)),node('small','Заказов с оплатой · '+u.paid));
+        value.append(node('b',money(u.gross)),node('small','Заказов · '+u.orders+' / с оплатой · '+u.paid));
         const head=node('div',null,'owner-company-unit-head');head.append(title,value);card.append(head);
         const actions=node('div',null,'owner-company-unit-actions');
         const select=node('button','Сводка точки');select.type='button';select.onclick=()=>{scope.value=u.key;scope.onchange();root.scrollIntoView?.({block:'start'});};actions.append(select);
         if(u.kind==='cafe'&&u.active){
-          const details=node('button','Касса и чеки →');details.type='button';details.onclick=()=>openCafe(u.location_id,range);
+          const details=node('button','Заказы и оплаты →');details.type='button';details.onclick=()=>openCafe(u.location_id,range);
           actions.append(details);
         }
         card.append(actions);list.append(card);
@@ -176,6 +176,8 @@
       const label=caption(old)+(range.to===day(0)?' · текущий день ещё идёт':'');
       $('controlNet').textContent=linked?money(v.net):'Нет данных';
       $('controlPaid').textContent=linked?String(v.paid):'—';
+      $('controlOrders').textContent=linked?String(v.orders):'—';
+      $('controlOrderValue').textContent=linked?money(v.order_value):'—';
       $('controlAverage').textContent=v.paid?money(Math.round(v.gross/v.paid)):'—';
       $('controlRefunds').textContent=linked?money(v.refunded):'—';
       $('controlDelta').textContent=linked?(comparing?'Сравниваем…':change(v.net,previousAmount)+' · база '+label):$('companyCoverage').textContent;

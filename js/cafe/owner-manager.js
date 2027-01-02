@@ -609,8 +609,107 @@
      };
      return box;
    }
+  // Management costing is an estimate, not a stock posting or an accounting entry.
+  function recipeCostPanel(){
+    const box=el("section",null,{className:"owner-card owner-cost-panel"});
+    const list=el("div",null,{className:"owner-cost-list"}), hint=el("p","Загрузка сохранённых замеров…",{role:"status"});
+    const search=el("input",null,{type:"search",placeholder:"Название блюда, теста или заготовки"});
+    const filter=select({all:"Все позиции",priced:"Есть расчёт сырья",missing:"Требуют данных"},"all");
+    const area=select({main:"Основной склад",kitchen:"Центральная кухня"},"main");
+    const controls=el("div",null,{className:"owner-cost-controls"});
+    controls.append(field("Найти",search),field("Статус",filter),field("Источник цен",area));
+    const more=btn("Показать ещё",()=>{limit+=10;draw();});
+    box.append(el("h2","Себестоимость продукции"),el("p","Сырьё → с оплатой труда → производственная → расчётная прибыль. Цены берутся из выбранного склада; затраты на единицу вводятся для предварительной калькуляции."),controls,hint,list,more);
+    const stock=data.stock||[], menu=data.menuLinks||[], standards=data.standards||[];
+    const standardById=new Map();for(const r of standards)if(!standardById.has(r.output_id))standardById.set(r.output_id,r);
+    let measurements=[],limit=10,loaded=false;
+    const drafts=new Map();
+    const keyName=n=>normalize(n);
+    const valid=v=>v!=null&&String(v).trim()!==""&&Number.isFinite(Number(v))&&Number(v)>=0;
+    const unitCost=id=>{const item=stock.find(s=>s.id===id);const v=area.value==="kitchen"?item?.kitchen_cost:item?.unit_cost;return valid(v)?Number(v):null;};
+    const scaleUnit=(unit)=>unit==="g"?[1000,"kg"]:unit==="ml"?[1000,"l"]:[1,unit];
+    function makeRows(rows){
+      return rows.map(r=>{
+        const item=stock.find(s=>s.id===r.itemId),cost=unitCost(r.itemId),q=Number(r.quantity);
+        return {name:item?.name_ru||"Не привязан ингредиент",qty:q,unit:item?.base_unit||"",cost,total:cost!=null&&q>0?cost*q:null};
+      });
+    }
+    function measuredRows(m){
+      return (m.inputs||[]).map(r=>{
+        const item=r.source==="stock"?stock.find(s=>s.id===r.sourceId):null;
+        const qty=Number(r.baseQuantity),cost=item&&r.baseUnit===item.base_unit?unitCost(item.id):null;
+        return {name:r.name||item?.name_ru||"Ингредиент",qty,unit:r.baseUnit||r.unit,cost,total:cost!=null&&qty>0?qty*cost:null};
+      });
+    }
+    function prepare(){
+      const rows=[],seen=new Set(),byName=new Map();
+      for(const m of measurements)if(!byName.has(keyName(m.name)))byName.set(keyName(m.name),m);
+      const add=(name,item,m)=>{
+        const key=keyName(name);if(seen.has(key))return;seen.add(key);
+        const r=item&&standardById.get(item.id);
+        const inputs=r?makeRows(r.rows||[]):m?measuredRows(m):[];
+        const out=Number(r?r.yield:m?.output_quantity),unit=r?item.base_unit:m?.output_unit;
+        const [mult,u]=scaleUnit(unit);
+        const total=inputs.length&&inputs.every(i=>i.total!=null)?inputs.reduce((sum,i)=>sum+i.total,0):null;
+        const raw=total!=null&&out>0?total/out*mult:null;
+        const state=r?"Утверждённая карта":m?(out>0?"Замер · предварительно":"Замер · нет выхода"):"Нет утверждённой карты";
+        rows.push({name,key,inputs,out,unit,u,raw,total,state});
+      };
+      for(const m of menu){
+        const item=stock.find(s=>s.linked_product_id===m.id&&s.item_type==="finished_good");
+        add(m.name,item,byName.get(keyName(m.name)));
+      }
+      for(const item of stock.filter(s=>standardById.has(s.id)))add(item.name_ru,item,byName.get(keyName(item.name_ru)));
+      for(const m of measurements)add(m.name,stock.find(s=>keyName(s.name_ru)===keyName(m.name)),m);
+      return rows.sort((a,b)=>a.name.localeCompare(b.name,"ru"));
+    }
+    function card(r){
+      const d=el("details",null,{className:"owner-cost-item"});
+      const title=el("span");title.append(el("strong",r.name),el("small",r.state));
+      const amount=el("b",r.raw==null?"Нет оценки":vnd.format(r.raw)+" / "+(units[r.u]||r.u||"ед."));
+      const summary=el("summary");summary.append(title,amount);d.append(summary);
+      if(r.inputs.length){
+        d.append(el("p",r.out>0?"Выход карты: "+displayQty(r.out,r.unit):"Нужно подтвердить фактический выход."),
+          table(["Ингредиент","Количество","Цена за ед.","Сумма"],r.inputs.map(i=>[i.name,Number.isFinite(i.qty)?displayQty(i.qty,i.unit):"—",i.cost==null?"—":vnd.format(i.cost),i.total==null?"—":vnd.format(i.total)])));
+      }else d.append(el("p","Добавьте или утвердите состав в разделе технологических карт ниже."));
+      if(r.raw==null){d.append(el("p","Себестоимость не определена: заполните цены, складские связи и выход. Неизвестные затраты не считаются нулевыми."));return d;}
+      const model=drafts.get(r.key)||{};drafts.set(r.key,model);
+      const form=el("div",null,{className:"owner-cost-controls"}),out=el("dl",null,{className:"owner-cost-totals"});
+      const inputs={};
+      const costs=[["labor","Оплата труда"],["overhead","Производственные накладные"],["selling","Продажа и управление"],["tax","Налоги и прочие расходы"],["price","Цена реализации без НДС"]];
+      const unit=units[r.u]||r.u||"ед.";
+      const calcLine=(label,value)=>{const row=el("div");row.append(el("dt",label),el("dd",value==null?"—":vnd.format(value)));return row;};
+      function calcValues(){
+        const val=key=>valid(inputs[key].value)?Number(inputs[key].value):null;
+        const labor=val("labor"),overhead=val("overhead"),selling=val("selling"),tax=val("tax"),price=val("price");
+        const direct=labor==null?null:r.raw+labor,production=direct==null||overhead==null?null:direct+overhead;
+        const profit=production==null||selling==null||tax==null||price==null?null:price-production-selling-tax;
+        out.replaceChildren(calcLine("1. Сырьевая",r.raw),calcLine("2. С учётом оплаты труда",direct),calcLine("3. Производственная",production),calcLine("Расчётная чистая прибыль",profit));
+        if(profit!=null&&price>0)out.append(calcLine("Полная расчётная себестоимость",production+selling+tax),el("small","Рентабельность продаж: "+(100*profit/price).toFixed(1)+"%"));
+      }
+      for(const [key,label] of costs){
+        const input=number(model[key],"any");inputs[key]=input;input.placeholder="Укажите сумму, ₫";input.oninput=()=>{model[key]=input.value;calcValues();};
+        form.append(field(label+" / "+unit,input));
+      }
+      d.append(el("p","Введите распределённые суммы в ₫ на "+unit+". Ноль указывайте явно, если расхода нет. Не включайте закупки или зарплату повторно."),form,out,el("small","Калькуляция на экране, без проведения и сохранения в бухгалтерском учёте. Фактическая чистая прибыль определяется по закрытому периоду."));calcValues();return d;
+    }
+    function draw(){
+      const all=prepare(),q=keyName(search.value);
+      const rows=all.filter(r=>r.key.includes(q)&&(filter.value==="all"||(filter.value==="priced"?r.raw!=null:r.raw==null)));
+      const open=new Set([...list.querySelectorAll("details[open]")].map(d=>d.dataset.key));
+      list.replaceChildren(...rows.slice(0,limit).map(r=>{const d=card(r);d.dataset.key=r.key;d.open=open.has(r.key);return d;}));
+      hint.textContent=all.length+" позиций · "+all.filter(r=>r.raw!=null).length+" с оценкой сырья · "+all.filter(r=>r.raw==null).length+" требуют данных"+(loaded?"":" · замеры не загружены");
+      more.hidden=rows.length<=limit;
+      if(!rows.length)list.append(el("p","Нет позиций по фильтру."));
+    }
+    search.oninput=filter.onchange=area.onchange=()=>{limit=10;draw();};draw();
+    if(window.ummaRecipeMeasurements?.loadMeasurements)window.ummaRecipeMeasurements.loadMeasurements(cafe).then(rows=>{if(!Array.isArray(rows))throw Error("Неверный ответ");measurements=rows;loaded=true;draw();}).catch(()=>{hint.textContent+=" · не удалось получить замеры";});
+    return box;
+  }
+
    function recipePanel(){
     const box=el("section",null,{className:"owner-card"});
+    if(data.role==="owner")box.append(recipeCostPanel());
     const planner=productionPlanner();
     if(document.body.classList.contains("work-owner")){
       const planning=el("details",null,{className:"owner-card"});

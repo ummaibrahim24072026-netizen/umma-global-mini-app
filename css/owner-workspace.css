@@ -427,3 +427,20 @@
  .work-owner #controlTiles button{padding:9px}
  .work-owner #webOverview #ownerCompany .owner-company-controls{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
 }
+
+/* Owner's compact order control and cost shortcuts. */
+.work-owner #webOverview[data-owner-page=sales] #companyReport>section:has(#companyUnits){display:block}
+.owner-control-link{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;padding:13px 14px;border:1px solid #c7e2e2;border-radius:12px;background:#fff;color:#00656c;font-weight:700;text-decoration:none}
+.work-owner .owner-placed-orders{background:#fff;border:1px solid #d1e6e5;border-radius:14px;padding:12px;min-width:0;display:grid;gap:10px}
+.owner-placed-orders[hidden],.work-owner #webSales[data-owner-finance-view=cash] :is(#ownerPlacedOrders,.owner-receipts-heading),body:not(.work-owner) .owner-receipts-heading,.work-owner .work-sales-secondary{display:none!important}
+.owner-placed-orders h3,.owner-receipts-heading{margin:0;font-size:17px;color:#08494e}
+.owner-order-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.owner-order-kpis>div{padding:8px;background:#eff8f7;border-radius:9px;min-width:0;display:grid;gap:4px}
+.owner-order-kpis small{font-size:11px;color:#496c70}.owner-order-kpis strong{font-size:17px;color:#08494e;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.owner-order-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.owner-order-filters label:last-child{grid-column:1/-1}
+.owner-order-filters label{display:grid;gap:3px;font-size:12px;color:#496c70;min-width:0}.owner-order-filters input,.owner-order-filters select{width:100%;min-width:0;box-sizing:border-box;font-size:16px;min-height:40px;border:1px solid #c9e3e2;border-radius:8px;padding:7px;background:white;color:#123b40}
+#ownerPlacedList{display:grid;gap:6px;min-width:0}#ownerPlacedList .work-sales-entry p{margin:5px 0;font-size:13px}
+@media(min-width:700px){.owner-order-kpis{grid-template-columns:repeat(5,minmax(0,1fr))}.owner-order-filters{grid-template-columns:repeat(3,minmax(0,1fr))}.owner-order-filters label:last-child{grid-column:auto}}
+
+.work-owner #controlBoard button.owner-control-link{grid-column:1/-1;display:flex;flex-direction:row;justify-content:space-between;align-items:center;padding:11px 14px;border:1px solid #c7e2e2;border-radius:12px;background:white;color:#00656c;font-size:14px;font-weight:700}
+.work-owner #webOverview[data-owner-page=sales] #companyReport .owner-company-hero{order:-3}.work-owner #webOverview[data-owner-page=sales] #companyReport>section:has(#companyUnits){order:-2}.work-owner #webOverview[data-owner-page=sales] .owner-company-grid{order:-1}

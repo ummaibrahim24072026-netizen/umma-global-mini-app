@@ -2005,6 +2005,7 @@ function ownerLinks(){
 }
 function ownerAction(action,filter){
  if(!ownerView())return;
+ if(action==='todayOrders'){const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date());salesOverview?.setRange({from:day,to:day});action='finance';}
  if(action==='cash'){action='finance';$('ownerFinanceViews').querySelector('[data-owner-finance-view=cash]').click();}
  else if(action==='finance'){$('ownerFinanceViews').querySelector('[data-owner-finance-view=sales]').click();}
  if(['sales','network','finance','company','departments','more','analytics','storefront'].includes(action))tab('overview',undefined,undefined,null,action);
